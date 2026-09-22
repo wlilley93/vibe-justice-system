@@ -323,3 +323,15 @@ This entry point is not installed or enabled yet. Root must provision protected
 settings, keys, state and an isolated launcher as part of commissioning. Library and
 entry-point tests do not establish live GitHub admission; canonical containment
 remains in force.
+
+After independent commissioning, the administrator can run
+`scripts/publication/install-publisher.sh <reviewed-commit>`. It refuses missing or
+unprotected settings, a wrong service UID, an absent authority pin, policy/verifier
+drift, or missing private state/key paths. It installs one root-owned command and
+an exact no-argument sudo rule for `vjs-issuer`; candidate identities receive no rule.
+The command switches to `vjs-publisher`, clears the inherited environment (including
+Node and Git overrides), uses a fixed executable and Lean search path, sets a private
+umask and enforces a 120-second deadline with forced termination after ten more seconds.
+Only the signed envelope arrives through stdin. The installer does not create keys,
+change repository rules or waive any commissioning requirement. It has not been run
+on the production host.
