@@ -42,6 +42,16 @@ beforeEach(async () => {
 afterEach(() => { fs.rmSync(repo, { recursive: true, force: true }); });
 
 describe("stagedFacts", () => {
+  it("refuses an unreadable index instead of reporting no changes", async () => {
+    fs.writeFileSync(path.join(repo, ".git", "index"), "invalid index");
+    await expect(stagedFacts()).rejects.toThrow("Unable to read staged changes");
+  });
+
+  it("refuses a missing repository instead of reporting no changes", async () => {
+    fs.rmSync(path.join(repo, ".git"), { recursive: true, force: true });
+    await expect(stagedFacts()).rejects.toThrow("Unable to read staged changes");
+  });
+
   // The headline defect. `git diff --name-status` prints a rename as three tab-separated
   // fields (R100, source, destination). Taking the last field keeps only the destination,
   // so moving a file OUT of a protected directory never puts the protected path in front

@@ -52,6 +52,7 @@ export async function stagedFacts(): Promise<Facts> {
   // cwd must be the repo, not the caller's: the pre-commit hook runs from the git
   // root but `vjs gate` may be invoked from anywhere once --root exists.
   const r = await execa("git", ["diff", "--cached", "--name-status", "-z"], { reject: false, cwd: root() });
+  if (r.exitCode !== 0) throw new Error("Unable to read staged changes; no gate verdict is available");
   return parseNameStatusZ(r.stdout);
 }
 
