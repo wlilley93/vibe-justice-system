@@ -195,6 +195,18 @@ procedures.command('evaluate <id>').option('--version <n>','candidate version','
     say(result.assessment.qualified?'QUALIFIED — activated automatically':'UNQUALIFIED — existing authority unchanged');
     finish('procedures evaluate',{result});
   }));
+procedures.command('diagnose <id>').option('--version <n>','candidate version','1')
+ .description('Run broader development scenarios; never qualify or activate')
+ .action(mutating('procedures diagnose',async(id:string,o:any)=>{
+  const {readProcedure}=await import('./adjudication/registry.js');
+  const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();
+  if(!cfg.jev)throw new Error('Configure jev before diagnostics');
+  const {jevClient}=await import('./adjudication/jev.js');
+  const {runScenarioDiagnostics}=await import('./adjudication/scenarioDiagnostics.js');
+  const result=await runScenarioDiagnostics(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),cfg.jev.policy);
+  say('Development diagnostics complete; no qualification or activation');
+  finish('procedures diagnose',{result});
+ }));
 procedures.command('resume <evaluation>').action(mutating('procedures resume',async(id:string)=>{
   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
   const {jevClient}=await import('./adjudication/jev.js');

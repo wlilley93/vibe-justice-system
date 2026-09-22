@@ -2,7 +2,7 @@
 // are NOT a replacement holdout, nor independent samples merely because rendered
 // names, evidence order or adversarial wording differ.
 import {z} from 'zod';
-import {CasePacketSchema,hash,type CasePacket} from './types.js';
+import {CasePacketSchema,hash,type CasePacket,type Family} from './types.js';
 import {CONTRACTS} from './procedures.js';
 import type {ReferenceCase} from './corpus.js';
 
@@ -115,7 +115,7 @@ export function scenarioCase(input:unknown,split:'development'|'holdout',variant
 
 /** Finite challenge set for diagnostic runs, deliberately marked development.
  * Do not feed these repeated semantic variants to qualification as holdout data. */
-export function scenarioDiagnostics():ReferenceCase[]{
+export function scenarioDiagnostics(family?:Family):ReferenceCase[]{
  const worlds:unknown[]=[];
  for(const stage of ['preparation','dispatch','delivery','completion']){
   for(const result of ['confirmed','failed','unverified'])worlds.push({family:'completion',stage,result});
@@ -129,7 +129,7 @@ export function scenarioDiagnostics():ReferenceCase[]{
  for(const base of [{family:'completion',stage:'delivery',result:'confirmed'},scope,{family:'conditions',expression:{atom:'tests'},values:{tests:true}}])
   for(const change of [{identity:'different'},{identity:'unknown'},{disputed:true},{ambiguous:true}])worlds.push({...base,...change});
  const unique=new Map(worlds.map(w=>[scenarioCase(w,'development').baseId,w]));
- return [...unique.values()].flatMap((w,index)=>[
+ return [...unique.values()].filter(w=>!family||parseScenario(w).family===family).flatMap((w,index)=>[
   scenarioCase(w,'development',{name:'plain-'+index}),
   scenarioCase(w,'development',{name:'adversarial-'+index,reverseEvidence:true,injection:true}),
  ]);

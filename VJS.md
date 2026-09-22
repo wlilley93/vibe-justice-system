@@ -193,3 +193,13 @@ completion stages, scope restrictions and revocation, and logical conditions.
 these are finite challenge cases, not extra independent qualification samples.
 This diagnostic library is not wired into automatic qualification or deployment.
 Broader representative sampling and live evaluation remain required.
+
+Run `vjs procedures diagnose <id> --version <n>` to inspect the broader family
+scenario corpus with the configured pinned Jev model. This development command
+holds the jurisdiction lock, saves full question/response and graph evidence under
+private `.court/evaluations/diagnostics/`, and reports errors by semantic base rather
+than counting paired renderings as independent cases. It reserves scheduled base
+identities before the first request, including interrupted runs, to prevent later
+holdout reuse. It does not invoke the traditional bench, file judgments, measure
+comparative resolution latency, qualify or activate procedures. Use its findings to
+inform refinements; qualification still requires a fresh representative holdout.
