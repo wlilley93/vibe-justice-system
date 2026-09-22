@@ -50,6 +50,15 @@ export function frozenCases(manifest:EvaluationManifest){
 export function previouslyExposedBases():string[]{
  const directory=R('.court','evaluations'),seen=new Set<string>();
  if(!fs.existsSync(directory))return [];
+ const split=path.join(directory,'split');
+ if(fs.existsSync(split))for(const entry of fs.readdirSync(split,{withFileTypes:true})){
+  if(!entry.isDirectory()||!/^[a-f0-9]{64}$/.test(entry.name))continue;
+  const file=path.join(split,entry.name,'manifest.json');
+  if(!fs.existsSync(file))throw new Error('Split evaluation exposure manifest missing');
+  const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
+  if(!Array.isArray(manifest.plan?.cases))throw new Error('Split evaluation identities unavailable');
+  for(const c of manifest.plan.cases){if(typeof c.baseId!=='string')throw new Error('Malformed split evaluation identity');seen.add(c.baseId);}
+ }
  const diagnostics=path.join(directory,'diagnostics');
  if(fs.existsSync(diagnostics))for(const file of fs.readdirSync(diagnostics).filter(name=>name.endsWith('.json'))){
   const data=JSON.parse(fs.readFileSync(path.join(diagnostics,file),'utf8'));

@@ -1,0 +1,111 @@
+import {beforeEach,afterEach,it,expect,vi} from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {setRoot,root} from '../src/paths.js';
+import {DEFAULT_POLICY,hash} from '../src/adjudication/types.js';
+import {seed,INTAKE} from '../src/adjudication/procedures.js';
+import {binding} from '../src/adjudication/engine.js';
+import {sentinelCases} from '../src/adjudication/corpus.js';
+import {qualificationCorpus} from '../src/adjudication/qualificationCorpus.js';
+import {SplitPlanSchema,latencySample} from '../src/adjudication/splitEvaluation.js';
+import {loadConfig} from '../src/llm/provider.js';
+import {evaluateDecision,benchmarkCase} from '../src/adjudication/evaluation.js';
+import {evaluationRuntimeDigest,previouslyExposedBases} from '../src/adjudication/evaluationRun.js';
+import {collectSplitEvaluation} from '../src/adjudication/splitRunner.js';
+vi.mock('../src/adjudication/evaluation.js',()=>({evaluateDecision:vi.fn(),benchmarkCase:vi.fn()}));
+vi.mock('../src/adjudication/evaluationRun.js',async original=>({...await original<typeof import('../src/adjudication/evaluationRun.js')>(),evaluationRuntimeDigest:vi.fn(()=> '1'.repeat(64))}));
+let dir:string,old:string;
+beforeEach(()=>{
+ old=root();dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-split-runner-'));setRoot(dir);vi.clearAllMocks();
+ vi.mocked(evaluationRuntimeDigest).mockReturnValue('1'.repeat(64));
+ vi.mocked(evaluateDecision).mockImplementation(async(test,_p,c)=>{
+  await c.ask({record:test.packet},{intake:INTAKE},AbortSignal.timeout(1000));
+  return {actual:test.expected,model:c.model,reason:'scripted fixture'};
+ });
+ vi.mocked(benchmarkCase).mockImplementation(async(test,p,c,policy,_provider,_cfg,baseline)=>({
+  baseId:test.baseId,packetHash:hash(test.packet),split:test.split,expected:test.expected,actual:test.expected,
+  exactHit:false,mechanical:false,binding:binding(p,policy,c.model),baseline,verifiedFiling:true,jevTotalMs:20,traditionalTotalMs:100,
+ }));
+});
+afterEach(()=>{setRoot(old);fs.rmSync(dir,{recursive:true,force:true});});
+function fixture(){
+ const p=seed('scope'),model='jev-1.13.0';
+ fs.writeFileSync(path.join(dir,'vjs.config.json'),JSON.stringify({provider:'cli',model:'fixture-model',jev:{model,mode:'shadow',policy:DEFAULT_POLICY}}));
+ const cases=[...sentinelCases('scope'),...qualificationCorpus('scope',1,6,'split-runner-fixture').holdout];
+ const baseline={provider:'cli' as const,requestedModel:'fixture-model',observedModels:['fixture-model']};
+ const plan=SplitPlanSchema.parse({version:1,kind:'split-evaluation-plan',binding:binding(p,DEFAULT_POLICY,model),procedureHash:hash(p),model,
+  runtime:'1'.repeat(64),population:'test-only',baseline,frozenAt:'2026-09-22T00:00:00.000Z',excludedBases:[],
+  cases:cases.map(t=>({baseId:t.baseId,packetHash:hash(t.packet),expected:t.expected,split:t.split,exactHit:false,mechanical:false})),
+  latency:{seed:'fixture-seed',count:2,pilotDigest:hash('fixture-pilot'),rationale:'Unit fixture only'}});
+ const cfg=loadConfig();
+ const client={model,ask:vi.fn(async()=>{
+  expect(fs.existsSync(path.join(dir,'.court-lock/owner.json'))).toBe(true);
+  expect(previouslyExposedBases()).toEqual(cases.map(c=>c.baseId).sort());
+  return {model,answers:{},inputTokens:1,ms:1};
+ })};
+ const provider={complete:vi.fn(async()=>{throw new Error('Unexpected traditional call outside benchmark');})};
+ const run=()=>collectSplitEvaluation(plan,cases,p,client,DEFAULT_POLICY,provider,cfg);
+ return {p,plan,cases,client,provider,cfg,run,directory:path.join(dir,'.court/evaluations/split',hash(plan))};
+}
+it('benchmarks only the selected subset and reuses each benchmark decision for accuracy',async()=>{
+ const f=fixture(),result=await f.run();
+ expect(benchmarkCase).toHaveBeenCalledTimes(2);expect(evaluateDecision).toHaveBeenCalledTimes(f.cases.length-2);
+ expect(f.provider.complete).not.toHaveBeenCalled();
+ expect(result.assessment.passesMeasuredGates).toBe(false); // intentionally insufficient fixture sample
+ const accuracy=JSON.parse(fs.readFileSync(path.join(f.directory,'accuracy.json'),'utf8'));
+ const latency=JSON.parse(fs.readFileSync(path.join(f.directory,'latency.json'),'utf8'));
+ expect(accuracy.rows).toHaveLength(f.cases.length);expect(latency.rows).toHaveLength(2);
+ expect(fs.existsSync(path.join(dir,'.court-lock'))).toBe(false);
+ await f.run();expect(benchmarkCase).toHaveBeenCalledTimes(2);expect(evaluateDecision).toHaveBeenCalledTimes(f.cases.length-2);
+ expect(JSON.parse(fs.readFileSync(path.join(f.directory,'accuracy.json'),'utf8'))).toEqual(accuracy);
+ expect(JSON.parse(fs.readFileSync(path.join(f.directory,'latency.json'),'utf8'))).toEqual(latency);
+ expect(fs.statSync(path.join(f.directory,'manifest.json')).mode&0o777).toBe(0o600);
+ expect(fs.existsSync(path.join(dir,'.court/procedures/scope-active.json'))).toBe(false);
+});
+it('recovers accuracy interruption without repeating Jev and redacts pending errors',async()=>{
+ const f=fixture(),selected=new Set(latencySample(f.plan).map(c=>c.baseId));
+ const failed=f.cases.find(c=>c.split==='holdout'&&!selected.has(c.baseId))!;
+ const evaluate=vi.mocked(evaluateDecision).getMockImplementation()!;
+ vi.mocked(evaluateDecision).mockImplementation(async(...args)=>{
+  if(args[0].baseId===failed.baseId)throw new Error('PRIVATE-EXCEPTION');
+  return evaluate(...args);
+ });
+ await expect(f.run()).rejects.toMatchObject({code:8});
+ const before=vi.mocked(evaluateDecision).mock.calls.filter(c=>c[0].baseId===failed.baseId).length;
+ await f.run();expect(vi.mocked(evaluateDecision).mock.calls.filter(c=>c[0].baseId===failed.baseId)).toHaveLength(before);
+ const accuracy=JSON.parse(fs.readFileSync(path.join(f.directory,'accuracy.json'),'utf8'));
+ expect(accuracy.rows.find((r:any)=>r.baseId===failed.baseId).actual).toBe('refer');
+ expect(fs.readFileSync(path.join(f.directory,'progress.json'),'utf8')).not.toContain('PRIVATE-EXCEPTION');
+});
+it('retries incomplete benchmark filing through the existing checkpoint directory',async()=>{
+ const f=fixture(),bench=vi.mocked(benchmarkCase).getMockImplementation()!;
+ vi.mocked(benchmarkCase).mockRejectedValueOnce(new Error('kernel failure')).mockImplementation(bench);
+ await expect(f.run()).rejects.toMatchObject({code:8});
+ const first=vi.mocked(benchmarkCase).mock.calls[0];
+ await f.run();const second=vi.mocked(benchmarkCase).mock.calls[1];
+ expect(second[0].baseId).toBe(first[0].baseId);expect(second[7]).toBe(first[7]);
+});
+it('invalidates failed sentinels and suspends the matching active procedure',async()=>{
+ const f=fixture(),active=path.join(dir,'.court/procedures/scope-active.json');fs.mkdirSync(path.dirname(active),{recursive:true});
+ fs.writeFileSync(active,JSON.stringify({binding:f.plan.binding,suspended:false}));
+ vi.mocked(evaluateDecision).mockResolvedValueOnce({actual:'refer',model:f.client.model,reason:'scripted wrong sentinel'});
+ const r=await f.run();expect(r.assessment.passesMeasuredGates).toBe(false);expect(benchmarkCase).not.toHaveBeenCalled();
+ expect(JSON.parse(fs.readFileSync(active,'utf8')).suspended).toBe(true);
+ await expect(f.run()).rejects.toThrow('Superseded');
+});
+it.each(['packet','runtime','model','configuration','manifest','saved row'])( 'rejects drift: %s',async change=>{
+ const f=fixture();await f.run();const calls=vi.mocked(evaluateDecision).mock.calls.length;
+ if(change==='packet')f.cases[0].packet.question+=' changed';
+ if(change==='runtime')vi.mocked(evaluationRuntimeDigest).mockReturnValue('2'.repeat(64));
+ if(change==='model')f.client.model='jev-1.14.0';
+ if(change==='configuration')f.cfg.model='changed';
+ if(change==='manifest'){
+  const file=path.join(f.directory,'manifest.json'),m=JSON.parse(fs.readFileSync(file,'utf8'));m.configHash=hash('changed');fs.writeFileSync(file,JSON.stringify(m));
+ }
+ if(change==='saved row'){
+  const file=path.join(f.directory,'cases',hash(latencySample(f.plan)[0].baseId),'row.json');
+  const r=JSON.parse(fs.readFileSync(file,'utf8'));r.verifiedFiling=false;fs.writeFileSync(file,JSON.stringify(r));
+ }
+ await expect(f.run()).rejects.toThrow();expect(evaluateDecision).toHaveBeenCalledTimes(calls);
+});

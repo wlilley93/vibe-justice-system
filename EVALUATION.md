@@ -13,8 +13,12 @@ subset selected independently of results. Accuracy and latency must share one Je
 decision for each paired case; the future runner must derive the accuracy row
 from the benchmark's checkpoint instead of querying Jev twice. The assessor does
 not establish population applicability or pilot adequacy, and these report shapes
-are deliberately not accepted by the current activation registry. Runner, recovery
-and registry integration remain outstanding.
+are deliberately not accepted by the current activation registry. The internal `collectSplitEvaluation` runner now holds the jurisdiction lock,
+reserves the manifest before provider access, collects untimed accuracy decisions,
+and reuses benchmark checkpoints for selected paired cases. Resume checks the
+frozen runtime, configuration, packets and saved rows; interrupted decisions refer
+without resampling. Public CLI, population/pilot design and registry integration
+remain outstanding.
 
 ## Separate the evidence
 
