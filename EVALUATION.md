@@ -6,6 +6,16 @@ privately. It is not deployment qualification. The current `procedures evaluate`
 command still uses that older coupled design and must not be presented as the
 redesigned workflow below.
 
+The separate plan, accuracy and latency schemas and measured-gate assessor now
+exist in `src/adjudication/splitEvaluation.ts`. They validate frozen case
+identities, exposure exclusions, mandatory sentinels and a deterministic latency
+subset selected independently of results. Accuracy and latency must share one Jev
+decision for each paired case; the future runner must derive the accuracy row
+from the benchmark's checkpoint instead of querying Jev twice. The assessor does
+not establish population applicability or pilot adequacy, and these report shapes
+are deliberately not accepted by the current activation registry. Runner, recovery
+and registry integration remain outstanding.
+
 ## Separate the evidence
 
 1. Deterministic integration tests exercise branching, malformed responses,
