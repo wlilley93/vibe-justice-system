@@ -31,6 +31,12 @@ describe('rule CLI compatibility',()=>{
   expect(code).toBe(8);expect(body.status).toBe('pending');expect(body.result.verified).toBe(false);
   expect(fs.existsSync(path.join(dir,'.justice/INDEX.md'))).toBe(false);
  });
+ it('reports a failed appeal provider as pending in the JSON envelope',async()=>{
+  await fileRuling({allocate:async()=>'[2026] TST 1'},'first-instance','known','adhoc',{question:'Old',facts:'Facts',ruling:'Standing',reasoning:'Reasons',lawApplied:[]});
+  const {code,body}=await cli(['appeal','[2026] TST 1','--grounds','Challenge']);
+  expect(code).toBe(8);expect(body.status).toBe('pending');expect(body.result.verified).toBe(false);
+  expect(body.result.citation).toBe('[2026] TST 1');
+ });
  it('accepts structured packets without explicit keys and keeps missing parties explicit',async()=>{
   const file=path.join(dir,'packet.json');fs.writeFileSync(file,JSON.stringify({schemaVersion:1,question:'New'}));
   const {code,body}=await cli(['rule','--case',file]);expect(code).toBe(8);expect(body.result.key).toMatch(/^case:[a-f0-9]{64}$/);

@@ -10,7 +10,6 @@ import { say } from './out.js';
 
 export async function runAppeal(citation: string, grounds: string): Promise<{citation:string;upheld:boolean;replacement?:string}> {
   const cfg = loadConfig();
-  const provider = await getProvider(cfg);
   const row = readIndex().find(r => r.citation === citation);
   if (!row) throw new Error("citation not found in citator: " + citation);
   const j = readJudgment(row.file);
@@ -20,12 +19,14 @@ export async function runAppeal(citation: string, grounds: string): Promise<{cit
   const traceFile=traceId&&/^[a-f0-9]{64}$/.test(traceId)?R('.court','traces',traceId+'.json'):null;
   if(j.execution?.packetHash&&(!privateRecord||!fs.existsSync(privateRecord)))throw Object.assign(new Error('Original case evidence is unavailable; appeal remains pending'),{code:8});
   if(traceId&&(!traceFile||!fs.existsSync(traceFile)))throw Object.assign(new Error('Original decision trace is unavailable; appeal remains pending'),{code:8});
+  try {
+  const provider = await getProvider(cfg);
   const out = await appeal(provider, cfg, j.caseId || "appeal", {
     citation, question: j.question ?? "", ruling: j.ruling ?? "", facts:privateRecord&&fs.existsSync(privateRecord)?fs.readFileSync(privateRecord,'utf8'):j.facts,
     reasoning:j.reasoning,lawApplied:j.lawApplied,trace:traceFile&&fs.existsSync(traceFile)?fs.readFileSync(traceFile,'utf8'):undefined,
   }, grounds);
   if (out.upheld) { say("UPHELD — the original ruling stands.\n" + out.reasoning); return {citation,upheld:true}; }
-  return filingTransaction(async()=>{
+  return await filingTransaction(async()=>{
   let newCitation: string;
   if (fs.existsSync(justice("book.json"))) newCitation = await enactOverturn(citation, j.questionKey);
   else {
@@ -47,4 +48,7 @@ export async function runAppeal(citation: string, grounds: string): Promise<{cit
   say(`OVERTURNED — ${citation} superseded by ${newCitation}`);
   return {citation,upheld:false,replacement:newCitation};
   });
+  } catch(error) {
+    throw Object.assign(new Error('Appeal remains pending: '+(error instanceof Error?error.message:'Court unavailable')),{code:8});
+  }
 }

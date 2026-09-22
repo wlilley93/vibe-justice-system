@@ -38,10 +38,15 @@ describe('appeal continuity',()=>{
   expect(lookup('key')?.ruling).toBe('replacement');expect(lookup('key')?.execution?.packetHash).toBe(packetHash);
   const old=readJudgment(readIndex()[0].file)!;expect(old.status).toBe('overturned:[2026] TST 2');expect(old.ruling).toBe('original');
  });
+ it('leaves an appeal pending when the reasoning provider fails',async()=>{
+  vi.mocked(appeal).mockRejectedValue(new Error('Provider unavailable'));
+  await expect(runAppeal('[2026] TST 1','challenge')).rejects.toMatchObject({code:8});
+  expect(enactOverturn).not.toHaveBeenCalled();expect(lookup('key')?.citation).toBe('[2026] TST 1');
+ });
  it('rolls back a failing overturn and refuses missing original evidence',async()=>{
   vi.mocked(appeal).mockResolvedValue({upheld:false,ruling:'replacement',reasoning:'new reasons'});
   vi.mocked(enactOverturn).mockImplementation(async()=>{atomicJson(path.join(dir,'.justice/book.json'),['partial']);throw new Error('kernel failed');});
-  await expect(runAppeal('[2026] TST 1','challenge')).rejects.toThrow('kernel failed');
+  await expect(runAppeal('[2026] TST 1','challenge')).rejects.toMatchObject({code:8,message:'Appeal remains pending: kernel failed'});
   expect(JSON.parse(fs.readFileSync(path.join(dir,'.justice/book.json'),'utf8'))).toEqual([]);
   expect(lookup('key')?.citation).toBe('[2026] TST 1');
   fs.rmSync(path.join(dir,'.court/cases',packetHash+'.json'));

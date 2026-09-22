@@ -105,8 +105,15 @@ program.command("appeal <citation>")
   .requiredOption("--grounds <g>")
   .action(mutating("appeal", async (cit: string, o: any) => {
     const { runAppeal } = await import("./appeal.js");
-    const result=await runAppeal(cit, o.grounds);
-    finish("appeal", { result });
+    try {
+      const result=await runAppeal(cit, o.grounds);
+      finish("appeal", { result });
+    } catch(error) {
+      if((error as any)?.code!==8)throw error;
+      const reason=error instanceof Error?error.message:'Appeal remains pending';
+      say('pending',reason);
+      finish('appeal',{subject:cit,status:'pending',exitCode:8,result:{status:'pending',citation:cit,verified:false,reason}});
+    }
   }));
 
 program.command("search <query>")
