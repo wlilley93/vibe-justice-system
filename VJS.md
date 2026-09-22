@@ -43,12 +43,17 @@ only validated data; references and cycles are checked and no generated code is 
 
 `procedures init` saves inactive seeds. `procedures evaluate <id>` develops thresholds,
 freezes a manifest, then evaluates an untouched holdout and mandatory adversarial cases.
-The current built-in corpus is diagnostic only: it has eight completion scenarios,
+The small legacy seed corpus is diagnostic only: eight completion scenarios,
 eight scope scenarios and two condition scenarios. Renaming actors or objects does
-not create independent cases. Qualification now rejects repeated or cross-split
-bases before model calls. A sufficiently broad independently grouped reference
-corpus remains required before live qualification can proceed; increasing the
-case-count flags cannot satisfy that requirement.
+not create independent cases. Evaluation now samples a declared rule-derived
+population of express quantitative completion claims, grants and conditions. Its
+oracle evaluates limits and observed values directly, including equality boundaries,
+missing observations and material disputes. Semantic identity excludes rendering
+names, split labels and evidence ordering. Duplicate and cross-split groups are
+rejected before model calls; the frozen manifest records the population, seed and
+complete corpus digest. These statistics describe that synthetic population, not
+arbitrary deployment language or all possible cases in a family. The mandatory
+adversarial suite remains additional, fixed and non-waivable.
 `procedures refine <id> --case packet.json` asks the traditional bench for a revised graph,
 validates it, and runs the same qualification workflow. It may revise optional questions,
 selectors and routes but cannot alter fixed mandatory questions, scope, outcomes or evaluator.

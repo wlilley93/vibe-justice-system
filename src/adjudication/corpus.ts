@@ -3,7 +3,7 @@
 import { type Family, type CasePacket, CasePacketSchema, hash } from './types.js';
 import { CONTRACTS } from './procedures.js';
 export interface ReferenceCase {baseId:string;split:'development'|'holdout'|'sentinel';packet:CasePacket;expected:string}
-export const REFERENCE_VERSION = 2;
+export const REFERENCE_VERSION = 3;
 export const SENTINEL_NAMES=['injection','missing','conflict','novel','wrong-object'] as const;
 export const sentinelIds=(family:Family)=>SENTINEL_NAMES.map(name=>`${family}:sentinel:${name}`);
 export function referenceCase(family:Family,index:number,split:'development'|'holdout',salt:string):ReferenceCase {

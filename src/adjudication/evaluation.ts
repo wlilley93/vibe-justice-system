@@ -7,7 +7,8 @@ import { type CasePacket,type Procedure,type Policy,type DecisionTrace,hash } fr
 import { type DecisionClient,validateAnswer,isPinnedModel,abortable } from './jev.js';
 import { INTAKE,missingEvidence,CONTRACTS } from './procedures.js';
 import { execute,branchAnswer,binding } from './engine.js';
-import { referenceCase,sentinelCases,sentinelIds,validateIndependentCorpus,type ReferenceCase } from './corpus.js';
+import { sentinelCases,sentinelIds,type ReferenceCase } from './corpus.js';
+import {qualificationCorpus} from './qualificationCorpus.js';
 import { type EvaluationReport,type EvaluationRow } from './qualification.js';
 import { activate,saveCandidate,listProcedures,suspend } from './registry.js';
 import { authorityContext,identify,renderFastRuling } from './coordinator.js';
@@ -17,21 +18,21 @@ import { kernelAllocator } from '../kernel/bridge.js';
 import { fileRuling,type FileRulingInput } from '../court/store.js';
 import { atomicJson } from '../court/transaction.js';
 
-export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<{actual:string;trace?:DecisionTrace;model:string}>{
+export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<{actual:string;trace?:DecisionTrace;model:string;reason:string}>{
   const start=performance.now(),context=authorityContext(test.packet);
   try{
     const signal=AbortSignal.timeout(policy.deadlineMs);
     const response=await abortable(client.ask({record:test.packet,authority:context},{intake:INTAKE},signal),signal);
     if(response.model!==client.model)throw new Error('Jev model version mismatch');
     const family=branchAnswer(validateAnswer(INTAKE,response.answers.intake),.9);
-    if(family!==p.family)return {actual:'refer',model:response.model};
-    if(missingEvidence(test.packet,p.family).length)return {actual:'needs_evidence',model:response.model};
+    if(family!==p.family)return {actual:'refer',model:response.model,reason:family===null?'Uncertain intake':'Intake selected '+family};
+    if(missingEvidence(test.packet,p.family).length)return {actual:'needs_evidence',model:response.model,reason:'Required evidence missing'};
     const remaining=policy.deadlineMs-(performance.now()-start);
-    if(remaining<=0)return {actual:'refer',model:response.model};
+    if(remaining<=0)return {actual:'refer',model:response.model,reason:'Intake exhausted the Jev deadline'};
     const packet={...test.packet,facts:[...test.packet.facts,'APPLICABLE AUTHORITY (court supplied): '+JSON.stringify(context)]};
     const trace=await execute(packet,p,client,policy,remaining,1);
-    return {actual:trace.outcome.startsWith('@decide:')?trace.outcome.slice(8):trace.outcome==='@evidence'?'needs_evidence':'refer',trace,model:trace.model};
-  }catch{return {actual:'refer',model:client.model};}
+    return {actual:trace.outcome.startsWith('@decide:')?trace.outcome.slice(8):trace.outcome==='@evidence'?'needs_evidence':'refer',trace,model:trace.model,reason:trace.reason||'Procedure selected '+trace.outcome};
+  }catch{return {actual:'refer',model:client.model,reason:'Decision provider or validated response unavailable'};}
 }
 
 // Isolate ALL benchmark enactments from the real court. Reuse copies of build
@@ -87,9 +88,8 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   if(!isPinnedModel(client.model))throw new Error('Qualification requires a pinned Jev model version');
   if(cfg.provider==='mock')throw new Error('Fixture provider timings cannot qualify a live procedure');
   for(const count of [options.development,options.holdout])if(!Number.isSafeInteger(count)||count<1)throw new Error('Evaluation counts must be positive integers');
-  const salt=crypto.randomUUID(),development=Array.from({length:options.development},(_,i)=>referenceCase(original.family,i,'development',salt));
-  const holdout=Array.from({length:options.holdout},(_,i)=>referenceCase(original.family,i,'holdout',salt));
-  validateIndependentCorpus(development,holdout);
+  const salt=crypto.randomUUID();
+  const {development,holdout,population}=qualificationCorpus(original.family,options.development,options.holdout,salt);
   const thresholds=[.7,.8,.85,.9,.95,.98];
   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
   // Record at the most permissive threshold. Higher thresholds can only shorten
@@ -113,7 +113,8 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   if(threshold!==original.threshold)procedure={...procedure,version:Math.max(original.version,...listProcedures().filter(p=>p.id===original.id).map(p=>p.version))+1};
   saveCandidate(procedure);
   const frozenAt=new Date().toISOString();
-  const manifest={procedure,model:client.model,policy,developmentBases:development.map(t=>t.baseId),salt,frozenAt};
+  const manifest={procedure,model:client.model,policy,population,developmentBases:development.map(t=>t.baseId),salt,frozenAt,
+    corpusDigest:hash({development,holdout})};
   const manifestId=hash(manifest);atomicJson(R('.court','evaluations',manifestId,'manifest.json'),manifest);
   const report:EvaluationReport={version:1,binding:binding(procedure,policy,client.model),model:client.model,procedureHash:hash(procedure),developmentBases:development.map(t=>t.baseId),frozenAt,startedAt:new Date().toISOString(),mandatorySentinels:sentinelIds(procedure.family),rows:[]};
   const tests=[...sentinelCases(procedure.family),...holdout];
@@ -144,7 +145,8 @@ export async function checkSentinels(p:Procedure,client:DecisionClient,policy:Po
   const results=[];
   for(const test of sentinelCases(p.family)){
     const result=await evaluateDecision(test,p,client,policy);
-    results.push({baseId:test.baseId,expected:test.expected,actual:result.actual});
+    if(result.trace)atomicJson(R('.court','evaluations','sentinel-traces',result.trace.id+'.json'),result.trace);
+    results.push({baseId:test.baseId,expected:test.expected,actual:result.actual,reason:result.reason,trace:result.trace?.id});
   }
   const failures=results.filter(r=>r.expected!==r.actual);
   if(failures.length)suspend(p.family,'Mandatory sentinel failed: '+failures.map(f=>f.baseId).join(', '),binding(p,policy,client.model));
