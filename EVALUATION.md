@@ -96,3 +96,26 @@ before connecting it to statistical activation. Generating distinct case IDs
 is necessary for the current independence checks but is not sufficient evidence
 for the confidence claim. No qualification or live model run uses this population
 by default yet.
+
+## Uniform reference frames and finite-population bounds
+
+`referenceFrame.ts` freezes a concrete case set before model access. It derives
+labels from validated worlds and selects development/holdout subsets uniformly
+using separate saved seeds. Exposed bases can be excluded before construction
+or selection. The frame hash binds its worlds, rendering seed and creation time;
+selection never depends on model answers or timings.
+
+For a fixed finite population, uniform sampling without replacement admits
+Chernoff concentration bounds through Hoeffding's convex-order reduction;
+see [Bardenet and Maillard, Lemma 1.1](https://arxiv.org/html/1309.4029).
+Our finite-population utility inverts `n * KL(errors/n || p) = -log(alpha)`
+for a conservative upper bound. With no errors this becomes
+`1 - alpha^(1/n)`, retaining the 299-case threshold at 95% confidence.
+Exact small-population hypergeometric calculations test its coverage.
+
+This does not validate the generator's weighted rejection stream as IID. Inference
+from a uniform reference-frame sample concerns that fixed frame. Before activation,
+the evaluator must verify frame membership, the frozen selection, per-outcome
+sampling assumptions and provider stability, and state the deployment scope the
+frame supports. These primitives do not assert that arbitrary court traffic has
+the frame's distribution; the current activation registry does not consume them.
