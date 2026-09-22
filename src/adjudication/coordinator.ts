@@ -1,3 +1,4 @@
+import {referralTrace} from './traceContext.js';
 import fs from 'node:fs';
 import { R, justice } from '../paths.js';
 import { readBook, genesisDigest } from '../kernel/book.js';
@@ -112,7 +113,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   try{
     let opinion=fast;
     if(!opinion){
-      const context=JSON.stringify({authority:identity.authority,jev:{referral,trace}},null,2);
+      const context=JSON.stringify({authority:identity.authority,jev:{referral,trace:referralTrace(trace,cfg.jev?.policy)}},null,2);
       const traditional=deps.traditional??(async(p:CasePacket,k:string,c:string)=>firstInstance(await getProvider(cfg),cfg,p.matter,{key:k,text:p.question,facts:legacy?p.facts.join('\n'):JSON.stringify(p)},c));
       const out=await traditional(packet,key,context);
       opinion={question:packet.question,facts:legacy?packet.facts.join('\n'):`Structured record ${identity.packetHash}; source evidence is retained privately.`,...out,

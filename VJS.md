@@ -149,3 +149,17 @@ fallback, so changing its measured behavior invalidates active qualification jus
 changing Jev questions does. Removing the prompt also invalidates the binding.
 Engine 4 reports remain preserved evidence but cannot activate an Engine 5 procedure;
 the corrected version requires a fresh untouched qualification run.
+
+An optional `jev.policy.referralTraceEncoding: "shared-state-v1"` represents repeated
+trace state once in a hash-indexed table when supplying referrals to the traditional
+bench. Every entry retains a reference to its complete original state, including
+counterevidence, inactive answers, distributions and model findings. The private
+trace and appeal record remain in their original format. A deterministic decoder
+checks references and reconstructs the complete trace for audit. This is lossless
+representation, not evidence summarization.
+
+Omitting the setting retains the original prompt representation and qualification
+binding. Opting in changes the execution-policy binding, so existing qualification
+cannot authorize the new representation. It is not enabled by default and has no
+live performance or accuracy qualification yet. Benchmarks use the same chosen
+representation as production referrals; their baseline leg has no Jev trace.
