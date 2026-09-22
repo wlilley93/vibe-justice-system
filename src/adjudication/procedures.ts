@@ -25,7 +25,8 @@ export function mandatoryReferral(packet:CasePacket):string|null {
   return packet.disputedFacts.length?'Declared disputed facts require traditional first instance':null;
 }
 
-export function seed(family: Family, generation: 1|2 = 2): Procedure {
+export function seed(family: Family, generation: 1|2|3 = family==='conditions'?3:2): Procedure {
+  if(generation===3&&family!=='conditions')throw new Error('Generation 3 is defined only for conditions');
   const contract = CONTRACTS[family];
   const descriptions = {
     completion: ['Do the supplied results concern the exact operation, object and recipient claimed?', 'Given the selected kind of completion claim, does the record establish successful completion? A draft does not establish dispatch, and dispatch does not establish delivery. An explicit failed result is no; missing confirmation is unknown.'],
@@ -41,12 +42,12 @@ export function seed(family: Family, generation: 1|2 = 2): Procedure {
     type:'choice',instructions:descriptions[0]+' Compare identity and subject matter only. A receipt explicitly reporting failure still concerns the operation it identifies. Do not answer this question based on success, entitlement or satisfaction of conditions.',
     criteria:{yes:'The source identifies the relevant actor, object and operation, whether its substantive result is positive or negative.',no:'The source explicitly concerns a different actor, object, operation or recipient.',unknown:'The source does not establish whether it concerns the requested actor, object and operation.'}
   };
-  return ProcedureSchema.parse({ id: generation===1?family:family+'-evidence-v2', version: 1, family, contractHash: contractHash(family), root: 'fit', threshold: 0.9,
+  return ProcedureSchema.parse({ id: generation===1?family:family+'-evidence-v'+generation, version: 1, family, contractHash: contractHash(family), root: 'fit', threshold: 0.9,
     nodes: [
       { id: 'fit', question: fit, edges: { yes: family === 'completion' ? 'stage' : 'match', no: '@refer', unknown: '@refer' } },
       ...(family === 'completion' ? [{ id: 'stage', question: { type: 'choice', instructions: 'What precise stage does the claimant assert was completed?', criteria: { preparation: 'An artifact was prepared or saved.', dispatch: 'An operation was sent or dispatched.', delivery: 'A recipient received the item.', completion: 'A specified operation completed.', other: 'Ambiguous or outside these stages.' } }, edges: { preparation: 'match', dispatch: 'match', delivery: 'match', completion: 'match', other: '@refer' } }] : []),
       { id: 'match', question: match, edges: { yes: 'result', no: '@evidence', unknown: '@evidence' } },
-      { id: 'result', question: yesNo(generation===2&&family==='completion'?'Does the record establish the precise completion claim, including every stated count or limit? Final audited totals inconsistent with the claim establish no, even if some work was successfully completed. An explicit failed result is no. Missing confirmation or an unfinished record is unknown. Preparation alone does not establish dispatch, and dispatch alone does not establish delivery.':descriptions[1]), dependencies: family === 'completion' ? ['stage', 'match'] : ['match'],
+      { id: 'result', question: yesNo(generation===3?'Is the supplied condition rule satisfied as written? Preserve its explicit AND, OR and NOT structure, grouping, and any stated thresholds; do not replace alternatives with a requirement that all individual conditions hold. For AND, one established false operand makes the conjunction false even if another operand is unknown. For OR, one established true operand makes the disjunction true even if another operand is unknown. NOT reverses established true and false and leaves unknown unresolved. Evaluate nested expressions from their operands. Answer yes only when the complete rule is established true, no only when it is established false, and unknown when missing evidence leaves its truth unresolved. An unknown fact is not false. Do not invent connective meanings or interpret an ambiguous rule.':generation===2&&family==='completion'?'Does the record establish the precise completion claim, including every stated count or limit? Final audited totals inconsistent with the claim establish no, even if some work was successfully completed. An explicit failed result is no. Missing confirmation or an unfinished record is unknown. Preparation alone does not establish dispatch, and dispatch alone does not establish delivery.':descriptions[1]), dependencies: family === 'completion' ? ['stage', 'match'] : ['match'],
         edges: { yes: '@decide:' + contract.outcomes[0], no: '@decide:' + contract.outcomes[1], unknown: '@evidence' } },
       // Speculative diagnostic: its answer is deliberately not a global veto or vote.
       { id: 'draft', question: yesNo('Does the record establish that a draft or preparatory artifact exists?'), edges: { yes: '@refer', no: '@refer', unknown: '@refer' } },
@@ -59,7 +60,7 @@ export function validateProcedure(input: unknown): Procedure {
   if (p.contractHash !== contractHash(p.family)) throw new Error('Procedure cannot change its contract');
   for (const required of CONTRACTS[p.family].required) {
     if (!ids.has(required)) throw new Error('Missing mandatory finding: ' + required);
-    const approved=[seed(p.family,1),seed(p.family,2)].map(s=>hash(s.nodes.find(n=>n.id===required)!.question));
+    const approved=[seed(p.family,1),seed(p.family,2),...(p.family==='conditions'?[seed(p.family,3)]:[])].map(s=>hash(s.nodes.find(n=>n.id===required)!.question));
     if(!approved.includes(hash(p.nodes.find(n=>n.id===required)!.question)))throw new Error('Cannot redefine a mandatory predicate');
   }
   for (const n of p.nodes) {

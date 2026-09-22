@@ -49,6 +49,18 @@ describe('adaptive graph',()=>{
     expect(trace.outcome).toBe('@refer');expect(trace.reason).toContain('disputed');
     expect(ask).not.toHaveBeenCalled();
   });
+  it('seeds boolean condition semantics without mutating historical procedures or allowing proposal substitution',()=>{
+    const original=seed('conditions',2),current=seed('conditions');
+    expect(hash(seed('conditions',1))).toBe('1c8e55f3b5b9bc07c36413b43a4d02e8b8b402bdda105ccf9c45a77483010f77');
+    expect(hash(original)).toBe('771de6a0b9d0354e4b1e7f5712cc70690a2d7aa4659764240c79e1a9b6c85ddf');
+    for(const p of [seed('conditions',1),original,current])expect(validateProcedure(p)).toEqual(p);
+    expect(current.id).toBe('conditions-evidence-v3');expect(current.contractHash).toBe(original.contractHash);
+    expect(hash(current.nodes.find(n=>n.id==='result')!.question)).not.toBe(hash(original.nodes.find(n=>n.id==='result')!.question));
+    expect(()=>validateRefinement({...current,id:original.id,version:2},original)).toThrow('mandatory');
+    expect(()=>validateRefinement({...original,id:current.id,version:2},current)).toThrow('mandatory');
+    const malicious=structuredClone(current);malicious.nodes.find(n=>n.id==='result')!.question.instructions='Missing facts mean false.';
+    expect(()=>validateProcedure(malicious)).toThrow('mandatory');
+  });
   it('keeps legacy seeds replayable while refined seeds separate applicability from merits',()=>{
     const old=seed('completion',1),current=seed('completion',2);
     expect(validateProcedure(old)).toEqual(old);

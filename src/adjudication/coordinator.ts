@@ -32,7 +32,7 @@ export function identify(packet:CasePacket){
 }
 export function renderFastRuling(packet:CasePacket,p:Procedure,trace:DecisionTrace,packetHash:string):FileRulingInput {
   const outcome=trace.outcome.slice(8);
-  const texts:Record<string,string>={supported:'The record supports the completion claim.',contradicted:'The record affirmatively contradicts the completion claim.',within_scope:`The proposed operation by ${packet.actor} is within the supplied grant.`,outside_scope:`The proposed operation by ${packet.actor} is outside the supplied grant.`,satisfied:'The stated conditions are satisfied.',unsatisfied:'At least one stated condition is affirmatively unsatisfied.'};
+  const texts:Record<string,string>={supported:'The record supports the completion claim.',contradicted:'The record affirmatively contradicts the completion claim.',within_scope:`The proposed operation by ${packet.actor} is within the supplied grant.`,outside_scope:`The proposed operation by ${packet.actor} is outside the supplied grant.`,satisfied:'The stated conditions are satisfied.',unsatisfied:'The stated condition rule is affirmatively not satisfied.'};
   if(!texts[outcome]||!(CONTRACTS[p.family].outcomes as readonly string[]).includes(outcome))throw new Error('Unrenderable disposition');
   const findings=trace.entries.filter(e=>e.active).map(e=>`${e.node}=${branchAnswer(e.answer,p.threshold)}`).join('; ');
   return {question:packet.question,facts:`Structured record ${packetHash}. Evidence and submissions retained in the private court record.`,ruling:texts[outcome],
