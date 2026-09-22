@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
 import { readBook, citeOf, type BookEntry } from "./book.js";
-import { leanAvailable } from "../lean/runner.js";
+import { leanAvailable, leanEnvironment } from "../lean/runner.js";
 import { leanDir, leanFile, unverifiedLedger, root } from "../paths.js";
 
 export interface Facts { pathsChanged: string[]; recordsAdded: number }
@@ -72,7 +72,7 @@ export async function evaluateGate(f: Facts): Promise<GateVerdict> {
     const eval1 = `import Vjs.Book\n#eval Vjs.gate { pathsChanged := [${f.pathsChanged.map(p => JSON.stringify(p)).join(", ")}], recordsAdded := ${f.recordsAdded} }\n`;
     const rel = path.join("Vjs", "GateEval.lean");
     fs.writeFileSync(leanFile(rel), eval1);
-    const r = await execa("lake", ["env", "lean", rel], { cwd: leanDir(), timeout: 120000, reject: false });
+    const r = await execa("lake", ["env", "lean", rel], { cwd: leanDir(), env:leanEnvironment(), extendEnv:false, timeout: 120000, reject: false });
     const out = r.stdout + r.stderr;
     if (out.includes("Vps.Verdict.allow")) return { allow: true, cites: [], via: "lean" };
     const ords = [...out.matchAll(/ordinal\s*:=\s*(\d+)/g)].map(m => Number(m[1]));

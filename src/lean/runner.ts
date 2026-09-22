@@ -9,9 +9,12 @@ export interface Diagnostic { severity: string; pos?: unknown; endPos?: unknown;
 export interface RunResult { ok: boolean | null; diagnostics: Diagnostic[]; deferred?: boolean }
 
 let leanChecked: boolean | null = null;
+// A Git hook exports its repository/index environment. Lake invokes Git for
+// dependencies; inheriting those variables can rewrite the caller's index.
+export const leanEnvironment = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 export async function leanAvailable(): Promise<boolean> {
   if (leanChecked !== null) return leanChecked;
-  try { await execa("lake", ["--version"], { cwd: leanDir(), timeout: 20000 }); leanChecked = true; }
+  try { await execa("lake", ["--version"], { cwd: leanDir(), env:leanEnvironment(), extendEnv:false, timeout: 20000 }); leanChecked = true; }
   catch { leanChecked = false; }
   return leanChecked;
 }
@@ -38,7 +41,7 @@ function deferLedger(cmd: string, rel: string): void {
 export async function checkFile(relPath: string, timeoutMs = 120000): Promise<RunResult> {
   if (!(await leanAvailable())) { deferLedger(`lake env lean --json ${relPath}`, relPath); return { ok: null, diagnostics: [], deferred: true }; }
   try {
-    const r = await execa("lake", ["env", "lean", "--json", relPath], { cwd: leanDir(), timeout: timeoutMs, reject: false });
+    const r = await execa("lake", ["env", "lean", "--json", relPath], { cwd: leanDir(), env:leanEnvironment(), extendEnv:false, timeout: timeoutMs, reject: false });
     const diags: Diagnostic[] = r.stdout.split("\n").filter(Boolean).flatMap((l: string) => {
       try { return [JSON.parse(l)]; } catch { return []; }
     });
@@ -51,6 +54,6 @@ export async function checkFile(relPath: string, timeoutMs = 120000): Promise<Ru
 
 export async function buildAll(timeoutMs = 600000): Promise<RunResult> {
   if (!(await leanAvailable())) { deferLedger("lake build", "whole lean/ tree"); return { ok: null, diagnostics: [], deferred: true }; }
-  const r = await execa("lake", ["build"], { cwd: leanDir(), timeout: timeoutMs, reject: false });
+  const r = await execa("lake", ["build"], { cwd: leanDir(), env:leanEnvironment(), extendEnv:false, timeout: timeoutMs, reject: false });
   return { ok: r.exitCode === 0, diagnostics: [{ severity: r.exitCode === 0 ? "information" : "error", data: r.stdout + r.stderr }] };
 }

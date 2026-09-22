@@ -182,6 +182,26 @@ and credential brokers must all belong to the protected installation, never call
 or candidate input. The new modules change the verifier digest and require a newly
 reviewed installation before deployment.
 
+`githubApp.ts` supplies the credential-broker implementation for that protected
+transport. It is a library awaiting service wiring and deployment, not a live
+publisher. Protected settings pin the App client ID, installation, numeric repository
+ID and repository name. The callback loads an RSA key only when the admitted write
+requests credentials, signs a short-lived App JWT, and requests an installation token
+for that one repository with `contents: write`. Workflow modification requires an
+explicit protected `workflows` setting. Returned permissions and expiry are checked;
+an independent repository-list request must confirm exactly the pinned repository.
+Redirects are disabled. The token is supplied through a repository-specific Git HTTP
+header in the trusted subprocess environment, never an argument, URL or saved Git
+configuration. Errors omit API bodies, tokens and key material. The key loader and
+broker settings must belong to the protected publisher, never candidate input.
+
+This code follows GitHub's [installation-token API](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app)
+and [App JWT requirements](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app).
+Mocked API tests establish request and validation behavior; they do not demonstrate
+live App credentials, remote admission, service isolation or canonical publication.
+No bypass is granted by adding the broker. Installation tokens are not cached or saved;
+their provider-issued lifetime is at most one hour, with one minute of clock tolerance.
+
 The company-agent SSH entry point is an unprivileged `cell`, but a separate administrative
 connection is available. On 2026-09-22 it provisioned four isolated no-login identities
 (`vjs-court`, `vjs-checker`, `vjs-issuer`, `vjs-publisher`), private role directories, and

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
 import { readBook, writeBook, renderBook, renderExamples, citeOf, type BookEntry, LEDGER } from "./book.js";
-import { leanAvailable } from "../lean/runner.js";
+import { leanAvailable, leanEnvironment } from "../lean/runner.js";
 import { loadConfig } from "../llm/provider.js";
 import { leanDir, leanFile, recordDir, lawDir } from "../paths.js";
 import { filingTransaction } from '../court/transaction.js';
@@ -51,7 +51,7 @@ async function performEnact(entry: BookEntry): Promise<EnactResult> {
   fs.writeFileSync(BOOK_LEAN(), renderBook(after));
   fs.writeFileSync(EXAMPLES_LEAN(), renderExamples(after));
 
-  const r = await execa("lake", ["build", "Vjs"], { cwd: leanDir(), timeout: 120000, reject: false });
+  const r = await execa("lake", ["build", "Vjs"], { cwd: leanDir(), env:leanEnvironment(), extendEnv:false, timeout: 120000, reject: false });
   if (r.exitCode === 0) {
     writeSideEffects(entry);
     return { ok: true, citation: citeOf(entry) };
