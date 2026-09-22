@@ -154,3 +154,15 @@ the remaining workflow must establish per-outcome sampling assumptions and
 provider stability, and state the deployment scope the frame supports. Frame
 membership and frozen selection are now verified by the measured-gate assessor. These primitives do not assert that arbitrary court traffic has
 the frame's distribution; the current activation registry does not consume them.
+
+## Refining from development diagnostics
+
+`procedures refine-diagnostic <id> --version <n> --diagnostic <uuid>` validates a
+completed diagnostic against the exact source procedure, model and execution
+binding. It regenerates every diagnostic packet and oracle label rather than
+accepting report-supplied labels as authority. The bench receives all observed
+outcomes, including correct decisions that should be preserved, through the
+existing immutable-contract refinement path. A saved provenance record binds
+the source report and candidate. No disagreements produce no proposal. An
+accepted proposal remains inactive and must pass fresh pilot and qualification
+runs; diagnostic success alone cannot activate it.

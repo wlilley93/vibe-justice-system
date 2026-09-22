@@ -257,6 +257,16 @@ procedures.command('resume-split <evaluation>').description('Resume existing fro
    say('Split evidence collected; no activation');finish('procedures resume-split',{result});
   }catch(e){die(e);}
  });
+procedures.command('refine-diagnostic <id>').description('Propose an inactive revision from validated development diagnostics')
+ .option('--version <n>','source version','1').requiredOption('--diagnostic <uuid>','completed diagnostic ID')
+ .action(mutating('procedures refine-diagnostic',async(id:string,o:any)=>{
+  const {readProcedure}=await import('./adjudication/registry.js');
+  const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+  const {refineDiagnostic}=await import('./adjudication/diagnosticRefinement.js');
+  const result=await refineDiagnostic(readProcedure(id,Number(o.version)),o.diagnostic,await getProvider(cfg));
+  say(result.status==='candidate'?'Candidate saved; fresh evaluation required':'No diagnostic disagreements to refine');
+  finish('procedures refine-diagnostic',{result});
+ }));
 procedures.command('refine <id>').option('--version <n>','source version','1').requiredOption('--case <file>','case prompting refinement')
   .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
   .action(mutating('procedures refine',async(id:string,o:any)=>{
