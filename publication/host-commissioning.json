@@ -2,15 +2,15 @@
   "version": 1,
   "date": "2026-09-22",
   "publicationEnabled": false,
-  "releaseCommit": "c31612a0054ec1e8650fa055cb088dfc57593417",
-  "archiveSha256": "8e5803b85f756a9ce88e1879dc52645c5cc4907630a09d2bb38c4977301611e1",
-  "installedVerifier": "e96b84a0e08a91550c514439bd8e5f622446373c0afe0ce4ba4d6244a87f1b65",
+  "releaseCommit": "18ff89c27f7c238fd50e535c67141c5403703303",
+  "archiveSha256": "9aa106439a6075362c045caac246cdf84e427a447a1e7ab46b083491635afbd4",
+  "installedVerifier": "c114d6c37f7f235588ebb95628503aa35d12c1a6150d0d14b20b4ea415042340",
   "nodeVersion": "26.5.1",
   "leanVersion": "4.33.1",
   "leanArchiveSha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
   "checks": {
     "typescript": "passed",
-    "unitAndTransportTests": 78,
+    "unitAndTransportTests": 116,
     "leanBuildAndProofReplay": "passed",
     "serviceInstallationWrites": "denied for all four roles",
     "crossRoleDirectoryAccess": "denied for all four roles",
@@ -18,14 +18,30 @@
     "readOnlyInstalledKernel": "missing permit denied by Lean"
   },
   "credentialsProvisioned": false,
-  "servicesEnabled": false,
+  "servicesEnabled": {
+    "checkerWorker": true,
+    "court": false,
+    "issuer": false,
+    "publisher": false
+  },
   "githubBypassActors": [],
   "remaining": [
-    "trusted court and check receipt producers",
-    "isolated candidate execution",
-    "GitHub App publisher and guarded update integration",
-    "privacy and substantive governance migration",
-    "live positive and negative GitHub commissioning"
+    "adopted publication competence resolving SPEC-LAW deferral and VJS 11",
+    "identity-preserving privacy projection and substantive governance evaluator",
+    "protected court/signing service provisioning",
+    "GitHub App publisher integration and live remote commissioning"
   ],
-  "authority": "operational checkpoint only; not a clearance or signed receipt"
+  "authority": "operational checkpoint only; not a clearance or signed receipt",
+  "isolatedRuntime": {
+    "image": "sha256:a1ac4e0cec664f96af01c5e2dbafda7ec8c58a01ed5005cd95b8eb8b44df4876",
+    "testedAs": "vjs-checker via fixed root worker",
+    "testsPassed": 116,
+    "typescript": "passed",
+    "governance": "blocked",
+    "boundary": "blocked: 16 existing findings",
+    "network": "none",
+    "hostWrites": "denied",
+    "dockerSocket": "absent",
+    "signingKeys": "absent"
+  }
 }

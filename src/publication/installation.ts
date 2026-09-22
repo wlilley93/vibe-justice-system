@@ -8,7 +8,7 @@ import { digestOf } from './permit.js';
 export function installationDigest(leanDirectory:string):string {
   const here=path.dirname(fileURLToPath(import.meta.url));
   const sourceMode=import.meta.url.endsWith('.ts');
-  const files=['permit','kernel','installation','receive','state','cli','publish','gitTransport','receipts','courtAdapter','adjudicate','isolatedChecks','exactArchive','checkClient','checkWorker','../lock','../paths','../court/store','../court/transaction','../kernel/book','../kernel/bridge','../kernel/enact','../adjudication/coordinator','../llm/json'].map(n=>[n,fs.readFileSync(path.join(here,n+(sourceMode?'.ts':'.js'))).toString('base64')]);
+  const files=['permit','kernel','installation','receive','state','cli','publish','gitTransport','receipts','courtAdapter','adjudicate','isolatedChecks','exactArchive','checkClient','checkWorker','../lock','../paths','../court/store','../court/transaction','../kernel/book','../kernel/bridge','../kernel/enact','../adjudication/coordinator','../llm/json','../llm/provider','../llm/claudeCli','../llm/anthropicApi'].map(n=>[n,fs.readFileSync(path.join(here,n+(sourceMode?'.ts':'.js'))).toString('base64')]);
   for(const f of ['Vjs/Publication.lean','.lake/build/lib/lean/Vjs/Publication.olean','lakefile.toml','lake-manifest.json','lean-toolchain'])
     files.push([f,fs.readFileSync(path.join(leanDirectory,f)).toString('base64')]);
   return digestOf({files,node:process.versions.node});

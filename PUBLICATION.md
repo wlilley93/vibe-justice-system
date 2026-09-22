@@ -203,6 +203,21 @@ See `publication/host-commissioning.json` for the installed version and measured
 No human adjudication/approval step is introduced; operational credentials and host isolation
 are deployment prerequisites, not court decisions.
 
+## Current authority blocker
+
+Verified ruling **[2026] VJS 11** states identity-preservation conditions but declines
+the wider publication/privacy migration under SPEC-LAW's explicit deferral. It keeps
+the freeze. `publication/authority-restoration-proposal.md` is an inactive proposal
+for resolving that competence gap through the proper adopting authority. It is not
+a grant or permission. No pipeline activation may treat technical verification as
+a substitute for that adoption.
+
+The traditional CLI completion provider now runs in safe mode with tools, MCP and
+session persistence disabled, with separate system instructions. Unsupported CLI
+versions and provider failures fail closed; there is no unrestricted retry. A live
+completion-only smoke test and the VJS 11 proceeding succeeded locally. The host
+court provider is not yet provisioned.
+
 ## Activation criteria
 
 ### Isolated verification runner

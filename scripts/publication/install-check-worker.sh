@@ -16,6 +16,7 @@ release="/opt/vjs-publication/releases/$revision"
 [ -s /var/lib/vjs-publication/commissioning-private/register ]
 [ "$(id -nG vjs-checker)" = vjs-checker ]
 docker image inspect "$image" >/dev/null
+docker image tag "$image" "vjs-verification:$revision"
 install -d -m 0755 /etc/vjs-publication
 install -d -m 0700 /var/lib/vjs-publication/check-jobs /var/lib/vjs-publication/check-evidence
 install -m 0600 /var/lib/vjs-publication/commissioning-private/register /etc/vjs-publication/denylist

@@ -9,17 +9,15 @@ export async function hasCli(): Promise<boolean> {
 export function cliProvider(): LLMProvider {
   return {
     async complete(req) {
-      const combined = req.system + "\n\n---\n\n" + req.user;
-      try {
-        const r = await execa("claude", ["-p", combined, "--output-format", "json"], { timeout: 300000 });
-        try {
-          const env = JSON.parse(r.stdout);
-          return env.result ?? env.content ?? env.text ?? r.stdout;
-        } catch { return r.stdout; }
-      } catch {
-        const r = await execa("claude", ["-p", combined], { timeout: 300000 });
-        return r.stdout;
-      }
+      // This interface is a completion provider, not an autonomous coding agent.
+      // Never grant a judge tools, repository instructions, hooks or MCP servers.
+      // Older CLIs that lack these controls fail closed; no unrestricted retry.
+      const r = await execa("claude", ["--safe-mode", "--tools", "", "--strict-mcp-config",
+        "--mcp-config", '{"mcpServers":{}}', "--no-session-persistence",
+        "--system-prompt", req.system, "-p", "--output-format", "json"], { input:req.user, timeout: 300000 });
+      const envelope=JSON.parse(r.stdout);
+      if(envelope.is_error===true||typeof envelope.result!=='string')throw new Error('CLI completion provider failed');
+      return envelope.result;
     }
   };
 }
