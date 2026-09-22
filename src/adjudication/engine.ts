@@ -6,12 +6,12 @@ import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from '.
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 5;
+export const ENGINE_VERSION = 6;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   const file=promptsFile('judge-first-instance');
   const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
   const cfg=fs.existsSync(configFile())?loadConfig():null;
-  const fallbackPolicy=cfg?{provider:cfg.provider,model:cfg.model,maxJsonRepairs:cfg.maxJsonRepairs,
+  const fallbackPolicy=cfg?{provider:cfg.provider,model:cfg.model,traditionalFallbackModel:cfg.traditionalFallbackModel??null,maxJsonRepairs:cfg.maxJsonRepairs,
     maxProofRepairs:cfg.maxProofRepairs,leanTimeoutMs:cfg.leanTimeoutMs,prover:cfg.prover}:null;
   // Total-resolution qualification includes fallback, so its measured prompt is
   // part of the binding even when an individual case resolves through Jev.

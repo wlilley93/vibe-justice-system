@@ -135,7 +135,7 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   let baseline:BaselineIdentity;
   try{
     await provider.complete({promptName:'qualification-baseline-identity',caseId:'qualification',system:'Return only a readiness acknowledgment.',user:'Ready?'});
-    baseline=baselineIdentity(provider,cfg.model);
+    baseline=baselineIdentity(provider,cfg.model,cfg.traditionalFallbackModel);
   }catch{throw Object.assign(new Error('Qualification pending: traditional baseline identity unavailable'),{code:8});}
   const salt=crypto.randomUUID();
   const excludedBases=previouslyExposedBases();
@@ -190,7 +190,7 @@ export async function resumeEvaluation(id:string,client:DecisionClient,provider:
   if(!failedSentinel){
     try{
       await provider.complete({promptName:'qualification-resume-identity',caseId:'qualification',system:'Return only a readiness acknowledgment.',user:'Ready?'});
-      if(hash(baselineIdentity(provider,cfg.model))!==hash(manifest.baseline))throw new Error('Baseline changed');
+      if(hash(baselineIdentity(provider,cfg.model,cfg.traditionalFallbackModel))!==hash(manifest.baseline))throw new Error('Baseline changed');
     }catch{throw Object.assign(new Error('Qualification pending: traditional baseline unavailable or changed'),{code:8});}
   }
   atomicJson(path.join(directory,'resumes',crypto.randomUUID()+'.json'),{at:new Date().toISOString(),completed:report.rows.length,runtime:manifest.runtime,baseline:manifest.baseline});

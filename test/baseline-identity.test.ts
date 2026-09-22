@@ -37,3 +37,32 @@ describe('traditional benchmark model identity',()=>{
   await expect(pinned.complete(request)).rejects.toThrow('drift');
  });
 });
+
+describe('pinned baseline with explicit refusal fallback',()=>{
+ const primary='claude-opus-5',fallback='claude-opus-4-8';
+ function routed(){
+  const p=provider();p.identity={provider:'cli',requestedModel:primary,observedModels:[primary],finalModel:primary};return p;
+ }
+ function switchModel(p:LLMProvider){
+  Object.assign(p.identity!,{observedModels:[primary,fallback],finalModel:fallback,refusalFallback:{from:primary,to:fallback,trigger:'refusal',category:'cyber'}});
+ }
+ it('pins the declared policy before evaluation and validates both legitimate paths',async()=>{
+  const p=routed(),expected=baselineIdentity(p,primary,fallback),pinned=pinnedBaseline(p,expected);
+  expect(expected).toEqual({provider:'cli',requestedModel:primary,observedModels:[primary],fallbackModel:fallback});
+  await expect(pinned.complete(request)).resolves.toBe('{"ok":true}');
+  switchModel(p);await expect(pinned.complete(request)).resolves.toBe('{"ok":true}');
+  expect(baselineIdentity(p,primary,fallback)).toEqual(expected);
+ });
+ it('does not infer permission from observed models or a previous successful fallback',async()=>{
+  const p=routed(),strict=pinnedBaseline(p,baselineIdentity(p,primary));switchModel(p);
+  await expect(strict.complete(request)).rejects.toThrow();
+  const pinned=pinnedBaseline(p,baselineIdentity(p,primary,fallback));delete p.identity!.refusalFallback;
+  await expect(pinned.complete(request)).rejects.toThrow();
+ });
+ it('rejects undeclared models and wrong final model during repair',async()=>{
+  const p=routed(),pinned=pinnedBaseline(p,baselineIdentity(p,primary,fallback));let calls=0;
+  p.complete=async()=>{if(++calls===1)return 'invalid';switchModel(p);p.identity!.finalModel=primary;return '{"ok":true}';};
+  await expect(completeJson(pinned,z.object({ok:z.boolean()}),request,2)).rejects.toThrow();expect(calls).toBe(2);
+  switchModel(p);p.identity!.observedModels.push('claude-sonnet-4-8');await expect(pinned.complete(request)).rejects.toThrow();
+ });
+});

@@ -87,7 +87,7 @@ remain immutable and inactive during evaluation; the existing qualified version 
 Qualification report version 2 also pins the traditional comparison provider,
 explicitly requested model and model identities reported by the provider. A
 readiness probe establishes that identity before development; every subsequent
-completion and JSON repair must match it. Missing identity or drift leaves the
+completion and JSON repair must match its pinned policy. Missing identity or drift leaves the
 run pending. Earlier reports lacking this evidence cannot activate a procedure,
 and changing the configured baseline model invalidates active selection.
 
@@ -142,10 +142,25 @@ The repository ships the workflow and inactive seeds. Local small pilots are dia
 not qualification. Deployments must collect adequate accepted independent cases before any
 procedure can become authoritative. Refinement and activation require no confirmation.
 
-Engine binding version 5 also hashes the traditional first-instance prompt and
-fallback execution settings (provider/model selection, JSON/proof repair limits,
+Engine binding version 6 also hashes the traditional first-instance prompt and
+fallback execution settings (provider/model selection, explicit refusal fallback, JSON/proof repair limits,
 Lean timeout and prover configuration). Total-resolution qualification includes that
 fallback, so changing its measured behavior invalidates active qualification just as
 changing Jev questions does. Removing the prompt also invalidates the binding.
-Engine 4 reports remain preserved evidence but cannot activate an Engine 5 procedure;
+Engine 4 and 5 reports remain preserved evidence but cannot activate an Engine 6 procedure;
 the corrected version requires a fresh untouched qualification run.
+
+The CLI can perform a provider-native refusal fallback. By default the benchmark
+requires the original model identity exactly. Optional `traditionalFallbackModel`
+(e.g. `claude-opus-4-8`) explicitly pins one distinct fallback version. With this
+policy the CLI uses its event stream: a fallback answer requires a reported refusal
+transition from the requested model to that exact fallback, matching usage identities
+and final assistant model. Unexplained substitutions, extra models, additional hops
+and aliases fail closed. The normal provider safeguards remain enabled; VJS does not
+implement its own refusal retries. API providers do not support this policy here.
+
+The policy is frozen before development and included in qualification bindings.
+Per-response final models and refusal transitions are retained in private opinion
+records, including repair calls; total call time includes the provider fallback.
+A changed policy requires fresh development and an untouched holdout. A stopped
+single-model run cannot adopt fallback retroactively or discard its failed attempts.

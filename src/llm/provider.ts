@@ -1,6 +1,7 @@
 // LLM provider interface + factory (§8.1). Every call logged to cases/<id>/llm.log.jsonl.
 import fs from "node:fs";
 import path from "node:path";
+import {FallbackModelSchema,type ProviderIdentity} from "./modelIdentity.js";
 import { configFile, R } from "../paths.js";
 import { PolicySchema, type Policy } from '../adjudication/types.js';
 
@@ -9,12 +10,12 @@ export interface CompleteReq {
 }
 export interface LLMProvider {
   complete(req: CompleteReq): Promise<string>;
-  readonly identity?: {provider:'cli'|'api';requestedModel:string;observedModels:string[]};
+  readonly identity?: ProviderIdentity;
 }
 
 export interface Config {
   provider: "auto" | "cli" | "api" | "mock";
-  model: string; ensembleK: number; maxJsonRepairs: number; maxProofRepairs: number;
+  model: string; traditionalFallbackModel?: string; ensembleK: number; maxJsonRepairs: number; maxProofRepairs: number;
   roundtripThreshold: string; ensembleThreshold: number; leanTimeoutMs: number;
   citationCourtCode: string;
   jev?: { model: string; mode: 'shadow' | 'auto'; policy: Policy };
@@ -26,6 +27,10 @@ export function loadConfig(): Config {
   const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
   if (process.env.VJS_PROVIDER) cfg.provider = process.env.VJS_PROVIDER;
   if (process.env.VJS_MOCK_LLM === "1") cfg.provider = "mock";
+  if (cfg.traditionalFallbackModel !== undefined) {
+    cfg.traditionalFallbackModel=FallbackModelSchema.parse(cfg.traditionalFallbackModel);
+    if(cfg.traditionalFallbackModel===cfg.model||!["auto","cli","mock"].includes(cfg.provider))throw new Error("Refusal fallback requires a distinct pinned CLI model");
+  }
   if (cfg.jev) {
     if (typeof cfg.jev.model !== 'string' || !['shadow','auto'].includes(cfg.jev.mode)) throw new Error('Invalid Jev configuration');
     cfg.jev.policy = PolicySchema.parse(cfg.jev.policy ?? {});
@@ -85,12 +90,17 @@ export function withLogging(p: LLMProvider, name: string): LLMProvider {
 
 export async function getProvider(cfg: Config): Promise<LLMProvider> {
   const kind = cfg.provider;
+  if(cfg.traditionalFallbackModel!==undefined){
+    FallbackModelSchema.parse(cfg.traditionalFallbackModel);
+    if(cfg.traditionalFallbackModel===cfg.model||!["auto","cli","mock"].includes(kind))throw new Error("Refusal fallback requires a distinct pinned CLI model");
+  }
   if (kind === "mock") return withLogging((await import("./mock.js")).mockProvider(), "mock");
-  if (kind === "cli") return withLogging((await import("./claudeCli.js")).cliProvider(cfg.model), "cli");
+  if (kind === "cli") return withLogging((await import("./claudeCli.js")).cliProvider(cfg.model,cfg.traditionalFallbackModel), "cli");
   if (kind === "api") return withLogging((await import("./anthropicApi.js")).apiProvider(cfg), "api");
   // auto
   const { hasCli, cliProvider } = await import("./claudeCli.js");
-  if (await hasCli()) return withLogging(cliProvider(cfg.model), "cli");
+  if (await hasCli()) return withLogging(cliProvider(cfg.model,cfg.traditionalFallbackModel), "cli");
+  if (cfg.traditionalFallbackModel)throw new Error("Configured CLI refusal fallback unavailable");
   if (process.env.ANTHROPIC_API_KEY) return withLogging((await import("./anthropicApi.js")).apiProvider(cfg), "api");
   throw Object.assign(new Error("no LLM provider available (no claude CLI, no ANTHROPIC_API_KEY); use VJS_MOCK_LLM=1"), { code: 5 });
 }

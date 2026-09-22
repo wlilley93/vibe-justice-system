@@ -203,6 +203,17 @@ describe('qualification and registry',()=>{
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
     expect(assessReport(report,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
   });
+  it('invalidates activation when an explicit baseline fallback policy is added or changed',()=>{
+    const p=seed('completion'),report=reportFor(p),file=path.join(root,'vjs.config.json');
+    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    const cfg=JSON.parse(fs.readFileSync(file,'utf8'));
+    fs.writeFileSync(file,JSON.stringify({...cfg,provider:'cli',traditionalFallbackModel:'claude-opus-4-8'}));
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    expect(assessReport(report,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+    const changed=reportFor(p);
+    fs.writeFileSync(file,JSON.stringify({...cfg,provider:'cli',traditionalFallbackModel:'claude-sonnet-4-8'}));
+    expect(assessReport(changed,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+  });
   it('rejects leakage, duplicate packets, forged sentinel sets and version drift',()=>{
     const p=seed('completion');
     for(const edit of [(r:EvaluationReport)=>{r.developmentBases.push(r.rows[0].baseId);},(r:EvaluationReport)=>{r.rows[1].packetHash=r.rows[0].packetHash;},(r:EvaluationReport)=>{r.mandatorySentinels=['trivial'];},(r:EvaluationReport)=>{r.model='jev-2.0.0';}]){

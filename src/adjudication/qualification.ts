@@ -1,12 +1,14 @@
 import { z } from 'zod';
+import {FallbackModelSchema} from '../llm/modelIdentity.js';
 import { type Procedure, type Policy, hash } from './types.js';
 import { CONTRACTS } from './procedures.js';
 import { binding } from './engine.js';
 import { isPinnedModel } from './jev.js';
 import { sentinelCases, sentinelIds } from './corpus.js';
 
-export const BaselineIdentitySchema=z.object({provider:z.enum(['cli','api']),requestedModel:z.string().min(1),observedModels:z.array(z.string().min(1)).nonempty()}).strict()
-  .refine(b=>b.observedModels.includes(b.requestedModel)&&new Set(b.observedModels).size===b.observedModels.length,'Baseline must report the explicitly requested model');
+export const BaselineIdentitySchema=z.object({provider:z.enum(['cli','api']),requestedModel:z.string().min(1),observedModels:z.array(z.string().min(1)).nonempty(),fallbackModel:FallbackModelSchema.optional()}).strict()
+  .refine(b=>b.observedModels.includes(b.requestedModel)&&new Set(b.observedModels).size===b.observedModels.length,'Baseline must report the explicitly requested model')
+  .refine(b=>!b.fallbackModel||(b.provider==='cli'&&b.fallbackModel!==b.requestedModel&&b.observedModels.length===1),'Fallback baseline must pin a distinct CLI route');
 export type BaselineIdentity=z.infer<typeof BaselineIdentitySchema>;
 
 export const EvaluationRowSchema = z.object({

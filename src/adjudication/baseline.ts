@@ -1,9 +1,16 @@
 import type {LLMProvider} from '../llm/provider.js';
 import {BaselineIdentitySchema,type BaselineIdentity} from './qualification.js';
+import {validateCliFallback} from '../llm/modelIdentity.js';
 import {hash} from './types.js';
 
-export function baselineIdentity(provider:LLMProvider,requestedModel:string):BaselineIdentity {
- const identity=BaselineIdentitySchema.parse(provider.identity);
+export function baselineIdentity(provider:LLMProvider,requestedModel:string,fallbackModel?:string):BaselineIdentity {
+ const actual=provider.identity;
+ if(!actual)throw new Error('Traditional baseline identity unavailable');
+ if(fallbackModel){
+  validateCliFallback(actual,requestedModel,fallbackModel);
+  return BaselineIdentitySchema.parse({provider:actual.provider,requestedModel,observedModels:[requestedModel],fallbackModel});
+ }
+ const identity=BaselineIdentitySchema.parse({provider:actual.provider,requestedModel:actual.requestedModel,observedModels:actual.observedModels});
  if(identity.requestedModel!==requestedModel)throw new Error('Traditional provider ignored the configured model');
  return {...identity,observedModels:identity.observedModels.sort()};
 }
@@ -16,7 +23,7 @@ export function pinnedBaseline(provider:LLMProvider,expected:BaselineIdentity):L
  const pin=hash(frozen);
  return {async complete(request){
   const output=await provider.complete(request);
-  if(hash(baselineIdentity(provider,frozen.requestedModel))!==pin)throw new Error('Traditional baseline model drift');
+  if(hash(baselineIdentity(provider,frozen.requestedModel,frozen.fallbackModel))!==pin)throw new Error('Traditional baseline model drift');
   return output;
  }};
 }
