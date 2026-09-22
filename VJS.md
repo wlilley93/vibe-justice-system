@@ -84,6 +84,13 @@ also bind the reference evaluator version; reports from before the sampling repa
 cannot activate a procedure. Candidate versions
 remain immutable and inactive during evaluation; the existing qualified version continues.
 
+Qualification report version 2 also pins the traditional comparison provider,
+explicitly requested model and model identities reported by the provider. A
+readiness probe establishes that identity before development; every subsequent
+completion and JSON repair must match it. Missing identity or drift leaves the
+run pending. Earlier reports lacking this evidence cannot activate a procedure,
+and changing the configured baseline model invalidates active selection.
+
 Benchmarks alternate order and use isolated copies of the jurisdiction. They include packet
 preparation, intake, graph rounds, traditional referrals and actual verified filing. An evidence
 request is timed conservatively through a no-new-evidence referral; external waiting is not

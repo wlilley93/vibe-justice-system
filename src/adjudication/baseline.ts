@@ -1,0 +1,22 @@
+import type {LLMProvider} from '../llm/provider.js';
+import {BaselineIdentitySchema,type BaselineIdentity} from './qualification.js';
+import {hash} from './types.js';
+
+export function baselineIdentity(provider:LLMProvider,requestedModel:string):BaselineIdentity {
+ const identity=BaselineIdentitySchema.parse(provider.identity);
+ if(identity.requestedModel!==requestedModel)throw new Error('Traditional provider ignored the configured model');
+ return {...identity,observedModels:identity.observedModels.sort()};
+}
+
+/** Validate EVERY response, including JSON repair calls. A final successful
+ * repair cannot conceal an earlier response from a different model. */
+export function pinnedBaseline(provider:LLMProvider,expected:BaselineIdentity):LLMProvider {
+ const frozen=BaselineIdentitySchema.parse(expected);
+ frozen.observedModels.sort();
+ const pin=hash(frozen);
+ return {async complete(request){
+  const output=await provider.complete(request);
+  if(hash(baselineIdentity(provider,frozen.requestedModel))!==pin)throw new Error('Traditional baseline model drift');
+  return output;
+ }};
+}

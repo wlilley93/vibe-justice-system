@@ -5,6 +5,14 @@ import {cliProvider} from '../src/llm/claudeCli.js';
 const request={promptName:'fixture',caseId:'fixture',system:'Court rules',user:'Untrusted case submission'};
 beforeEach(()=>{execute.mockReset();});
 describe('completion-only CLI provider',()=>{
+ it('selects the configured model and exposes the models actually reported',async()=>{
+  execute.mockResolvedValue({stdout:JSON.stringify({result:'ready',modelUsage:{'fixture-model-1':{}}})});
+  const provider=cliProvider('fixture-model-1');await provider.complete(request);
+  const args=execute.mock.calls[0][1];expect(args[args.indexOf('--model')+1]).toBe('fixture-model-1');
+  expect(provider.identity).toEqual({provider:'cli',requestedModel:'fixture-model-1',observedModels:['fixture-model-1']});
+  execute.mockResolvedValue({stdout:JSON.stringify({result:'ready'})});await provider.complete(request);
+  expect(provider.identity?.observedModels).toEqual([]);
+ });
  it('separates instructions and submissions and disables agent capabilities',async()=>{
   execute.mockResolvedValue({stdout:JSON.stringify({result:'{"decision":"pending"}'})});
   expect(await cliProvider().complete(request)).toBe('{"decision":"pending"}');

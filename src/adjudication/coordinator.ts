@@ -85,7 +85,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
       atomicJson(R('.court','intake',identity.packetHash+'.json'),{answer,model:response.model,ms:response.ms,authority:identity.authority});
       if(parsed.success){
         const family=parsed.data;
-        const active=deps.active?deps.active(family):activeProcedure(family,cfg.jev.policy,cfg.jev.model);
+        const active=deps.active?deps.active(family):activeProcedure(family,cfg.jev.policy,cfg.jev.model,cfg.model);
         procedure=active??seed(family);
         const missing=missingEvidence(packet,family);
         if(missing.length){

@@ -24,13 +24,14 @@ export function activate(p:Procedure,policy:Policy,model:string,report:Evaluatio
   }
   return assessment;
 }
-export function activeProcedure(family:Family,policy:Policy,model:string):Procedure|null {
+export function activeProcedure(family:Family,policy:Policy,model:string,baselineModel:string):Procedure|null {
   const file=R('.court','procedures',family+'-active.json');if(!fs.existsSync(file))return null;
   try{
     const active=JSON.parse(fs.readFileSync(file,'utf8'));if(active.suspended||active.model!==model)return null;
     const p=readProcedure(active.id,active.version);if(p.family!==family||active.binding!==binding(p,policy,model))return null;
     if(!/^[a-f0-9]{64}$/.test(active.report))return null;
     const report=ReportSchema.parse(JSON.parse(fs.readFileSync(R('.court','procedures','reports',active.report+'.json'),'utf8')));
+    if(report.baseline.requestedModel!==baselineModel)return null;
     if(hash(report)!==active.report||!assessReport(report,p,policy,model).qualified)return null;
     return p;
   }catch{return null;}

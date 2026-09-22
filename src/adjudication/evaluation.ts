@@ -9,7 +9,8 @@ import { INTAKE,missingEvidence,CONTRACTS,mandatoryReferral } from './procedures
 import { execute,branchAnswer,binding } from './engine.js';
 import { sentinelCases,sentinelIds,type ReferenceCase } from './corpus.js';
 import {qualificationCorpus} from './qualificationCorpus.js';
-import { type EvaluationReport,type EvaluationRow } from './qualification.js';
+import { type EvaluationReport,type EvaluationRow,type BaselineIdentity } from './qualification.js';
+import {baselineIdentity,pinnedBaseline} from './baseline.js';
 import { activate,saveCandidate,listProcedures,suspend } from './registry.js';
 import { authorityContext,identify,renderFastRuling } from './coordinator.js';
 import { type LLMProvider,type Config } from '../llm/provider.js';
@@ -55,11 +56,12 @@ async function isolated<T>(run:()=>Promise<T>):Promise<T>{
   }finally{setRoot(original);fs.rmSync(temp,{recursive:true,force:true});}
 }
 
-export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy,provider:LLMProvider,cfg:Config):Promise<EvaluationRow>{
+export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy,provider:LLMProvider,cfg:Config,baseline:BaselineIdentity):Promise<EvaluationRow>{
+  const traditionalProvider=pinnedBaseline(provider,baseline);
   const prepare=()=>{const id=identify(test.packet);return {id,key:'evaluation:'+id.packetHash};};
   const fullBench=async(key:string,trace?:DecisionTrace)=>{
     const ctx=authorityContext(test.packet);
-    const out=await firstInstance(provider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},JSON.stringify({authority:ctx,trace}));
+    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},JSON.stringify({authority:ctx,trace}));
     return {question:test.packet.question,facts:'Synthetic evaluation record.',...out} as FileRulingInput;
   };
   let traditionalMs=0,jevMs=0,actual='refer';
@@ -82,7 +84,7 @@ export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:Decisi
   // Alternate ordering to avoid systematically favouring the second warm build.
   if(parseInt(hash(test.baseId).slice(0,2),16)%2){await traditional();await jev();}else{await jev();await traditional();}
   return {baseId:test.baseId,packetHash:hash(test.packet),split:test.split,expected:test.expected,actual,
-    exactHit:false,mechanical:false,jevTotalMs:jevMs,traditionalTotalMs:traditionalMs,verifiedFiling:true,binding:binding(p,policy,client.model)};
+    exactHit:false,mechanical:false,jevTotalMs:jevMs,traditionalTotalMs:traditionalMs,verifiedFiling:true,binding:binding(p,policy,client.model),baseline};
 }
 
 export async function qualifyProcedure(original:Procedure,client:DecisionClient,policy:Policy,provider:LLMProvider,cfg:Config,
@@ -90,6 +92,11 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   if(!isPinnedModel(client.model))throw new Error('Qualification requires a pinned Jev model version');
   if(cfg.provider==='mock')throw new Error('Fixture provider timings cannot qualify a live procedure');
   for(const count of [options.development,options.holdout])if(!Number.isSafeInteger(count)||count<1)throw new Error('Evaluation counts must be positive integers');
+  let baseline:BaselineIdentity;
+  try{
+    await provider.complete({promptName:'qualification-baseline-identity',caseId:'qualification',system:'Return only a readiness acknowledgment.',user:'Ready?'});
+    baseline=baselineIdentity(provider,cfg.model);
+  }catch{throw Object.assign(new Error('Qualification pending: traditional baseline identity unavailable'),{code:8});}
   const salt=crypto.randomUUID();
   const {development,holdout,population}=qualificationCorpus(original.family,options.development,options.holdout,salt);
   const thresholds=[.7,.8,.85,.9,.95,.98];
@@ -115,14 +122,14 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   if(threshold!==original.threshold)procedure={...procedure,version:Math.max(original.version,...listProcedures().filter(p=>p.id===original.id).map(p=>p.version))+1};
   saveCandidate(procedure);
   const frozenAt=new Date().toISOString();
-  const manifest={procedure,model:client.model,policy,population,developmentBases:development.map(t=>t.baseId),salt,frozenAt,
+  const manifest={procedure,model:client.model,baseline,policy,population,developmentBases:development.map(t=>t.baseId),salt,frozenAt,
     corpusDigest:hash({development,holdout})};
   const manifestId=hash(manifest);atomicJson(R('.court','evaluations',manifestId,'manifest.json'),manifest);
-  const report:EvaluationReport={version:1,binding:binding(procedure,policy,client.model),model:client.model,procedureHash:hash(procedure),developmentBases:development.map(t=>t.baseId),frozenAt,startedAt:new Date().toISOString(),mandatorySentinels:sentinelIds(procedure.family),rows:[]};
+  const report:EvaluationReport={version:2,baseline,binding:binding(procedure,policy,client.model),model:client.model,procedureHash:hash(procedure),developmentBases:development.map(t=>t.baseId),frozenAt,startedAt:new Date().toISOString(),mandatorySentinels:sentinelIds(procedure.family),rows:[]};
   const tests=[...sentinelCases(procedure.family),...holdout];
   for(const [i,test] of tests.entries()){
     let row:EvaluationRow;
-    try{row=await benchmarkCase(test,procedure,client,policy,provider,cfg);}
+    try{row=await benchmarkCase(test,procedure,client,policy,provider,cfg,baseline);}
     catch {
       atomicJson(R('.court','evaluations',manifestId,'report.json'),report);
       atomicJson(R('.court','evaluations',manifestId,'failure.json'),{status:'pending',reason:'Evaluation provider or verified filing failed',baseId:test.baseId});

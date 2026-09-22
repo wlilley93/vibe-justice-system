@@ -7,7 +7,10 @@ import { PolicySchema, type Policy } from '../adjudication/types.js';
 export interface CompleteReq {
   promptName: string; caseId: string; system: string; user: string; maxTokens?: number;
 }
-export interface LLMProvider { complete(req: CompleteReq): Promise<string> }
+export interface LLMProvider {
+  complete(req: CompleteReq): Promise<string>;
+  readonly identity?: {provider:'cli'|'api';requestedModel:string;observedModels:string[]};
+}
 
 export interface Config {
   provider: "auto" | "cli" | "api" | "mock";
@@ -30,14 +33,14 @@ export function loadConfig(): Config {
   return cfg;
 }
 
-function logCall(caseId: string, promptName: string, provider: string, ms: number, chars: number) {
+function logCall(caseId: string, promptName: string, provider: string, ms: number, chars: number, identity?:LLMProvider['identity']) {
   try {
     // One log for the jurisdiction. A court has matters, not cases, and a matter may
     // outlive any one of them, so the log is keyed by matter in the line rather than
     // by directory.
     fs.mkdirSync(R(".court", "runtime"), { recursive: true });
     const f = R(".court", "runtime", "bench.log.jsonl");
-    fs.appendFileSync(f, JSON.stringify({ matter: caseId, promptName, provider, ms, chars, at: new Date().toISOString() }) + "\n");
+    fs.appendFileSync(f, JSON.stringify({ matter: caseId, promptName, provider, identity, ms, chars, at: new Date().toISOString() }) + "\n");
   } catch { /* case dir may not exist in unit tests */ }
 }
 
@@ -55,25 +58,26 @@ function logCall(caseId: string, promptName: string, provider: string, ms: numbe
  * prompts that reason about them carry it too. This directory inherits that sensitivity.
  * It is written inside the case dir, which is already where that data lives.
  */
-function recordCompletion(caseId: string, promptName: string, provider: string, text: string) {
+function recordCompletion(caseId: string, promptName: string, provider: string, text: string, identity?:LLMProvider['identity']) {
   try {
     const dir = R(".court", "runtime", "opinions", Buffer.from(caseId || "adhoc").toString("base64url"));
     fs.mkdirSync(dir, { recursive: true });
     // Same envelope as fixtures/llm/*.json so the mock provider can replay it unchanged.
     fs.writeFileSync(path.join(dir, `${promptName}.json`),
-      JSON.stringify({ text, provider, at: new Date().toISOString() }, null, 2));
+      JSON.stringify({ text, provider, identity, at: new Date().toISOString() }, null, 2));
   } catch { /* never let instrumentation fail a case */ }
 }
 
 export function withLogging(p: LLMProvider, name: string): LLMProvider {
   return {
+    get identity(){return p.identity;},
     async complete(req) {
       const t0 = Date.now();
       const out = await p.complete(req);
-      logCall(req.caseId, req.promptName, name, Date.now() - t0, out.length);
+      logCall(req.caseId, req.promptName, name, Date.now() - t0, out.length,p.identity);
       // Mock runs already have their content on disk under fixtures/; re-recording it would
       // duplicate the corpus without adding a fact.
-      if (name !== "mock") recordCompletion(req.caseId, req.promptName, name, out);
+      if (name !== "mock") recordCompletion(req.caseId, req.promptName, name, out,p.identity);
       return out;
     }
   };
@@ -82,11 +86,11 @@ export function withLogging(p: LLMProvider, name: string): LLMProvider {
 export async function getProvider(cfg: Config): Promise<LLMProvider> {
   const kind = cfg.provider;
   if (kind === "mock") return withLogging((await import("./mock.js")).mockProvider(), "mock");
-  if (kind === "cli") return withLogging((await import("./claudeCli.js")).cliProvider(), "cli");
+  if (kind === "cli") return withLogging((await import("./claudeCli.js")).cliProvider(cfg.model), "cli");
   if (kind === "api") return withLogging((await import("./anthropicApi.js")).apiProvider(cfg), "api");
   // auto
   const { hasCli, cliProvider } = await import("./claudeCli.js");
-  if (await hasCli()) return withLogging(cliProvider(), "cli");
+  if (await hasCli()) return withLogging(cliProvider(cfg.model), "cli");
   if (process.env.ANTHROPIC_API_KEY) return withLogging((await import("./anthropicApi.js")).apiProvider(cfg), "api");
   throw Object.assign(new Error("no LLM provider available (no claude CLI, no ANTHROPIC_API_KEY); use VJS_MOCK_LLM=1"), { code: 5 });
 }

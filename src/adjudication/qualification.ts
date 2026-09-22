@@ -5,15 +5,20 @@ import { binding } from './engine.js';
 import { isPinnedModel } from './jev.js';
 import { sentinelCases, sentinelIds } from './corpus.js';
 
+export const BaselineIdentitySchema=z.object({provider:z.enum(['cli','api']),requestedModel:z.string().min(1),observedModels:z.array(z.string().min(1)).nonempty()}).strict()
+  .refine(b=>b.observedModels.includes(b.requestedModel)&&new Set(b.observedModels).size===b.observedModels.length,'Baseline must report the explicitly requested model');
+export type BaselineIdentity=z.infer<typeof BaselineIdentitySchema>;
+
 export const EvaluationRowSchema = z.object({
   baseId:z.string(), packetHash:z.string(), split:z.enum(['development','holdout','sentinel']), expected:z.string(), actual:z.string(),
   exactHit:z.boolean().default(false), mechanical:z.boolean().default(false),
   jevTotalMs:z.number().finite().nonnegative(), traditionalTotalMs:z.number().finite().positive(),
   verifiedFiling:z.boolean(), binding:z.string(),
+  baseline:BaselineIdentitySchema,
 }).strict();
 export type EvaluationRow=z.infer<typeof EvaluationRowSchema>;
 export const ReportSchema=z.object({
-  version:z.literal(1), binding:z.string(), model:z.string(), procedureHash:z.string(),
+  version:z.literal(2), binding:z.string(), model:z.string(), procedureHash:z.string(),baseline:BaselineIdentitySchema,
   developmentBases:z.array(z.string()), frozenAt:z.string().datetime(), startedAt:z.string().datetime(),
   rows:z.array(EvaluationRowSchema),
   mandatorySentinels:z.array(z.string()).min(1),
@@ -50,6 +55,7 @@ export function assessReport(input:unknown,p:Procedure,policy:Policy,model:strin
   for(const row of rows){
     if(development.has(row.baseId)||seen.has(row.baseId)||packets.has(row.packetHash))reasons.push('Holdout leakage or non-independent duplicate');
     if(row.binding!==expectedBinding)reasons.push('Row execution binding mismatch');
+    if(hash(row.baseline)!==hash(report.baseline))reasons.push('Traditional baseline model drift');
     if(!row.verifiedFiling)reasons.push('Benchmark omitted verified filing');
     seen.add(row.baseId);packets.add(row.packetHash);
   }

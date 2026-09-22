@@ -153,10 +153,17 @@ describe('court coordinator',()=>{
 
 function reportFor(p:Procedure):EvaluationReport{
   const b=binding(p,DEFAULT_POLICY,'jev-1.13.0');
-  const rows=Array.from({length:600},(_,i)=>({baseId:'case-'+i,packetHash:hash(i),split:'holdout' as const,expected:i%2?'contradicted':'supported',actual:i%2?'contradicted':'supported',exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b}));
-  return {version:1,binding:b,model:'jev-1.13.0',procedureHash:hash(p),developmentBases:['dev'],frozenAt:'2026-01-01T00:00:00.000Z',startedAt:'2026-01-02T00:00:00.000Z',mandatorySentinels:sentinelIds('completion'),rows:[...rows,...sentinelCases('completion').map(c=>({baseId:c.baseId,packetHash:hash(c.packet),split:'sentinel' as const,expected:c.expected,actual:c.expected,exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b}))]};
+  const baseline={provider:'cli' as const,requestedModel:'fixture-baseline-1',observedModels:['fixture-baseline-1']};
+  const rows=Array.from({length:600},(_,i)=>({baseId:'case-'+i,packetHash:hash(i),split:'holdout' as const,expected:i%2?'contradicted':'supported',actual:i%2?'contradicted':'supported',exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b,baseline}));
+  return {version:2,baseline,binding:b,model:'jev-1.13.0',procedureHash:hash(p),developmentBases:['dev'],frozenAt:'2026-01-01T00:00:00.000Z',startedAt:'2026-01-02T00:00:00.000Z',mandatorySentinels:sentinelIds('completion'),rows:[...rows,...sentinelCases('completion').map(c=>({baseId:c.baseId,packetHash:hash(c.packet),split:'sentinel' as const,expected:c.expected,actual:c.expected,exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b,baseline}))]};
 }
 describe('qualification and registry',()=>{
+  it('rejects reports without a baseline identity and rows with baseline drift',()=>{
+    const p=seed('completion'),old=reportFor(p);
+    expect(()=>assessReport({...old,version:1},p,DEFAULT_POLICY,'jev-1.13.0')).toThrow();
+    const drift=reportFor(p);drift.rows[0].baseline={...drift.baseline,observedModels:[...drift.baseline.observedModels,'unexpected-helper']};
+    expect(assessReport(drift,p,DEFAULT_POLICY,'jev-1.13.0').reasons).toContain('Traditional baseline model drift');
+  });
   it('requires an exact numeric model release, not a version-looking alias',()=>{
     expect(isPinnedModel('jev-1.13.0')).toBe(true);
     for(const alias of ['jev-latest','jev-1.latest','jev-1.13','jev-1.13.0-latest','jev-1.13.0/alias'])expect(isPinnedModel(alias)).toBe(false);
@@ -169,11 +176,12 @@ describe('qualification and registry',()=>{
   });
   it('automatically activates a qualifying version and suspends on a sentinel failure',()=>{
     const p=seed('completion');expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',reportFor(p)).qualified).toBe(true);
-    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')).toEqual(p);
-    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-latest')).toBeNull();
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','different-baseline')).toBeNull();
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-latest','fixture-baseline-1')).toBeNull();
     suspend('completion','unrelated candidate failure','different-binding');
-    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')?.version).toBe(p.version);
-    suspend('completion','sentinel failure');expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')).toBeNull();
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')?.version).toBe(p.version);
+    suspend('completion','sentinel failure');expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
   });
   it('rejects leakage, duplicate packets, forged sentinel sets and version drift',()=>{
     const p=seed('completion');
@@ -182,7 +190,7 @@ describe('qualification and registry',()=>{
     }
   });
   it('keeps candidates inactive and prevents overwriting a version',()=>{
-    const p=seed('completion');saveCandidate(p);expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')).toBeNull();
+    const p=seed('completion');saveCandidate(p);expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
     p.threshold=.8;expect(()=>saveCandidate(p)).toThrow('immutable');
   });
 });

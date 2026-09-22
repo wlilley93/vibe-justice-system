@@ -2,7 +2,9 @@
 import type { Config, LLMProvider } from "./provider.js";
 
 export function apiProvider(cfg: Config): LLMProvider {
+  const identity={provider:'api' as const,requestedModel:cfg.model,observedModels:[] as string[]};
   return {
+    identity,
     async complete(req) {
       const mod: any = await import("@anthropic-ai/sdk" as string).catch(() => {
         throw Object.assign(new Error("@anthropic-ai/sdk not installed; npm i @anthropic-ai/sdk"), { code: 5 });
@@ -12,6 +14,7 @@ export function apiProvider(cfg: Config): LLMProvider {
         model: cfg.model, max_tokens: req.maxTokens ?? 4096,
         system: req.system, messages: [{ role: "user", content: req.user }]
       });
+      identity.observedModels=typeof msg.model==='string'?[msg.model]:[];
       return msg.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
     }
   };

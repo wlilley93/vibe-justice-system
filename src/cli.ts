@@ -179,7 +179,7 @@ procedures.command('init').action(mutating('procedures init',async()=>{
 procedures.command('list').action(async()=>{
   const {listProcedures,activeProcedure}=await import('./adjudication/registry.js');
   const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();
-  const result=listProcedures().map(p=>({...p,active:!!cfg.jev&&activeProcedure(p.family,cfg.jev.policy,cfg.jev.model)?.version===p.version}));
+  const result=listProcedures().map(p=>({...p,active:!!cfg.jev&&activeProcedure(p.family,cfg.jev.policy,cfg.jev.model,cfg.model)?.version===p.version}));
   for(const p of result)say(`${p.id}@${p.version} ${p.active?'ACTIVE':'candidate/shadow'}`);
   finish('procedures list',{result});
 });
