@@ -12,6 +12,7 @@ import {revoke} from '../src/publication/state.js';
 import {readState} from '../src/publication/state.js';
 import {publish} from '../src/publication/publish.js';
 import {gitTransport} from '../src/publication/gitTransport.js';
+import {produceCheckReceipt,produceCourtReceipt,type CheckVerifiers,type PublicationCourt,type FiledPublication} from '../src/publication/receipts.js';
 const repo=process.cwd(),lean=path.join(repo,'lean');
 const hasLean=spawnSync('lake',['--version'],{cwd:lean}).status===0;
 if(process.env.VJS_REQUIRE_PUBLICATION_TESTS==='1'&&!hasLean)throw new Error('Publication enforcement tests require the pinned Lean toolchain');
@@ -150,5 +151,39 @@ describe.skipIf(!hasLean)('publication receiver: real Git transport and Lean ver
   expect(readState(cfg.stateDirectory).used).toContain(p.payload.id);
   await expect(publish(cfg,p,transport)).rejects.toThrow();expect(calls).toBe(1);
   expect(git(bare,'rev-parse','refs/heads/canon')).toBe(base);
+ });
+ const signer=(role:string)=>({keyId:role,privateKey:pairs[role].privateKey.export({type:'pkcs8',format:'pem'}).toString()});
+ const verifiers=()=>Object.fromEntries(REQUIRED_CHECKS.map(check=>[check,async(u:Update)=>({update:{...u},evidenceDigest:'a'.repeat(64)})])) as CheckVerifiers;
+ const filing=():FiledPublication=>({update:{...update},decision:'permit',status:'standing',citation:'[2026] TST 1',recordDigest:'a'.repeat(64),proofDigest:'b'.repeat(64)});
+ const court=(value:FiledPublication):PublicationCourt=>({async withVerifiedFiling(_u,consume){return consume(value);}});
+ it('produces distinct signed receipts only after all protected observations',async()=>{
+  const checks=await produceCheckReceipt(cfg,update,verifiers(),signer('checks'));
+  const authority=await produceCourtReceipt(cfg,update,court(filing()),signer('court'));
+  expect(checks.payload.checks).toEqual(REQUIRED_CHECKS);
+  expect(checks.payload.recordDigest).toMatch(/^[a-f0-9]{64}$/);
+  expect(()=>issuePermit(update,authority,checks,cfg,'issuer',privateKey,Math.floor(Date.now()/1000),60)).not.toThrow();
+ });
+ it('refuses missing, failed or incorrectly bound independent check observations',async()=>{
+  const missing=verifiers();delete (missing as any).governance;
+  await expect(produceCheckReceipt(cfg,update,missing,signer('checks'))).rejects.toThrow();
+  const failed=verifiers();failed.boundary=async()=>{throw new Error('unresolved privacy finding');};
+  await expect(produceCheckReceipt(cfg,update,failed,signer('checks'))).rejects.toThrow();
+  const wrong=verifiers();wrong.proofs=async u=>({update:{...u,head:other},evidenceDigest:'a'.repeat(64)});
+  await expect(produceCheckReceipt(cfg,update,wrong,signer('checks'))).rejects.toThrow();
+ });
+ it('refuses negative, superseded, unproved or differently bound court findings',async()=>{
+  for(const value of [{...filing(),decision:'deny'},{...filing(),status:'overturned'},{...filing(),proofDigest:undefined},{...filing(),update:{...update,head:other}}]){
+   await expect(produceCourtReceipt(cfg,update,court(value as any),signer('court'))).rejects.toThrow();
+  }
+ });
+ it('does not accept a court adapter return value instead of a verification session',async()=>{
+  const bypass={async withVerifiedFiling(){return {approved:true};}} as unknown as PublicationCourt;
+  await expect(produceCourtReceipt(cfg,update,bypass,signer('court'))).rejects.toThrow();
+  const interrupted:PublicationCourt={async withVerifiedFiling(_u,consume){consume(filing());throw new Error('filing verification interrupted');}};
+  await expect(produceCourtReceipt(cfg,update,interrupted,signer('court'))).rejects.toThrow();
+ });
+ it('rejects receipt role substitution and wrong signing keys',async()=>{
+  await expect(produceCheckReceipt(cfg,update,verifiers(),signer('court'))).rejects.toThrow();
+  await expect(produceCourtReceipt(cfg,update,court(filing()),{...signer('checks'),keyId:'court'})).rejects.toThrow();
  });
 });

@@ -57,6 +57,22 @@ raw model approval and a GitHub check with a matching display name are insuffici
 The trusted receipt producers must observe verification themselves. The receipt schema
 is an attestation interface; it does not magically make an untrusted signer trustworthy.
 
+`src/publication/receipts.ts` coordinates receipt production inside the protected
+services. The checks service requires all seven independent verifier implementations,
+binds every observation to the exact update and signs only after all succeed. The court
+service requires a typed standing permission, record and proof digests, and exact update
+binding, supplied during a verified filing session. It ignores an adapter's returned
+approval object. An interrupted session yields no receipt. Both roles validate their
+signing key against the protected policy and recheck installation integrity before
+signing. Observation digests bind the evidence; the adapters must retain that evidence.
+
+These are service orchestration interfaces, not independent proof verifiers themselves.
+There are no default passing implementations, caller-selected programs or exposed signing
+CLI. Production adapters must replay the actual court proof under its jurisdiction lock
+and independently evaluate all required checks in isolation from signing credentials.
+Those adapters remain unfinished, so no live receipts can yet be issued. Scripted test
+adapters establish orchestration behavior only and confer no publication authority.
+
 The protected policy pins public keys, roles, refs, repository and maximum lifetime.
 Its digest is recomputed on issuance and admission. The installation digest covers the
 executing publication modules, Node version, Lean source, compiled publication proof,
