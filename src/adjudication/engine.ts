@@ -3,7 +3,7 @@ import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from '.
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   return hash({ engine:ENGINE_VERSION, reference:REFERENCE_VERSION, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
 }

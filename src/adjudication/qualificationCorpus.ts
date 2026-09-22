@@ -49,11 +49,11 @@ export function worldCase(input:ReferenceWorld,split:'development'|'holdout',var
 /** Reproducible independent draws of substantive facts/limits from the declared
  * population. Resample exact semantic duplicates. This is not a claim of accuracy
  * on arbitrary language, other authority, or an unmeasured deployment population. */
-export function qualificationCorpus(family:Family,developmentCount:number,holdoutCount:number,seed:string){
+export function qualificationCorpus(family:Family,developmentCount:number,holdoutCount:number,seed:string,excludedBases:Iterable<string>=[]){
  for(const n of [developmentCount,holdoutCount])if(!Number.isSafeInteger(n)||n<1||n>100000)throw new Error('Invalid reference population sample count');
  let counter=0;
  const draw=(n:number)=>parseInt(hash({seed,counter:counter++}).slice(0,12),16)%n;
- const seen=new Set<string>();
+ const seen=new Set<string>(excludedBases);
  const sample=(count:number,split:'development'|'holdout')=>{
   const tests:ReferenceCase[]=[];
   while(tests.length<count){

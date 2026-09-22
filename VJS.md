@@ -95,6 +95,21 @@ Benchmarks alternate order and use isolated copies of the jurisdiction. They inc
 preparation, intake, graph rounds, traditional referrals and actual verified filing. An evidence
 request is timed conservatively through a no-new-evidence referral; external waiting is not
 counted. Live evaluation is not an ordinary unit test. Failed gates leave the candidate inactive.
+New evaluations keep a versioned frozen manifest and per-case checkpoints. After an
+execution failure, `procedures resume <evaluation-id>` continues the same ordered cases;
+it does not rerun development or choose new thresholds. Code, Node version, prompts,
+configuration and jurisdiction must match the frozen runtime fingerprint. Completed
+rows and model findings are reused. Failed attempts remain recorded and their elapsed
+time is charged; an interrupted step also conservatively includes its downtime. If a
+Jev decision was interrupted before its result became durable, that case refers to
+the traditional bench without another Jev sample. Failed sentinels remain failures.
+Provider completions, Jev requests and responses, checkpoint diagnostics and verified
+benchmark records stay privately under the evaluation directory. Historical manifests
+without checkpoints cannot be resumed. Engine binding version 4 invalidates earlier
+qualification bindings; no acceptance threshold has been relaxed.
+Fresh runs exclude substantive case identities already exposed by earlier development,
+completed evaluations, failures or checkpoints. The exclusion set is frozen in the
+manifest so recovery reconstructs precisely the same remaining cases.
 `procedures sentinels <id> --version N` reruns the mandatory suite and suspends the matching
 active binding on failure. Earlier rulings remain standing unless successfully appealed.
 

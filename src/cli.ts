@@ -195,6 +195,13 @@ procedures.command('evaluate <id>').option('--version <n>','candidate version','
     say(result.assessment.qualified?'QUALIFIED — activated automatically':'UNQUALIFIED — existing authority unchanged');
     finish('procedures evaluate',{result});
   }));
+procedures.command('resume <evaluation>').action(mutating('procedures resume',async(id:string)=>{
+  const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
+  const {jevClient}=await import('./adjudication/jev.js');
+  const {resumeEvaluation}=await import('./adjudication/evaluation.js');
+  const result=await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
+  finish('procedures resume',{result});
+}));
 procedures.command('refine <id>').option('--version <n>','source version','1').requiredOption('--case <file>','case prompting refinement')
   .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
   .action(mutating('procedures refine',async(id:string,o:any)=>{
