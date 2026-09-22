@@ -9,7 +9,7 @@ import { getProvider, loadConfig, type Config } from '../llm/provider.js';
 import { type CasePacket, type DecisionTrace, type Procedure, type AdjudicationResult, CasePacketSchema, substantive, hash, Families } from './types.js';
 import { jevClient, type DecisionClient, validateAnswer, abortable } from './jev.js';
 import { execute, branchAnswer } from './engine.js';
-import { seed, INTAKE, missingEvidence, CONTRACTS } from './procedures.js';
+import { seed, INTAKE, missingEvidence, CONTRACTS, mandatoryReferral } from './procedures.js';
 import { activeProcedure } from './registry.js';
 
 export function authorityContext(packet:CasePacket) {
@@ -59,7 +59,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   const cfg=deps.config??loadConfig();
   atomicJson(R('.court','cases',identity.packetHash+'.json'),{packet,authority:identity.authority});
   let trace:DecisionTrace|undefined, procedure:Procedure|undefined, fast:FileRulingInput|undefined;
-  let referral='Jev is not configured';
+  let referral=mandatoryReferral(packet)??'Jev is not configured';
   const issue=hash({jurisdiction:identity.authority.jurisdiction,question:packet.question,relief:packet.relief,matter:packet.matter});
   const requestFile=R('.court','requests',issue+'.json');
   if(packet.resubmissionOf){
@@ -73,7 +73,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
     atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing});
     return {status:'needs_evidence',key,requestId,missing,verified:false};
   };
-  if(cfg.jev){
+  if(cfg.jev&&!mandatoryReferral(packet)){
     const client=deps.client??jevClient(cfg.jev.model), intakeStart=performance.now();
     try{
       const signal=AbortSignal.timeout(cfg.jev.policy.deadlineMs);

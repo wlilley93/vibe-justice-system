@@ -6,7 +6,7 @@ import { setRoot } from '../src/paths.js';
 import { CasePacketSchema, DEFAULT_POLICY, hash, type Question, type Answer, type Procedure } from '../src/adjudication/types.js';
 import { seed, validateProcedure, validateRefinement } from '../src/adjudication/procedures.js';
 import { execute,binding } from '../src/adjudication/engine.js';
-import { validateAnswer, abortable, jevClient, type DecisionClient } from '../src/adjudication/jev.js';
+import { validateAnswer, abortable, jevClient, isPinnedModel, type DecisionClient } from '../src/adjudication/jev.js';
 import { adjudicate,identify } from '../src/adjudication/coordinator.js';
 import { fileRuling,lookup } from '../src/court/store.js';
 import { loadConfig } from '../src/llm/provider.js';
@@ -41,6 +41,22 @@ const stubFile=async(key:string,p:ReturnType<typeof packet>,input:any)=>fileRuli
 const traditional=vi.fn(async()=>({ruling:'Traditional ruling.',reasoning:'The full bench considered the record.',lawApplied:['SPEC-LAW']}));
 
 describe('adaptive graph',()=>{
+  it('refers declared disputes before a model can disregard them',async()=>{
+    const p=packet();p.disputedFacts=['The decisive receipt is contested'];
+    const ask=vi.fn();const c={model:'jev-1.13.0',ask};
+    const trace=await execute(p,seed('completion'),c);
+    expect(trace.outcome).toBe('@refer');expect(trace.reason).toContain('disputed');
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it('keeps legacy seeds replayable while refined seeds separate applicability from merits',()=>{
+    const old=seed('completion',1),current=seed('completion',2);
+    expect(validateProcedure(old)).toEqual(old);
+    expect(validateProcedure(current)).toEqual(current);
+    expect(current.id).not.toBe(old.id);expect(current.contractHash).toBe(old.contractHash);
+    // Agent proposals still cannot substitute even an approved newer mandatory
+    // question into the source procedure; the separately seeded version is fresh.
+    expect(()=>validateRefinement({...current,id:old.id,version:old.version+1},old)).toThrow('mandatory');
+  });
   it('broad and lazy schedules reach the same disposition; irrelevant answers do not vote',async()=>{
     const p=seed('completion');
     const broad=await execute(packet(),p,client({draft:'no'}));
@@ -86,6 +102,14 @@ describe('adaptive graph',()=>{
 
 describe('court coordinator',()=>{
   beforeEach(()=>traditional.mockClear());
+  it('opens first instance exactly once for declared disputes, without Jev calls',async()=>{
+    const p=packet();p.disputedFacts=['The receipt is disputed'];
+    const ask=vi.fn();
+    const result=await adjudicate(p,'disputed',{config:jevConfig(),client:{model:'jev-1.13.0',ask},traditional,file:stubFile,active:()=>seed('completion')});
+    expect(result.status).toBe('resolved');if(result.status==='resolved')expect(result.method).toBe('traditional');
+    expect(ask).not.toHaveBeenCalled();expect(traditional).toHaveBeenCalledTimes(1);
+    expect(traditional.mock.calls[0][0].disputedFacts).toEqual(p.disputedFacts);
+  });
   it('exact legacy hits invoke neither model',async()=>{
     await stubFile('settled',packet(),{question:'old',facts:'old',ruling:'standing',reasoning:'basis',lawApplied:[]});
     const c=client();c.ask=vi.fn(c.ask);
@@ -133,6 +157,10 @@ function reportFor(p:Procedure):EvaluationReport{
   return {version:1,binding:b,model:'jev-1.13.0',procedureHash:hash(p),developmentBases:['dev'],frozenAt:'2026-01-01T00:00:00.000Z',startedAt:'2026-01-02T00:00:00.000Z',mandatorySentinels:sentinelIds('completion'),rows:[...rows,...sentinelCases('completion').map(c=>({baseId:c.baseId,packetHash:hash(c.packet),split:'sentinel' as const,expected:c.expected,actual:c.expected,exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b}))]};
 }
 describe('qualification and registry',()=>{
+  it('requires an exact numeric model release, not a version-looking alias',()=>{
+    expect(isPinnedModel('jev-1.13.0')).toBe(true);
+    for(const alias of ['jev-latest','jev-1.latest','jev-1.13','jev-1.13.0-latest','jev-1.13.0/alias'])expect(isPinnedModel(alias)).toBe(false);
+  });
   it('uses exact confidence bounds; a small perfect pilot is insufficient',()=>{
     expect(upperErrorBound(0,298)).toBeGreaterThan(.01);expect(upperErrorBound(0,299)).toBeLessThan(.01);
     expect(upperErrorBound(1,300)).toBeGreaterThan(.01);

@@ -41,7 +41,15 @@ only validated data; references and cycles are checked and no generated code is 
 
 ## Qualification and refinement
 
-`procedures init` saves inactive seeds. `procedures evaluate <id>` develops thresholds,
+`procedures init` saves inactive seeds. Current seeds use the IDs
+`completion-evidence-v2`, `scope-evidence-v2` and `conditions-evidence-v2`.
+Earlier candidates remain readable; the new seeds do not overwrite their versions.
+Applicability and identity questions are separate from the merits. Declared disputed
+facts deterministically refer to traditional first instance before any Jev call;
+Jev cannot decide that a submitted dispute should be ignored. Agent refinements
+still cannot change their source procedure's mandatory questions.
+
+`procedures evaluate <id>` develops thresholds,
 freezes a manifest, then evaluates an untouched holdout and mandatory adversarial cases.
 The small legacy seed corpus is diagnostic only: eight completion scenarios,
 eight scope scenarios and two condition scenarios. Renaming actors or objects does

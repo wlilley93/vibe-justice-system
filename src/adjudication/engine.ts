@@ -1,9 +1,9 @@
 import { type CasePacket, type Procedure, type Policy, type Question, type Answer, type DecisionTrace, DEFAULT_POLICY, PolicySchema, hash, DecisionTraceSchema } from './types.js';
 import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from './jev.js';
-import { CONTRACTS, INTAKE, validateProcedure } from './procedures.js';
+import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   return hash({ engine:ENGINE_VERSION, reference:REFERENCE_VERSION, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
 }
@@ -30,6 +30,8 @@ export async function execute(packet: CasePacket, input: Procedure, client: Deci
     trace.entries.forEach(e=>{e.active=active.has(e.node)});
     return DecisionTraceSchema.parse(trace);
   };
+  const referral=mandatoryReferral(packet);
+  if(referral)return finish('@refer',referral);
   try {
     for (;;) {
       while (!current.startsWith('@') && answers.has(current)) {

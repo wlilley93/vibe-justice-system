@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { root,setRoot,R } from '../paths.js';
 import { type CasePacket,type Procedure,type Policy,type DecisionTrace,hash } from './types.js';
 import { type DecisionClient,validateAnswer,isPinnedModel,abortable } from './jev.js';
-import { INTAKE,missingEvidence,CONTRACTS } from './procedures.js';
+import { INTAKE,missingEvidence,CONTRACTS,mandatoryReferral } from './procedures.js';
 import { execute,branchAnswer,binding } from './engine.js';
 import { sentinelCases,sentinelIds,type ReferenceCase } from './corpus.js';
 import {qualificationCorpus} from './qualificationCorpus.js';
@@ -20,6 +20,8 @@ import { atomicJson } from '../court/transaction.js';
 
 export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<{actual:string;trace?:DecisionTrace;model:string;reason:string}>{
   const start=performance.now(),context=authorityContext(test.packet);
+  const referral=mandatoryReferral(test.packet);
+  if(referral)return {actual:'refer',model:client.model,reason:referral};
   try{
     const signal=AbortSignal.timeout(policy.deadlineMs);
     const response=await abortable(client.ask({record:test.packet,authority:context},{intake:INTAKE},signal),signal);

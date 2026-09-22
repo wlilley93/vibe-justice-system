@@ -36,7 +36,7 @@ export function loadJevKey(): string {
   if (!match) throw new Error('TYPESAFE_API_KEY is missing');
   return match[1].trim().replace(/^["']|["']$/g,'');
 }
-export const isPinnedModel = (model: string) => /^jev-\d+\./.test(model);
+export const isPinnedModel = (model: string) => /^jev-\d+\.\d+\.\d+$/.test(model);
 export function jevClient(model: string, request: typeof fetch = fetch): DecisionClient {
   return { model, async ask(state, questions, signal) {
     const start = performance.now();
