@@ -17,7 +17,10 @@ are deliberately not accepted by the current activation registry. The internal `
 reserves the manifest before provider access, collects untimed accuracy decisions,
 and reuses benchmark checkpoints for selected paired cases. Resume checks the
 frozen runtime, configuration, packets and saved rows; interrupted decisions refer
-without resampling. Public CLI, population/pilot design and registry integration
+without resampling. `procedures resume-split <evaluation-id>` can resume an existing frozen manifest
+without allocating new cases or selecting new thresholds. It honours the
+jurisdiction wait setting and preserves the JSON envelope. Creating a new split
+qualification through the CLI, population/pilot design and registry integration
 remain outstanding.
 
 ## Separate the evidence

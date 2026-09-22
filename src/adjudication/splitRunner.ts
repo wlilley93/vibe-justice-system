@@ -5,15 +5,16 @@ import {R} from '../paths.js';
 import {withLock} from '../lock.js';
 import {atomicJson,recoverFilings} from '../court/transaction.js';
 import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
-import {CasePacketSchema,DecisionTraceSchema,hash,type Procedure,type Policy} from './types.js';
+import {CasePacketSchema,DecisionTraceSchema,ProcedureSchema,PolicySchema,hash,type Procedure,type Policy} from './types.js';
 import {type DecisionClient} from './jev.js';
 import {type ReferenceCase} from './corpus.js';
+import {validateProcedure} from './procedures.js';
 import {suspend} from './registry.js';
 import {EvaluationJournal} from './evaluationJournal.js';
 import {evaluateDecision,benchmarkCase} from './evaluation.js';
 import {evaluationRuntimeDigest} from './evaluationRun.js';
 import {EvaluationRowSchema} from './qualification.js';
-import {AccuracyRowSchema,AccuracyReportSchema,LatencyReportSchema,validateSplitPlan,latencySample,assessSplitEvidence,type SplitPlan} from './splitEvaluation.js';
+import {SplitPlanSchema,AccuracyRowSchema,AccuracyReportSchema,LatencyReportSchema,validateSplitPlan,latencySample,assessSplitEvidence,type SplitPlan} from './splitEvaluation.js';
 
 const CaseSchema=z.object({baseId:z.string(),split:z.enum(['holdout','sentinel']),packet:CasePacketSchema,expected:z.string()}).strict();
 const DecisionSchema=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),model:z.string(),reason:z.string()}).strict();
@@ -24,7 +25,7 @@ const pending=()=>Object.assign(new Error('Split evaluation pending; original ch
  * Not a caller-submitted qualification API. This owns the jurisdiction lock.
  * No activation occurs; population/pilot qualification remains separate. */
 export async function collectSplitEvaluation(input:SplitPlan,caseInput:ReferenceCase[],p:Procedure,client:DecisionClient,
- policy:Policy,provider:LLMProvider,cfg:Config){
+ policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number}={}){
  return withLock('split evaluation',async()=>{
   recoverFilings();
   const runtime=evaluationRuntimeDigest(),plan=validateSplitPlan(input,p,policy,client.model,runtime),id=hash(plan);
@@ -108,5 +109,18 @@ export async function collectSplitEvaluation(input:SplitPlan,caseInput:Reference
   atomicJson(path.join(directory,'assessment.json'),assessment);
   atomicJson(path.join(directory,'progress.json'),{state:'completed',completed:accuracy.length,total:plan.cases.length,passesMeasuredGates:assessment.passesMeasuredGates});
   return {id,directory,assessment};
- });
+ },options);
+}
+
+const SplitManifestSchema=z.object({version:z.literal(1),kind:z.literal('split-evaluation'),plan:SplitPlanSchema,
+ procedure:ProcedureSchema,policy:PolicySchema,cases:z.array(CaseSchema),configHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
+
+/** Load only an existing frozen run. The collector reacquires the lock and
+ * rechecks the entire saved manifest before touching a provider. */
+export async function resumeSplitEvaluation(id:string,client:DecisionClient,provider:LLMProvider,cfg:Config,options:{waitMs?:number}={}){
+ if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid split evaluation ID');
+ const manifest=SplitManifestSchema.parse(read(R('.court','evaluations','split',id,'manifest.json')));
+ if(hash(manifest.plan)!==id)throw new Error('Split manifest ID changed');
+ if(manifest.configHash!==hash(cfg))throw new Error('Split evaluation configuration changed');
+ return collectSplitEvaluation(manifest.plan,manifest.cases,validateProcedure(manifest.procedure),client,manifest.policy,provider,cfg,options);
 }

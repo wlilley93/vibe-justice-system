@@ -214,6 +214,18 @@ procedures.command('resume <evaluation>').action(mutating('procedures resume',as
   const result=await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
   finish('procedures resume',{result});
 }));
+procedures.command('resume-split <evaluation>').description('Resume existing frozen split evidence; does not activate procedures')
+ .action(async(id:string)=>{
+  try{
+   if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid split evaluation ID');
+   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+   if(!cfg.jev)throw new Error('Configure jev before evaluation');
+   const {jevClient}=await import('./adjudication/jev.js');
+   const {resumeSplitEvaluation}=await import('./adjudication/splitRunner.js');
+   const result=await resumeSplitEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,{waitMs:Number(program.opts().wait??0)*1000});
+   say('Split evidence collected; no activation');finish('procedures resume-split',{result});
+  }catch(e){die(e);}
+ });
 procedures.command('refine <id>').option('--version <n>','source version','1').requiredOption('--case <file>','case prompting refinement')
   .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
   .action(mutating('procedures refine',async(id:string,o:any)=>{

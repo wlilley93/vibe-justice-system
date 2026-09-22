@@ -12,7 +12,7 @@ import {SplitPlanSchema,latencySample} from '../src/adjudication/splitEvaluation
 import {loadConfig} from '../src/llm/provider.js';
 import {evaluateDecision,benchmarkCase} from '../src/adjudication/evaluation.js';
 import {evaluationRuntimeDigest,previouslyExposedBases} from '../src/adjudication/evaluationRun.js';
-import {collectSplitEvaluation} from '../src/adjudication/splitRunner.js';
+import {collectSplitEvaluation,resumeSplitEvaluation} from '../src/adjudication/splitRunner.js';
 vi.mock('../src/adjudication/evaluation.js',()=>({evaluateDecision:vi.fn(),benchmarkCase:vi.fn()}));
 vi.mock('../src/adjudication/evaluationRun.js',async original=>({...await original<typeof import('../src/adjudication/evaluationRun.js')>(),evaluationRuntimeDigest:vi.fn(()=> '1'.repeat(64))}));
 let dir:string,old:string;
@@ -108,4 +108,15 @@ it.each(['packet','runtime','model','configuration','manifest','saved row'])( 'r
   const r=JSON.parse(fs.readFileSync(file,'utf8'));r.verifiedFiling=false;fs.writeFileSync(file,JSON.stringify(r));
  }
  await expect(f.run()).rejects.toThrow();expect(evaluateDecision).toHaveBeenCalledTimes(calls);
+});
+
+it('resumes an existing manifest by ID without new provider calls or replacement sampling',async()=>{
+ const f=fixture(),result=await f.run(),calls=f.client.ask.mock.calls.length;
+ const resumed=await resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg);
+ expect(resumed.id).toBe(result.id);expect(f.client.ask).toHaveBeenCalledTimes(calls);
+ await expect(resumeSplitEvaluation('../escape',f.client,f.provider,f.cfg)).rejects.toThrow('Invalid split evaluation ID');
+ const file=path.join(f.directory,'manifest.json'),m=JSON.parse(fs.readFileSync(file,'utf8'));
+ m.plan.latency.seed='replacement';fs.writeFileSync(file,JSON.stringify(m));
+ await expect(resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg)).rejects.toThrow('manifest ID');
+ expect(f.client.ask).toHaveBeenCalledTimes(calls);
 });

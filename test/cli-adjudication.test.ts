@@ -38,3 +38,10 @@ describe('rule CLI compatibility',()=>{
   expect(saved.packet.actor).toBeNull();expect(saved.packet.claimant).toBeNull();expect(saved.packet.defendant).toBeNull();
  });
 });
+
+it('returns the JSON error envelope for an invalid split resume ID',async()=>{
+ const {code,body}=await cli(['procedures','resume-split','../escape']);
+ expect(code).toBe(1);expect(body.vjs).toBe(1);expect(body.ok).toBe(false);
+ expect(JSON.stringify(body.error)).toContain('Invalid split evaluation ID');
+ expect(fs.existsSync(path.join(dir,'.court/evaluations'))).toBe(false);
+});
