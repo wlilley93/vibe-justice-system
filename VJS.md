@@ -186,3 +186,10 @@ the three seeded families remain inactive until every gate passes.
 The current rollout uses `jev.mode: "shadow"` while the quantitative qualification
 population is checked against broader deployment applicability. A registered passing
 version alone does not enable authoritative fast-path rulings in this rollout.
+
+`scenarioCorpus.ts` provides broader deterministic **development diagnostics** for
+completion stages, scope restrictions and revocation, and logical conditions.
+`scenarioDiagnostics()` pairs each semantic case with an adversarial rendering;
+these are finite challenge cases, not extra independent qualification samples.
+This diagnostic library is not wired into automatic qualification or deployment.
+Broader representative sampling and live evaluation remain required.
