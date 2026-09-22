@@ -44,7 +44,7 @@ describe.skipIf(!hasLean)('publication receiver: real Git transport and Lean ver
   git(work,'remote','add','origin',bare);git(work,'push','origin','HEAD:refs/heads/canon');
   fs.writeFileSync(path.join(work,'file'),'candidate');git(work,'commit','-am','candidate');head=git(work,'rev-parse','HEAD');
   fs.writeFileSync(path.join(work,'file'),'different');git(work,'commit','-am','different');other=git(work,'rev-parse','HEAD');
-  cfg=ConfigSchema.parse({repository:'fixture/repo',protectedRefs:['refs/heads/canon'],policy:'c'.repeat(64),verifier:installationDigest(lean),keys:Object.entries(pairs).map(([id,pair])=>({id,pem:pair.publicKey.export({type:'spki',format:'pem'}).toString(),roles:[id]})),leanDirectory:lean,stateDirectory:path.join(dir,'state')});
+  cfg=ConfigSchema.parse({repository:'fixture/repo',protectedRefs:['refs/heads/canon'],authority:'f'.repeat(64),policy:'c'.repeat(64),verifier:installationDigest(lean),keys:Object.entries(pairs).map(([id,pair])=>({id,pem:pair.publicKey.export({type:'spki',format:'pem'}).toString(),roles:[id]})),leanDirectory:lean,stateDirectory:path.join(dir,'state')});
   cfg.policy=policyDigest(cfg);
   update={repository:cfg.repository,refName:'refs/heads/canon',base,head,tree:git(work,'rev-parse',head+'^{tree}'),policy:cfg.policy,verifier:cfg.verifier};
   fs.writeFileSync(path.join(dir,'policy.json'),JSON.stringify(cfg));
@@ -154,7 +154,7 @@ describe.skipIf(!hasLean)('publication receiver: real Git transport and Lean ver
  });
  const signer=(role:string)=>({keyId:role,privateKey:pairs[role].privateKey.export({type:'pkcs8',format:'pem'}).toString()});
  const verifiers=()=>Object.fromEntries(REQUIRED_CHECKS.map(check=>[check,async(u:Update)=>({update:{...u},evidenceDigest:'a'.repeat(64)})])) as CheckVerifiers;
- const filing=():FiledPublication=>({update:{...update},decision:'permit',status:'standing',citation:'[2026] TST 1',recordDigest:'a'.repeat(64),proofDigest:'b'.repeat(64)});
+ const filing=():FiledPublication=>({update:{...update},decision:'permit',status:'standing',citation:'[2026] TST 1',recordDigest:'a'.repeat(64),proofDigest:'b'.repeat(64),authorityDigest:cfg.authority!});
  const court=(value:FiledPublication):PublicationCourt=>({async withVerifiedFiling(_u,consume){return consume(value);}});
  it('produces distinct signed receipts only after all protected observations',async()=>{
   const checks=await produceCheckReceipt(cfg,update,verifiers(),signer('checks'));
@@ -172,7 +172,7 @@ describe.skipIf(!hasLean)('publication receiver: real Git transport and Lean ver
   await expect(produceCheckReceipt(cfg,update,wrong,signer('checks'))).rejects.toThrow();
  });
  it('refuses negative, superseded, unproved or differently bound court findings',async()=>{
-  for(const value of [{...filing(),decision:'deny'},{...filing(),status:'overturned'},{...filing(),proofDigest:undefined},{...filing(),update:{...update,head:other}}]){
+  for(const value of [{...filing(),decision:'deny'},{...filing(),status:'overturned'},{...filing(),proofDigest:undefined},{...filing(),authorityDigest:'0'.repeat(64)},{...filing(),update:{...update,head:other}}]){
    await expect(produceCourtReceipt(cfg,update,court(value as any),signer('court'))).rejects.toThrow();
   }
  });

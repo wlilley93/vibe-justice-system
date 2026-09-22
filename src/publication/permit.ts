@@ -35,6 +35,7 @@ export const ConfigSchema = z.object({
   repository: UpdateSchema.shape.repository,
   protectedRefs: z.array(UpdateSchema.shape.refName).nonempty(),
   policy: digest, verifier: digest,
+  authority: digest.optional(),
   maxLifetime: z.number().int().min(1).max(3600).default(900),
   keys: z.array(z.object({id: z.string(), pem: z.string(), roles: z.array(z.enum(['issuer','court','checks'])).nonempty()}).strict()).nonempty(),
   leanDirectory: z.string().startsWith('/'), stateDirectory: z.string().startsWith('/'),
@@ -50,7 +51,7 @@ export function canonical(value: unknown): string {
 }
 export const digestOf = (value:unknown) => crypto.createHash('sha256').update(canonical(value)).digest('hex');
 export function policyDigest(cfg:PublicationConfig):string {
-  return digestOf({version:1,repository:cfg.repository,protectedRefs:[...cfg.protectedRefs].sort(),maxLifetime:cfg.maxLifetime,keys:[...cfg.keys].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(k=>({...k,roles:[...k.roles].sort()})),requiredChecks:REQUIRED_CHECKS});
+  return digestOf({version:1,repository:cfg.repository,protectedRefs:[...cfg.protectedRefs].sort(),authority:cfg.authority,maxLifetime:cfg.maxLifetime,keys:[...cfg.keys].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(k=>({...k,roles:[...k.roles].sort()})),requiredChecks:REQUIRED_CHECKS});
 }
 function validSignature(value:{keyId:string;payload:unknown;signature:string}, role:'issuer'|'court'|'checks', cfg:PublicationConfig):boolean {
   try {

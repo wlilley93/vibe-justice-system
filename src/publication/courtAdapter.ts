@@ -9,6 +9,7 @@ import {readIndex,readJudgment} from '../court/store.js';
 import {readBook,renderBook} from '../kernel/book.js';
 import {canonical,digestOf,UpdateSchema,type Update} from './permit.js';
 import type {PublicationCourt} from './receipts.js';
+import {verifyPublicationAuthority} from './authority.js';
 
 const citation=z.object({year:z.number().int().positive(),ordinal:z.number().int().positive()}).strict();
 const text=z.string().refine(s=>!s.includes('/-')&&!s.includes('-/')&&!/[\r\n]/.test(s));
@@ -27,13 +28,13 @@ export const publicationQuestionKey=(update:Update)=>'publication:'+digestOf(Upd
 /** expectedRoot is installed service configuration, never a request parameter.
  * The jurisdiction, Lake config, dependency and this executable must be protected
  * from candidate writes. This verifies an existing typed ruling, not its merits. */
-export function protectedCourtAdapter(expectedRoot:string):PublicationCourt {
+export function protectedCourtAdapter(expectedRoot:string,authorityDigest?:string):PublicationCourt {
  if(!path.isAbsolute(expectedRoot))throw new Error('Protected absolute jurisdiction required');
  return {async withVerifiedFiling(update,consume){
   if(root()!==path.resolve(expectedRoot))throw new Error('Unexpected receipt jurisdiction');
   return withLock('publication-receipt',async()=>{
    recoverFilings();
-   const filing=await verifyPublicationFilingUnderLock(update);
+   const filing=await verifyPublicationFilingUnderLock(update,authorityDigest);
    if(filing.decision!=='permit')throw new Error('Publication denied by standing ruling');
    return consume({...filing,decision:'permit',status:'standing'});
   });
@@ -42,7 +43,8 @@ export function protectedCourtAdapter(expectedRoot:string):PublicationCourt {
 
 /** Internal service operation. Caller must already hold the jurisdiction lock.
  * Used during filing so verification cannot recursively reacquire that lock. */
-export async function verifyPublicationFilingUnderLock(update:Update){
+export async function verifyPublicationFilingUnderLock(update:Update,authorityDigest?:string){
+   const authority=verifyPublicationAuthority(update,authorityDigest);
    const parsed=UpdateSchema.parse(update),key=publicationQuestionKey(parsed);
    const rows=readIndex().filter(r=>r.questionKey===key);
    const candidates=rows.map(row=>{
@@ -72,6 +74,7 @@ export async function verifyPublicationFilingUnderLock(update:Update){
    }
    const proof=fs.readFileSync(R('lean','.lake','build','lib','lean','Vjs','Book.olean'));
    return {update:parsed,decision:decision.decision,status:'standing',citation:ruling.citation,
-    recordDigest:digestOf({ruling,book,index:fs.readFileSync(R('.justice','INDEX.md'),'utf8')}),
+    authorityDigest:digestOf(authority),
+    recordDigest:digestOf({ruling,book,authority,index:fs.readFileSync(R('.justice','INDEX.md'),'utf8')}),
     proofDigest:digestOf({source,proof:proof.toString('base64')})};
 }

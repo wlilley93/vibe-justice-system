@@ -1,6 +1,10 @@
-# Publication authority restoration — inactive proposal
+# Publication authority restoration — preserved proposal
 
-This proposal has no operative effect. It does not grant permission, amend the
+This proposal was adopted through [2026] VJS 12 following the sovereign’s response
+to the adoption request. The original proposal is retained below; the operative
+record is the enacted statute and `.justice/publication-authority.json`.
+
+This proposal, standing alone, has no operative effect. It does not grant permission, amend the
 book, satisfy a governance check or lift containment.
 
 ## Established blocker

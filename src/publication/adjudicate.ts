@@ -14,6 +14,7 @@ import {completeJson} from '../llm/json.js';
 import {ConfigSchema,UpdateSchema,policyDigest,type PublicationConfig} from './permit.js';
 import {installationDigest} from './installation.js';
 import {publicationQuestionKey,verifyPublicationFilingUnderLock} from './courtAdapter.js';
+import {verifyPublicationAuthority} from './authority.js';
 
 const Opinion=z.object({decision:z.enum(['permit','deny','pending']),reasoning:z.string().min(1),lawApplied:z.array(z.string()).min(1)}).strict();
 const SYSTEM=`You are the traditional first-instance court deciding one exact publication update.
@@ -46,6 +47,7 @@ export async function adjudicatePublication(settings:{jurisdiction:string;policy
    facts:[...submitted.facts,'Submitted question: '+submitted.question,'Submitted relief: '+submitted.relief,'Exact proposed update: '+JSON.stringify(update)]});
   return await withLock('publication-adjudication',async()=>{
    recoverFilings();
+   const competence=verifyPublicationAuthority(update,cfg.authority);
    let decision:'permit'|'deny'|undefined,verifiedNew=false;
    const result=await adjudicate(packet,key,{
     config:{...settings.bench,jev:undefined},
@@ -56,7 +58,7 @@ export async function adjudicatePublication(settings:{jurisdiction:string;policy
      const spec=R('.justice','SPEC-LAW.md');
      const allowed=new Set([...authorities.map(a=>a.citation),...(fs.existsSync(spec)&&fs.readFileSync(spec,'utf8').trim()?['SPEC-LAW']:[])]);
      const opinion=await completeJson(provider??await getProvider(settings.bench),Opinion,{promptName:'judge-publication',caseId:key,system:SYSTEM,
-      user:JSON.stringify({update,authority:{context,standing:authorities},submission:p})},settings.bench.maxJsonRepairs);
+      user:JSON.stringify({update,authority:{context,standing:authorities,competence},submission:p})},settings.bench.maxJsonRepairs);
      if(opinion.decision==='pending'||opinion.lawApplied.some(c=>!allowed.has(c)))throw new Error('Publication merits remain unresolved');
      decision=opinion.decision;
      return {ruling:decision==='permit'?'The exact proposed publication update is permitted by this court, subject to independent publication admission.':'The exact proposed publication update is denied by this court.',reasoning:opinion.reasoning,lawApplied:opinion.lawApplied};
@@ -65,13 +67,13 @@ export async function adjudicatePublication(settings:{jurisdiction:string;policy
      if(!decision)throw new Error('Missing typed publication decision');
      return filingTransaction(async()=>{
       const ruling=await fileRuling(await kernelAllocator(),'first-instance',k,key,{...input,execution:{...input.execution,publication:{update,decision:decision!}}});
-      const filing=await verifyPublicationFilingUnderLock(update);
+      const filing=await verifyPublicationFilingUnderLock(update,cfg.authority);
       if(filing.decision!==decision)throw new Error('Filed decision changed');
       verifiedNew=true;return ruling;
      });
     },
    });
-   if(result.status==='resolved'&&!verifiedNew)await verifyPublicationFilingUnderLock(update);
+   if(result.status==='resolved'&&!verifiedNew)await verifyPublicationFilingUnderLock(update,cfg.authority);
    return result;
   });
  }catch{return {status:'pending',key,verified:false,reason:'Publication adjudication or verified filing unavailable'};}

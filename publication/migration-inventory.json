@@ -46,9 +46,9 @@
       "id": "authority-and-citations",
       "v2": "bench, apex and jurisdiction checks",
       "v3_before": "VPS legitimacy, rank and precedent proofs; narrower operational checks",
-      "now": "Verified VJS 11 states projection conditions but declines wider publication/privacy migration under SPEC-LAW deferral",
-      "status": "authority-blocked",
-      "evidence": ".justice/judgments/first-instance/011-publication-recovery-private-projection-v1.md; publication/authority-restoration-proposal.md is inactive"
+      "now": "VJS 12 records scoped sovereign adoption; adjudication and signing require the policy-pinned grant, standing statute, genesis and private adoption evidence",
+      "status": "local-verified-awaiting-deployment",
+      "evidence": "law/2026-vjs-12.md; .justice/publication-authority.json; test/publication-court.test.ts"
     },
     {
       "id": "assent-and-media-rules",

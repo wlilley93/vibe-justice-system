@@ -45,6 +45,7 @@ const FiledPublicationSchema=z.object({
   update:UpdateSchema,decision:z.literal('permit'),status:z.literal('standing'),
   citation:z.string().min(1),recordDigest:z.string().regex(/^[a-f0-9]{64}$/),
   proofDigest:z.string().regex(/^[a-f0-9]{64}$/),
+  authorityDigest:z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 export type FiledPublication=z.infer<typeof FiledPublicationSchema>;
 export interface PublicationCourt {
@@ -62,6 +63,7 @@ export async function produceCourtReceipt(config:PublicationConfig,input:Update,
       if(!active||++calls!==1)throw new Error('Invalid court verification session');
       const filing=FiledPublicationSchema.parse(value);
       if(canonical(filing.update)!==canonical(update))throw new Error('Ruling binds another update');
+      if(!cfg.authority||filing.authorityDigest!==cfg.authority)throw new Error('Filing lacks the policy-pinned publication competence');
       scope(cfg,update);
       receipt=sign({version:1,role:'court',approved:true,update,citation:filing.citation,recordDigest:digestOf(filing),expiresAt:Math.floor(Date.now()/1000)+cfg.maxLifetime},cfg,signer);
     });

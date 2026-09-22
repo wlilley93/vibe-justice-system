@@ -99,6 +99,15 @@ def ruling2026N11 : Instrument :=
   , supersedes := none
   , authority := .derived ⟨2026, 1⟩ }
 
+/-- [2026] VJS 12 — Scoped publication competence. Records sovereign adoption of the publication authority restoration proposal. Resolves the SPEC-LAW publication and public/private boundary deferral only for wlilley93/vibe-justice-system main, canon and vjs-canonical refs. First instance decides exact updates autonomously. Independent governance, boundary, tests, proof and enforcement checks cannot be waived. VJS 11 identity-preservation conditions remain. No publication permit or lifting of containment is granted. -/
+def publicationCompetence2026 : Instrument :=
+  { cite := ⟨2026, 12⟩
+  , kind := .statute
+  , rule := .free
+  , entrenched := false
+  , supersedes := none
+  , authority := .derived ⟨2026, 1⟩ }
+
 /-- **This jurisdiction's sovereign digest** -- the sha256 of law/genesis.md.
     The engine is a pinned dependency and contributes no digest of its own; this is
     the only thing this repository adds to legitimacy. Changing it is an Article 10
@@ -107,11 +116,11 @@ def digest : String := "sha256:c07a29e3b65699dd19a71f9a9c5b98fb67008d9f5b7eef38c
 
 /-- The book, newest first. -/
 def theBook : List Instrument :=
-  [ruling2026N11, ruling2026N10, ruling2026N9, ruling2026N8, ruling2026N7, ruling2026N6, actJudgmentIntegrity, actCitatorIntegrity, actRecordDiscipline, actGateIntegrity, genesisInstrument digest]
+  [publicationCompetence2026, ruling2026N11, ruling2026N10, ruling2026N9, ruling2026N8, ruling2026N7, ruling2026N6, actJudgmentIntegrity, actCitatorIntegrity, actRecordDiscipline, actGateIntegrity, genesisInstrument digest]
 
 /-- The book's legitimacy is a compile-time theorem (§21.5). -/
 theorem book_lawful : Lawful digest theBook :=
-  Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact Lawful.genesis (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)
+  Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact Lawful.genesis (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)
 
 /-- The gate as deployed: the compiled book applied to facts. -/
 def gate (f : Facts) : Verdict :=

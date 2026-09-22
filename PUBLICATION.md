@@ -203,14 +203,30 @@ See `publication/host-commissioning.json` for the installed version and measured
 No human adjudication/approval step is introduced; operational credentials and host isolation
 are deployment prerequisites, not court decisions.
 
-## Current authority blocker
+## Adopted competence and remaining deployment
 
-Verified ruling **[2026] VJS 11** states identity-preservation conditions but declines
-the wider publication/privacy migration under SPEC-LAW's explicit deferral. It keeps
-the freeze. `publication/authority-restoration-proposal.md` is an inactive proposal
-for resolving that competence gap through the proper adopting authority. It is not
-a grant or permission. No pipeline activation may treat technical verification as
-a substitute for that adoption.
+Verified ruling **[2026] VJS 11** sets identity-preservation conditions and declined
+publication under the original deferral. In response to the scoped adoption proposal,
+the sovereign instructed “Proceed as best”. **[2026] VJS 12** records that adoption,
+derives from genesis and resolves only the specified repository/ref scope. The original
+deferral remains readable; federation is still deferred. No individual publication
+permission or waiver follows from adoption.
+
+The protected policy must pin the digest of `.justice/publication-authority.json`.
+Both adjudication (including exact hits) and independent receipt verification require
+the grant, its unchanged standing statute, genesis binding and private adoption evidence.
+Missing or drifting authority fails closed before the bench or signing callback. The
+receipt binds the verified grant digest, and the signer checks it against its own policy.
+The private evidence is `.court/publication-adoption.json`; it records the instruction
+and the exact proposal, not a claimed cryptographic user signature. Its initial custody
+and association with the sovereign remain explicit provisioning trust assumptions.
+A candidate-supplied grant or config cannot replace the protected service policy.
+
+The local adoption and verifier changes are not yet installed in the protected court
+service. Host commissioning must transfer the private record into court custody and pin
+the verified grant before enabling the service. Governance and privacy clearance,
+signing services and remote enforcement commissioning remain outstanding. Containment
+remains active throughout.
 
 The traditional CLI completion provider now runs in safe mode with tools, MCP and
 session persistence disabled, with separate system instructions. Unsupported CLI

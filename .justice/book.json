@@ -1,6 +1,26 @@
 [
   {
     "year": 2026,
+    "ordinal": 12,
+    "slug": "publicationCompetence2026",
+    "kind": "statute",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Scoped publication competence",
+    "summary": "Records sovereign adoption of the publication authority restoration proposal. Resolves the SPEC-LAW publication and public/private boundary deferral only for wlilley93/vibe-justice-system main, canon and vjs-canonical refs. First instance decides exact updates autonomously. Independent governance, boundary, tests, proof and enforcement checks cannot be waived. VJS 11 identity-preservation conditions remain. No publication permit or lifting of containment is granted."
+  },
+  {
+    "year": 2026,
     "ordinal": 11,
     "slug": "ruling2026N11",
     "kind": "ruling",
