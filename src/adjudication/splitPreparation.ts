@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {R} from '../paths.js';
-import {withLock} from '../lock.js';
+import {withLock,assertLockHeld} from '../lock.js';
 import {atomicJson,recoverFilings} from '../court/transaction.js';
 import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
 import {hash,type Procedure} from './types.js';
@@ -21,8 +21,13 @@ const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
  * leakage between preparation and execution. */
 export async function prepareSplitEvaluation(input:Procedure,provider:LLMProvider,cfg:Config,
  options:{pilot?:string;holdout?:number;waitMs?:number}={}){
- return withLock('prepare split evaluation',async()=>{
-  recoverFilings();
+ return withLock('prepare split evaluation',()=>prepareSplitEvaluationLocked(input,provider,cfg,options),{waitMs:options.waitMs});
+}
+
+/** Internal: caller owns the jurisdiction lock. */
+export async function prepareSplitEvaluationLocked(input:Procedure,provider:LLMProvider,cfg:Config,
+ options:{pilot?:string;holdout?:number}={}){
+  assertLockHeld();recoverFilings();
   const p=validateProcedure(input),jev=cfg.jev;
   if(!jev||!isPinnedModel(jev.model)||cfg.provider==='mock'||hash(cfg)!==hash(loadConfig()))throw new Error('Live pinned evaluation configuration required');
   if(options.pilot&&!/^[a-f0-9]{64}$/.test(options.pilot))throw new Error('Invalid timing pilot ID');
@@ -73,5 +78,4 @@ export async function prepareSplitEvaluation(input:Procedure,provider:LLMProvide
   atomicJson(frameFile,frame);atomicJson(planFile,plan);
   atomicJson(directory+'/preparation.json',{version:1,kind:options.pilot?'qualification-preparation':'timing-pilot-preparation',pilot:options.pilot??null,sizing:sizing??null,planHash:id});
   return {id,planFile,frameFile,holdoutCount:count,latencyCount,purpose:options.pilot?'qualification-evidence':'timing-pilot'};
- },{waitMs:options.waitMs});
 }

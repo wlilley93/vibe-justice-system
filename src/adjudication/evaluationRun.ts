@@ -50,6 +50,13 @@ export function frozenCases(manifest:EvaluationManifest){
 export function previouslyExposedBases():string[]{
  const directory=R('.court','evaluations'),seen=new Set<string>();
  if(!fs.existsSync(directory))return [];
+ const workflows=path.join(directory,'workflows');
+ if(fs.existsSync(workflows))for(const entry of fs.readdirSync(workflows,{withFileTypes:true})){
+  if(!entry.isDirectory()||!/^[a-f0-9]{64}$/.test(entry.name))continue;
+  const manifest=JSON.parse(fs.readFileSync(path.join(workflows,entry.name,'manifest.json'),'utf8'));
+  if(hash(manifest)!==entry.name||!Array.isArray(manifest.development))throw new Error('Workflow exposure manifest changed');
+  for(const c of manifest.development){if(typeof c.baseId!=='string')throw new Error('Malformed workflow exposure');seen.add(c.baseId);}
+ }
  const split=path.join(directory,'split');
  if(fs.existsSync(split))for(const entry of fs.readdirSync(split,{withFileTypes:true})){
   if(!entry.isDirectory()||!/^[a-f0-9]{64}$/.test(entry.name))continue;

@@ -1,11 +1,24 @@
 # Jev evaluation redesign
 
-Status: implementation work remains. The coupled Engine 6 numerical run was
-stopped incomplete; its rows, provider outputs and filing checkpoints are retained
-privately. It is not deployment qualification. The current `procedures evaluate`
-command still uses that older coupled design and now retains its reports as
-development evidence only. It cannot activate procedures. Use the split workflow
-below for new qualification.
+Status: the split workflow is implemented; live qualification and rollout remain.
+The coupled Engine 6 numerical run remains incomplete and retained privately as
+development evidence. It cannot activate procedures.
+
+`procedures evaluate <id> --version <n>` now runs development calibration, a
+separate timing pilot and untouched qualification through the split workflow.
+`procedures refine` first proposes and validates a candidate, then runs the same
+workflow. Both retain one jurisdiction lock throughout. Internal stage entry
+points assert lock ownership and do not reacquire it.
+
+The workflow reserves development cases before model calls, checkpoints each
+decision, freezes the calibrated version and saves each prepared stage ID before
+execution. `procedures resume <workflow-id>` reuses these artifacts. Interrupted
+development decisions become referrals instead of repeated sampling. Model,
+runtime, configuration or manifest drift rejects resume. Failed development or
+pilot quality gates reject the candidate; provider and filing failures return
+pending with a resumable workflow ID. A completed workflow is not rerun by resume.
+The optional holdout override is frozen in the initial manifest; otherwise the
+pilot estimates its size.
 
 The split plan, accuracy and latency schemas validate frozen case identities,
 exposure exclusions, mandatory sentinels and a latency subset selected before

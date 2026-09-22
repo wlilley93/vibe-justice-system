@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
 import {R} from '../paths.js';
-import {withLock} from '../lock.js';
+import {withLock,assertLockHeld} from '../lock.js';
 import {atomicJson,recoverFilings} from '../court/transaction.js';
 import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
 import {CasePacketSchema,DecisionTraceSchema,ProcedureSchema,PolicySchema,hash,type Procedure,type Policy} from './types.js';
@@ -28,8 +28,13 @@ const pending=()=>Object.assign(new Error('Split evaluation pending; original ch
  * Only pilot-backed qualification plans can activate through the registry. */
 export async function collectSplitEvaluation(input:SplitPlan,caseInput:ReferenceCase[],p:Procedure,client:DecisionClient,
  policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number;frame?:unknown;startOnly?:boolean}={}){
- return withLock('split evaluation',async()=>{
-  recoverFilings();
+ return withLock('split evaluation',()=>collectSplitEvaluationLocked(input,caseInput,p,client,policy,provider,cfg,options),{waitMs:options.waitMs});
+}
+
+/** Internal: caller owns the jurisdiction lock. */
+export async function collectSplitEvaluationLocked(input:SplitPlan,caseInput:ReferenceCase[],p:Procedure,client:DecisionClient,
+ policy:Policy,provider:LLMProvider,cfg:Config,options:{frame?:unknown;startOnly?:boolean}={}){
+  assertLockHeld();recoverFilings();
   const runtime=evaluationRuntimeDigest(),prepared=SplitPlanSchema.parse(input);
   const frame=prepared.frameSelection?validateReferenceFrame(options.frame??read(R('.court','evaluations','frames',prepared.frameSelection.frameHash+'.json'))):undefined;
   const plan=validateSplitPlan(prepared,p,policy,client.model,runtime,frame),id=hash(plan);
@@ -154,8 +159,8 @@ export async function collectSplitEvaluation(input:SplitPlan,caseInput:Reference
   atomicJson(path.join(directory,'assessment.json'),assessment);
   atomicJson(path.join(directory,'progress.json'),{state:'completed',completed:accuracy.length,total:plan.cases.length,passesMeasuredGates:assessment.passesMeasuredGates});
   return {id,directory,assessment,...(qualification?{qualification}:{})};
- },{waitMs:options.waitMs});
 }
+
 
 const SplitManifestSchema=z.object({version:z.literal(1),kind:z.literal('split-evaluation'),plan:SplitPlanSchema,
  procedure:ProcedureSchema,policy:PolicySchema,cases:z.array(CaseSchema),configHash:z.string().regex(/^[a-f0-9]{64}$/),frame:z.unknown().optional()}).strict();

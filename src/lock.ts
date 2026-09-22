@@ -81,3 +81,9 @@ export async function withLock<T>(cmd: string, fn: () => Promise<T>, opts?: { wa
   const lk = await acquire(cmd, opts);
   try { return await fn(); } finally { lk.release(); }
 }
+
+/** Guard internal entry points that must reuse an already-owned court lock. */
+export function assertLockHeld():void {
+  const owner=readOwner();
+  if(!owner||owner.pid!==process.pid||owner.host!==os.hostname())throw new Error('Current process must own the jurisdiction lock');
+}

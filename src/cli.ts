@@ -184,14 +184,14 @@ procedures.command('list').action(async()=>{
   finish('procedures list',{result});
 });
 procedures.command('evaluate <id>').option('--version <n>','candidate version','1')
-  .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
+  .option('--development <n>','independent development cases','120').option('--holdout <n>','held-out cases; default estimated from pilot')
   .action(mutating('procedures evaluate',async(id:string,o:any)=>{
     const {readProcedure}=await import('./adjudication/registry.js');
     const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
     const {jevClient}=await import('./adjudication/jev.js');
-    const {qualifyProcedure}=await import('./adjudication/evaluation.js');
-    const result=await qualifyProcedure(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),cfg.jev.policy,await getProvider(cfg),cfg,
-      {development:Number(o.development),holdout:Number(o.holdout),progress:message=>warn(message)});
+    const {qualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');
+    const result=await qualificationWorkflowLocked(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),await getProvider(cfg),cfg,
+      {development:Number(o.development),holdout:o.holdout===undefined?undefined:Number(o.holdout)});
     say(result.assessment.qualified?'QUALIFIED — activated automatically':'UNQUALIFIED — existing authority unchanged');
     finish('procedures evaluate',{result});
   }));
@@ -211,7 +211,10 @@ procedures.command('resume <evaluation>').action(mutating('procedures resume',as
   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
   const {jevClient}=await import('./adjudication/jev.js');
   const {resumeEvaluation}=await import('./adjudication/evaluation.js');
-  const result=await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
+  const {resumeQualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');
+  const result=fs.existsSync(R('.court','evaluations','workflows',id,'manifest.json'))?
+    await resumeQualificationWorkflowLocked(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg):
+    await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
   finish('procedures resume',{result});
 }));
 procedures.command('prepare-split <id>').description('Freeze a timing pilot, or use a completed pilot to size qualification evidence')
@@ -268,15 +271,15 @@ procedures.command('refine-diagnostic <id>').description('Propose an inactive re
   finish('procedures refine-diagnostic',{result});
  }));
 procedures.command('refine <id>').option('--version <n>','source version','1').requiredOption('--case <file>','case prompting refinement')
-  .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
+  .option('--development <n>','independent development cases','120').option('--holdout <n>','held-out cases; default estimated from pilot')
   .action(mutating('procedures refine',async(id:string,o:any)=>{
     const {readProcedure}=await import('./adjudication/registry.js');const {CasePacketSchema}=await import('./adjudication/types.js');
     const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before refinement');
     const provider=await getProvider(cfg),packet=CasePacketSchema.parse(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.case),'utf8')));
     const {proposeRefinement}=await import('./adjudication/refine.js');
     const candidate=await proposeRefinement(readProcedure(id,Number(o.version)),packet,provider);
-    const {qualifyProcedure}=await import('./adjudication/evaluation.js');const {jevClient}=await import('./adjudication/jev.js');
-    const result=await qualifyProcedure(candidate,jevClient(cfg.jev.model),cfg.jev.policy,provider,cfg,{development:Number(o.development),holdout:Number(o.holdout),progress:message=>warn(message)});
+    const {qualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');const {jevClient}=await import('./adjudication/jev.js');
+    const result=await qualificationWorkflowLocked(candidate,jevClient(cfg.jev.model),provider,cfg,{development:Number(o.development),holdout:o.holdout===undefined?undefined:Number(o.holdout)});
     finish('procedures refine',{result});
   }));
 procedures.command('sentinels <id>').option('--version <n>','procedure version','1')

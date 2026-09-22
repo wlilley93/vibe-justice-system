@@ -1,0 +1,109 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import {z} from 'zod';
+import {R} from '../paths.js';
+import {withLock,assertLockHeld} from '../lock.js';
+import {atomicJson,recoverFilings} from '../court/transaction.js';
+import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
+import {hash,ProcedureSchema,CasePacketSchema,DecisionTraceSchema,type Procedure} from './types.js';
+import {type DecisionClient,isPinnedModel} from './jev.js';
+import {validateProcedure,CONTRACTS} from './procedures.js';
+import {semanticCorpus} from './semanticPopulation.js';
+import {evaluationRuntimeDigest,previouslyExposedBases} from './evaluationRun.js';
+import {evaluateDecision} from './evaluation.js';
+import {EvaluationJournal} from './evaluationJournal.js';
+import {outcomeAtThreshold} from './development.js';
+import {saveCandidate,listProcedures} from './registry.js';
+import {prepareSplitEvaluationLocked} from './splitPreparation.js';
+import {collectSplitEvaluationLocked} from './splitRunner.js';
+import {SplitPlanSchema} from './splitEvaluation.js';
+import {selectReferenceFrame,validateReferenceFrame} from './referenceFrame.js';
+import {sentinelCases} from './corpus.js';
+const digest=z.string().regex(/^[a-f0-9]{64}$/);
+const Manifest=z.object({version:z.literal(1),kind:z.literal('split-qualification-workflow'),original:ProcedureSchema,runtime:digest,configHash:digest,model:z.string(),
+ createdAt:z.string().datetime(),nonce:digest,holdout:z.number().int().positive().max(10000).optional(),
+ development:z.array(z.object({baseId:z.string(),split:z.literal('development'),packet:CasePacketSchema,expected:z.string()}).strict()).min(1).max(1000)}).strict();
+const State=z.object({procedure:ProcedureSchema.optional(),pilot:digest.optional(),holdout:digest.optional(),status:z.enum(['running','pending','rejected','completed']),
+ reason:z.string().optional(),qualified:z.boolean().optional()}).strict();
+const Decision=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),model:z.string(),reason:z.string()}).strict();
+const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
+export async function qualificationWorkflow(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,options:{development?:number;holdout?:number;resume?:string;waitMs?:number}={}){
+ return withLock('qualification workflow',()=>qualificationWorkflowLocked(original,client,provider,cfg,options),{waitMs:options.waitMs});
+}
+/** Internal entry point for CLI/refinement that already owns the court lock. */
+export async function qualificationWorkflowLocked(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,
+ options:{development?:number;holdout?:number;resume?:string}={}){
+ assertLockHeld();recoverFilings();const p=validateProcedure(original),jev=cfg.jev,runtime=evaluationRuntimeDigest();
+ if(!jev||cfg.provider==='mock'||!isPinnedModel(client.model)||client.model!==jev.model||hash(cfg)!==hash(loadConfig()))throw new Error('Live pinned workflow configuration required');
+ let manifest:z.infer<typeof Manifest>,id:string;
+ if(options.resume){
+  id=digest.parse(options.resume);manifest=Manifest.parse(read(R('.court','evaluations','workflows',id,'manifest.json')));
+  if(hash(manifest)!==id||manifest.runtime!==runtime||manifest.configHash!==hash(cfg)||manifest.model!==client.model||hash(manifest.original)!==hash(p))throw new Error('Qualification workflow binding changed');
+ }else{
+  const count=options.development??120;
+  if(!Number.isSafeInteger(count)||count<1||count>1000)throw new Error('Development size must be 1 through 1000');
+  if(options.holdout!==undefined&&(!Number.isSafeInteger(options.holdout)||options.holdout<1||options.holdout>10000))throw new Error('Invalid holdout size');
+  const nonce=crypto.randomBytes(32).toString('hex'),corpus=semanticCorpus(p.family,count,1,nonce,previouslyExposedBases());
+  manifest=Manifest.parse({version:1,kind:'split-qualification-workflow',original:p,runtime,configHash:hash(cfg),model:client.model,createdAt:new Date().toISOString(),nonce,
+   ...(options.holdout===undefined?{}:{holdout:options.holdout}),development:corpus.development});
+  id=hash(manifest);atomicJson(R('.court','evaluations','workflows',id,'manifest.json'),manifest);
+ }
+ const directory=R('.court','evaluations','workflows',id),stateFile=directory+'/state.json';
+ let state=fs.existsSync(stateFile)?State.parse(read(stateFile)):State.parse({status:'running'});
+ const save=()=>atomicJson(stateFile,state);
+ const frozen=()=>{if(evaluationRuntimeDigest()!==runtime||hash(loadConfig())!==manifest.configHash||hash(read(directory+'/manifest.json'))!==id)throw new Error('Workflow inputs changed');};
+ const result=()=>({id,procedure:state.procedure??p,assessment:{qualified:state.qualified??false,reasons:state.reason?[state.reason]:[]},pilot:state.pilot,holdout:state.holdout,status:state.status});
+ if(state.status==='rejected'||state.status==='completed')return result();
+ state.status='running';delete state.reason;save();
+ try{
+  if(!state.procedure){
+   const thresholds=[.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.7};
+   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
+   for(const test of manifest.development){
+    frozen();const journal=new EvaluationJournal(directory+'/development/'+hash(test.baseId)+'.json',hash({id,test}));
+    const observed=await journal.step('jev-decision','jev',async()=>journal.interruptedDecision()?{actual:'refer',model:client.model,reason:'Interrupted development decision'}:
+     evaluateDecision(test,permissive,client,jev.policy),v=>Decision.parse(v));
+    if(observed.model!==client.model)throw new Error('Development model changed');
+    for(const threshold of thresholds){const actual=outcomeAtThreshold(observed,permissive,threshold),score=scores.get(threshold)!;
+     if((CONTRACTS[p.family].outcomes as readonly string[]).includes(actual)){score.accepted++;if(actual!==test.expected)score.errors++;}}
+   }
+   frozen();
+   const acceptable=thresholds.filter(t=>scores.get(t)!.errors===0&&scores.get(t)!.accepted>0).sort((a,b)=>scores.get(b)!.accepted-scores.get(a)!.accepted||b-a);
+   atomicJson(directory+'/calibration.json',{scores:Object.fromEntries(scores),selected:acceptable[0]??null});
+   if(!acceptable.length){state={...state,status:'rejected',reason:'No development threshold retained error-free binding coverage',qualified:false};save();return result();}
+   const threshold=acceptable[0],version=threshold===p.threshold?p.version:Math.max(p.version,...listProcedures().filter(x=>x.id===p.id).map(x=>x.version))+1;
+   state.procedure=saveCandidate({...p,threshold,version});save();
+  }
+  const candidate=state.procedure;
+  const calibration=read(directory+'/calibration.json');
+  if(calibration.selected!==candidate.threshold||hash({...candidate,threshold:p.threshold,version:p.version})!==hash(p))throw new Error('Calibrated procedure changed');
+  for(const evaluation of [state.pilot,state.holdout])if(evaluation&&fs.existsSync(R('.court','evaluations','split',evaluation,'invalidated.json'))){
+   state={...state,status:'rejected',qualified:false,reason:'Evaluation invalidated; fresh qualification required'};save();return result();
+  }
+  const collect=async(preparedId:string)=>{
+   frozen();const prepared=R('.court','evaluations','prepared',preparedId),plan=SplitPlanSchema.parse(read(prepared+'/plan.json')),frame=validateReferenceFrame(read(prepared+'/frame.json'));
+   if(hash(plan)!==preparedId||!plan.frameSelection)throw new Error('Prepared workflow plan changed');
+   const cases=[...sentinelCases(candidate.family),...selectReferenceFrame(frame,plan.frameSelection.count,plan.frameSelection.seed,plan.excludedBases).cases];
+   return collectSplitEvaluationLocked(plan,cases,candidate,client,jev.policy,provider,cfg,{frame,startOnly:!fs.existsSync(R('.court','evaluations','split',preparedId,'manifest.json'))});
+  };
+  if(!state.pilot){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg);state.pilot=prepared.id;save();}
+  const pilot=await collect(state.pilot);
+  if(pilot.assessment.coverage<.3||pilot.assessment.perOutcome.some(o=>o.errors)||pilot.assessment.reasons.some(r=>r.startsWith('Mandatory sentinel'))){
+   state={...state,status:'rejected',qualified:false,reason:'Pilot failed correctness, coverage or mandatory sentinels'};save();return result();
+  }
+  if(!state.holdout){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg,{pilot:state.pilot,holdout:manifest.holdout});state.holdout=prepared.id;save();}
+  const outcome=await collect(state.holdout);frozen();
+  state={...state,status:'completed',qualified:outcome.qualification?.qualified??false,reason:outcome.qualification?.reasons.join('; ')||undefined};save();return result();
+ }catch(error){
+  const message=error instanceof Error?error.message:'';
+  if(['Timing pilot too variable','Pilot does not support','Pilot failed correctness','Semantic population exhausted'].some(prefix=>message.startsWith(prefix))){
+   state={...state,status:'rejected',qualified:false,reason:'Pilot or reference population cannot support qualification'};save();return result();
+  }
+  state.status='pending';state.reason='Qualification workflow pending; existing checkpoints retained';save();
+  throw Object.assign(new Error('Qualification workflow pending; resume '+id),{code:8});
+ }
+}
+export async function resumeQualificationWorkflowLocked(id:string,client:DecisionClient,provider:LLMProvider,cfg:Config){
+ const manifest=Manifest.parse(read(R('.court','evaluations','workflows',digest.parse(id),'manifest.json')));
+ return qualificationWorkflowLocked(manifest.original,client,provider,cfg,{resume:id});
+}
