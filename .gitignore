@@ -4,6 +4,7 @@ lean/.lake/
 .court-lock/
 .court/runtime/
 .court/cases/
+.court/case-keys/
 .court/traces/
 .court/intake/
 .court/referrals/
