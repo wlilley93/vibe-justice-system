@@ -182,3 +182,7 @@ representation as production referrals; their baseline leg has no Jev trace.
 This repository now opts into both pinned Opus 4.8 refusal fallback and shared-state
 referral context for fresh evaluation. Neither setting constitutes qualification;
 the three seeded families remain inactive until every gate passes.
+
+The current rollout uses `jev.mode: "shadow"` while the quantitative qualification
+population is checked against broader deployment applicability. A registered passing
+version alone does not enable authoritative fast-path rulings in this rollout.
