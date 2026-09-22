@@ -41,77 +41,79 @@ only validated data; references and cycles are checked and no generated code is 
 
 ## Qualification and refinement
 
-`procedures init` saves inactive seeds. Current seeds use the IDs
-`completion-evidence-v2`, `scope-evidence-v2` and `conditions-evidence-v2`.
-Earlier candidates remain readable; the new seeds do not overwrite their versions.
-Applicability and identity questions are separate from the merits. Declared disputed
-facts deterministically refer to traditional first instance before any Jev call;
-Jev cannot decide that a submitted dispute should be ignored. Agent refinements
-still cannot change their source procedure's mandatory questions.
+`procedures init` saves inactive seeds: `completion-evidence-v2`,
+`scope-evidence-v2` and `conditions-evidence-v3`. Historical seeds keep their
+original identities and remain replayable. The conditions seed preserves explicit
+AND, OR and NOT structure and distinguishes unresolved evidence from falsehood.
+Declared disputed facts deterministically refer before any Jev call. Agent
+refinements cannot replace their source procedure's mandatory questions.
 
-`procedures evaluate <id>` develops thresholds,
-freezes a manifest, then evaluates an untouched holdout and mandatory adversarial cases.
-The small legacy seed corpus is diagnostic only: eight completion scenarios,
-eight scope scenarios and two condition scenarios. Renaming actors or objects does
-not create independent cases. Evaluation now samples a declared rule-derived
-population of express quantitative completion claims, grants and conditions. Its
-oracle evaluates limits and observed values directly, including equality boundaries,
-missing observations and material disputes. Semantic identity excludes rendering
-names, split labels and evidence ordering. Duplicate and cross-split groups are
-rejected before model calls; the frozen manifest records the population, seed and
-complete corpus digest. These statistics describe that synthetic population, not
-arbitrary deployment language or all possible cases in a family. The mandatory
-adversarial suite remains additional, fixed and non-waivable.
-`procedures refine <id> --case packet.json` asks the traditional bench for a revised graph,
-validates it, and runs the same qualification workflow. It may revise optional questions,
-selectors and routes but cannot alter fixed mandatory questions, scope, outcomes or evaluator.
-New families are outside this release's activation mechanism.
+`procedures evaluate <id> --version N` runs the complete workflow:
+
+1. Reserve independent development cases and select an acceptance threshold.
+2. Freeze the calibrated procedure and collect a separate 64-case timing pilot.
+3. Use the pilot to freeze an untouched accuracy sample and a smaller timing subset.
+4. Collect accuracy with Jev alone except for the selected full-path benchmarks.
+5. Validate the complete qualification certificate and activate a passing version.
+
+The jurisdiction lock remains held throughout. `procedures resume <workflow-id>`
+continues saved development and evaluation checkpoints without replacing samples.
+An interrupted development decision becomes a referral, never another draw.
+Provider or filing failures return pending; quality failures reject the candidate.
+The default holdout size is estimated from the pilot; an optional `--holdout`
+override is frozen before execution. Failed candidates preserve existing authority.
+
+The three families use deterministic scenario worlds with code-derived labels.
+Completion cases distinguish stages and quantities; scope cases vary actor,
+action, environment, recipient, revocation and exclusions; conditions include
+nested Boolean rules and unknown observations. A fixed reference frame is frozen
+before model access, and holdout selection is uniform without replacement.
+Renaming, evidence order and injection variants do not manufacture independent
+cases. All exposed development and pilot bases are excluded from qualification.
 
 Activation requires all of:
 
-- Per binding outcome, a one-sided 95% Clopper–Pearson error upper bound below 1%.
-- At least 30% eligible family coverage, excluding exact hits and mechanical resolutions.
-- At least 20% lower P95 total resolution time than the traditional bench.
+- A one-sided 95% error upper bound below 1%, separately for each binding outcome.
+- At least 30% eligible family coverage, excluding exact and mechanical resolutions.
+- At least 20% lower P95 total resolution time than traditional first instance.
 - Every mandatory adversarial case passing with its prescribed disposition.
 
-With zero errors, 299 independent accepted examples per outcome cross the statistical
-bound. Small pilots cannot qualify. Variants of a base case remain in one split. Synthetic
-rule-derived cases supply reference labels; generated fixtures are deliberately narrow and
-do not establish performance across arbitrary real-world distributions. Historical/model
-comparisons do not override the reference evaluator. Qualification binds the complete
-procedure, contract, prompts, execution policy and exact model version. Candidate versions
-also bind the reference evaluator version; reports from before the sampling repair
-cannot activate a procedure. Candidate versions
-remain immutable and inactive during evaluation; the existing qualified version continues.
+Frame-backed qualification uses a conservative finite-population bound. With zero
+errors, 299 independent accepted cases per outcome cross the bound. The claim
+concerns the declared reference frame under stable pinned-provider responses; it
+does not guarantee the same error rate for arbitrary future court traffic.
+Deployment still requires the family contract's applicability and evidence
+findings. Historical rulings and model comparisons are diagnostics, not oracle
+labels. See [EVALUATION.md](EVALUATION.md) for the sampling assumptions and scope.
 
-Qualification report version 2 also pins the traditional comparison provider,
-explicitly requested model and model identities reported by the provider. A
-readiness probe establishes that identity before development; every subsequent
-completion and JSON repair must match its pinned policy. Missing identity or drift leaves the
-run pending. Earlier reports lacking this evidence cannot activate a procedure,
-and changing the configured baseline model invalidates active selection.
+Version 3 certificates bind the pilot and holdout, reference frames, procedure,
+contract, prompts, execution policy, exact Jev release and traditional baseline
+identity. The registry recomputes pilot sizing, checks chronology and exclusions,
+and rejects incomplete or altered evidence. Legacy coupled reports cannot activate.
+Resuming a suspended certificate cannot undo its suspension or downgrade a newer
+active version. A changed model, policy or measured fallback prompt requires
+fresh qualification.
 
-Benchmarks alternate order and use isolated copies of the jurisdiction. They include packet
-preparation, intake, graph rounds, traditional referrals and actual verified filing. An evidence
-request is timed conservatively through a no-new-evidence referral; external waiting is not
-counted. Live evaluation is not an ordinary unit test. Failed gates leave the candidate inactive.
-New evaluations keep a versioned frozen manifest and per-case checkpoints. After an
-execution failure, `procedures resume <evaluation-id>` continues the same ordered cases;
-it does not rerun development or choose new thresholds. Code, Node version, prompts,
-configuration and jurisdiction must match the frozen runtime fingerprint. Completed
-rows and model findings are reused. Failed attempts remain recorded and their elapsed
-time is charged; an interrupted step also conservatively includes its downtime. If a
-Jev decision was interrupted before its result became durable, that case refers to
-the traditional bench without another Jev sample. Failed sentinels remain failures.
-Provider completions, Jev requests and responses, checkpoint diagnostics and verified
-benchmark records stay privately under the evaluation directory. Historical manifests
-without checkpoints cannot be resumed. Engine binding version 4 invalidates earlier
-qualification bindings; no acceptance threshold has been relaxed.
-Fresh runs exclude substantive case identities already exposed by earlier development,
-completed evaluations, failures or checkpoints. The exclusion set is frozen in the
-manifest so recovery reconstructs precisely the same remaining cases.
-`procedures sentinels <id> --version N` reruns the mandatory suite and suspends the matching
-active binding on failure. Earlier rulings remain standing unless successfully appealed.
+Benchmarks use isolated jurisdictions and alternate execution order. They include
+packet preparation, intake, graph rounds, referrals and Lean-verified filing.
+Evidence requests are timed through a no-new-evidence referral; external waiting
+is excluded. Serving certificate-verification costs are measured for each timed
+case and added to its Jev total. Completed measurements and failed-step time are
+retained across recovery. An interrupted Jev decision refers without resampling.
+Live qualification is separate from ordinary unit tests.
+
+`procedures refine <id> --version N --case packet.json` asks the traditional bench
+for a revised graph, validates the immutable contract and runs this same workflow.
+`procedures diagnose <id> --version N` runs the smaller development challenge set.
+`procedures refine-diagnostic <id> --version N --diagnostic <uuid>` verifies those
+packets and oracle labels before proposing an inactive candidate. Neither
+command treats diagnostic success as qualification. New families remain candidates.
+
+For explicit stage control, `procedures prepare-split`, `start-split` and
+`resume-split` expose the same frozen artifacts and recoverable collector.
+`procedures sentinels <id> --version N` suspends the matching active binding when
+a mandatory case fails. Earlier rulings remain standing unless successfully appealed.
+All raw evidence, checkpoints and provider completions stay in ignored `.court/` storage.
 
 ## Records and failures
 
@@ -142,13 +144,15 @@ The repository ships the workflow and inactive seeds. Local small pilots are dia
 not qualification. Deployments must collect adequate accepted independent cases before any
 procedure can become authoritative. Refinement and activation require no confirmation.
 
-Engine binding version 6 also hashes the traditional first-instance prompt and
+Engine binding version 7 hashes the traditional first-instance prompt and
 fallback execution settings (provider/model selection, explicit refusal fallback, JSON/proof repair limits,
 Lean timeout and prover configuration). Total-resolution qualification includes that
 fallback, so changing its measured behavior invalidates active qualification just as
 changing Jev questions does. Removing the prompt also invalidates the binding.
-Engine 4 and 5 reports remain preserved evidence but cannot activate an Engine 6 procedure;
-the corrected version requires a fresh untouched qualification run.
+Earlier coupled reports remain preserved evidence but cannot activate through the
+current split qualification registry. Version 7 also permits uncertain supporting
+questions with one common destination to continue; mandatory findings and
+discriminating routing still enforce their confidence thresholds.
 
 The CLI can perform a provider-native refusal fallback. By default the benchmark
 requires the original model identity exactly. Optional `traditionalFallbackModel`

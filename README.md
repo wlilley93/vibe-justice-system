@@ -189,22 +189,24 @@ See [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) and [COMMERCIAL_LICENSE.md](COMME
 node dist/cli.js rule --case examples/completion-case.json
 node dist/cli.js --json procedures init
 node dist/cli.js --json procedures list
-node dist/cli.js procedures evaluate completion --development 120 --holdout 1200
-node dist/cli.js procedures refine completion --version 1 --case packet.json
-node dist/cli.js procedures sentinels completion --version 1
+node dist/cli.js procedures evaluate completion-evidence-v2 --version 1 --development 120
+node dist/cli.js procedures refine completion-evidence-v2 --version 1 --case packet.json
+node dist/cli.js procedures sentinels completion-evidence-v2 --version 1
 ```
 
 The optional `jev` configuration uses a pinned model, `mode: "shadow"` or `"auto"`,
 and a policy (defaults: six rounds, ten seconds, four concurrent requests). Existing
 configurations without Jev retain their traditional provider. Store the key in
 `TYPESAFE_API_KEY` or the global `~/.config/typesafe/jev-ai.env`; never place it in a packet.
-The included configuration is auto with **no qualified seeds**: traditional first instance
-remains the authoritative fallback until a version passes every gate.
+The included configuration is shadow with **no qualified seeds**. Traditional first
+instance remains authoritative. Auto mode can use only versions that pass every gate.
 
 Qualification requires <1% one-sided 95% error upper bound separately per binding outcome,
 ≥30% coverage, ≥20% P95 end-to-end improvement and all mandatory adversarial cases passing.
-Evaluation runs live models and verified filing in disposable jurisdiction copies; it may
-be costly. Unit tests use scripted responses and cannot activate live procedures.
+Evaluation calibrates on development cases, runs a separate 64-case timing pilot,
+then freezes an untouched accuracy sample and a smaller full-path timing subset.
+It uses live models and verified filing in disposable jurisdictions; it may be costly.
+Use `procedures resume <workflow-id>` after interruption to preserve the same samples. Unit tests use scripted responses and cannot activate live procedures.
 
 `needs_evidence` (exit 7) permits one resubmission with the returned `resubmissionOf` ID.
 `pending` (exit 8) means no verified ruling or permission. A negative merits ruling still
