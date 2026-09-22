@@ -7,6 +7,14 @@
   "jev": {
     "model": "jev-1.13.0",
     "mode": "auto",
-    "policy": { "maxRounds": 6, "deadlineMs": 10000, "concurrency": 4, "maxRequestBytes": 30000, "schedule": "broad" }
-  }
+    "policy": {
+      "maxRounds": 6,
+      "deadlineMs": 10000,
+      "concurrency": 4,
+      "maxRequestBytes": 30000,
+      "schedule": "broad",
+      "referralTraceEncoding": "shared-state-v1"
+    }
+  },
+  "traditionalFallbackModel": "claude-opus-4-8"
 }

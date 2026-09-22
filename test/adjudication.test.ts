@@ -132,6 +132,17 @@ describe('court coordinator',()=>{
     const result=await adjudicate(packet(),'fallback',{config:jevConfig(),client:c,traditional,file:stubFile});
     expect((result as any).method).toBe('traditional');expect(traditional).toHaveBeenCalledTimes(1);
   });
+  it('sends lossless shared state to fallback while preserving the original appeal trace',async()=>{
+    const {expandTrace}=await import('../src/adjudication/traceContext.js');
+    const cfg=jevConfig();cfg.jev.policy={...cfg.jev.policy,referralTraceEncoding:'shared-state-v1'};
+    const result=await adjudicate(packet(),'compact-fallback',{config:cfg,client:client({fit:'unknown'}),traditional,file:stubFile,active:()=>seed('completion')});
+    expect((result as any).method).toBe('traditional');expect(traditional).toHaveBeenCalledTimes(1);
+    const context=JSON.parse(traditional.mock.calls[0][2]);
+    expect(context.jev.trace.encoding).toBe('shared-state-v1');
+    const original=JSON.parse(fs.readFileSync(path.join(root,'.court','traces',(result as any).trace+'.json'),'utf8'));
+    expect(original.encoding).toBeUndefined();expect(expandTrace(context.jev.trace)).toEqual(original);
+    expect(original.entries.some((entry:any)=>!entry.active)).toBe(true);
+  });
   it('allows one evidence resubmission then opens first instance',async()=>{
     const p=packet();p.evidence=[];
     const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')};
@@ -213,6 +224,14 @@ describe('qualification and registry',()=>{
     const changed=reportFor(p);
     fs.writeFileSync(file,JSON.stringify({...cfg,provider:'cli',traditionalFallbackModel:'claude-sonnet-4-8'}));
     expect(assessReport(changed,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+  });
+  it('requires fresh qualification for shared-state referral encoding',()=>{
+    const p=seed('completion'),report=reportFor(p);
+    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    const compactPolicy={...DEFAULT_POLICY,referralTraceEncoding:'shared-state-v1' as const};
+    expect(activeProcedure('completion',compactPolicy,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    expect(assessReport(report,p,compactPolicy,'jev-1.13.0').qualified).toBe(false);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
   });
   it('rejects leakage, duplicate packets, forged sentinel sets and version drift',()=>{
     const p=seed('completion');

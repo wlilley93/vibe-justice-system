@@ -164,3 +164,21 @@ Per-response final models and refusal transitions are retained in private opinio
 records, including repair calls; total call time includes the provider fallback.
 A changed policy requires fresh development and an untouched holdout. A stopped
 single-model run cannot adopt fallback retroactively or discard its failed attempts.
+
+An optional `jev.policy.referralTraceEncoding: "shared-state-v1"` represents repeated
+trace state once in a hash-indexed table when supplying referrals to the traditional
+bench. Every entry retains a reference to its complete original state, including
+counterevidence, inactive answers, distributions and model findings. The private
+trace and appeal record remain in their original format. A deterministic decoder
+checks references and reconstructs the complete trace for audit. This is lossless
+representation, not evidence summarization.
+
+Omitting the setting retains the original prompt representation and qualification
+binding. Opting in changes the execution-policy binding, so existing qualification
+cannot authorize the new representation. It is not enabled by default and has no
+live performance or accuracy qualification yet. Benchmarks use the same chosen
+representation as production referrals; their baseline leg has no Jev trace.
+
+This repository now opts into both pinned Opus 4.8 refusal fallback and shared-state
+referral context for fresh evaluation. Neither setting constitutes qualification;
+the three seeded families remain inactive until every gate passes.
