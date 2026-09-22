@@ -28,21 +28,21 @@ export type AppealOutT = z.infer<typeof AppealOut>;
 
 export async function appeal(
   provider: LLMProvider, cfg: Config, caseId: string,
-  original: { citation: string; question: string; ruling: string }, grounds: string
+  original: { citation: string; question: string; ruling: string; facts?: string; reasoning?: string; lawApplied?: string[]; trace?: string }, grounds: string
 ): Promise<AppealOutT> {
   const personas = ["textualist", "purposivist", "pragmatist"];
   const opinions: string[] = [];
   for (const persona of personas) {
     const { system, user } = renderPrompt("judge-appeal", {
       persona, citation: original.citation, question: original.question,
-      ruling: original.ruling, challenge: grounds, opinions: ""
+      ruling: original.ruling, challenge: grounds, opinions: "", record: JSON.stringify(original)
     });
     const text = await provider.complete({ promptName: `judge-appeal.${persona}`, caseId, system, user });
     opinions.push(`### ${persona}\n${text}`);
   }
   const { system, user } = renderPrompt("judge-appeal", {
     persona: "synthesis", citation: original.citation, question: original.question,
-    ruling: original.ruling, challenge: grounds, opinions: opinions.join("\n\n")
+    ruling: original.ruling, challenge: grounds, opinions: opinions.join("\n\n"), record: JSON.stringify(original)
   });
   return completeJson(provider, AppealOut, { promptName: "judge-appeal.synthesis", caseId, system, user }, cfg.maxJsonRepairs);
 }

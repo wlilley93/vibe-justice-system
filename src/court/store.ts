@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { justice } from "../paths.js";
+import { assertRecordReadable, filingTransaction } from './transaction.js';
 
 export interface Ruling {
   citation: string; court: string; questionKey: string; caseId: string;
@@ -10,6 +11,7 @@ export interface Ruling {
   question?: string; facts?: string; ruling?: string; reasoning?: string;
   /** Written by fileRuling; recovered by precedent/search.ts, which is the only reader. */
   lawApplied?: string[];
+  execution?: { packetHash?: string; trace?: string; method?: string; procedure?: string; model?: string; verified?: boolean };
 }
 
 // NB the filename. An earlier mechanical const->function refactor rewrote every bare
@@ -21,6 +23,7 @@ export interface Ruling {
 const INDEX = () => justice("INDEX.md");
 
 export function readIndex(): Ruling[] {
+  assertRecordReadable();
   if (!fs.existsSync(INDEX())) return [];
   const rows: Ruling[] = [];
   for (const line of fs.readFileSync(INDEX(), "utf8").split("\n")) {
@@ -44,6 +47,7 @@ export function lookup(questionKey: string): Ruling | null {
 }
 
 export function readJudgment(file: string): Ruling | null {
+  assertRecordReadable();
   const p = justice(file);
   if (!fs.existsSync(p)) return null;
   const src = fs.readFileSync(p, "utf8");
@@ -51,16 +55,23 @@ export function readJudgment(file: string): Ruling | null {
   if (!fm) return null;
   const get = (k: string) => fm[1].match(new RegExp(`^${k}:\\s*"?([^"\\n]+)"?`, "m"))?.[1]?.trim() ?? "";
   const section = (h: string) => src.match(new RegExp(`## ${h}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1]?.trim() ?? "";
+  // New records keep an unambiguous copy: headings inside submitted prose cannot
+  // masquerade as the court's ruling or overwrite its execution metadata.
+  const encoded = get('payload');
+  const payload = encoded ? JSON.parse(Buffer.from(encoded,'base64').toString('utf8')) as FileRulingInput : null;
   return {
     citation: get("citation"), court: get("court"), questionKey: get("questionKey"),
     caseId: get("caseId"), date: get("date"), status: get("status"), file,
-    question: section("Question"), facts: section("Facts"), ruling: section("Ruling"),
-    reasoning: section("Reasoning")
+    question: payload?.question ?? section("Question"), facts: payload?.facts ?? section("Facts"), ruling: payload?.ruling ?? section("Ruling"),
+    reasoning: payload?.reasoning ?? section("Reasoning"),
+    lawApplied: payload?.lawApplied ?? section('Law applied').split('\n').map(s=>s.replace(/^-\s*/, '')).filter(Boolean),
+    execution: payload?.execution,
   };
 }
 
 export interface FileRulingInput {
   question: string; facts: string; ruling: string; reasoning: string; lawApplied: string[];
+  execution?: Ruling['execution'];
 }
 
 export interface Allocator {
@@ -86,6 +97,10 @@ export async function fileRuling(
   alloc: Allocator, court: "first-instance" | "appeals-court" | "supreme-court",
   questionKey: string, caseId: string, input: FileRulingInput
 ): Promise<Ruling> {
+  if (!questionKey || /[\r\n|"\\]/.test(questionKey)) throw new Error('Question key contains record delimiters');
+  if (/[\r\n]/.test(caseId)) throw new Error('Invalid matter identifier');
+  const payload = Buffer.from(JSON.stringify(input)).toString('base64');
+  return filingTransaction(async () => {
   const citation = await alloc.allocate(court, questionKey, caseId);
   const nnn = citation.match(/(\d+)$/)![1].padStart(3, "0");
   const slug = questionKey.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 48);
@@ -98,6 +113,7 @@ questionKey: "${questionKey}"
 caseId: ${caseId}
 date: ${date}
 status: standing
+payload: ${payload}
 ---
 ## Question
 ${input.question}
@@ -120,6 +136,7 @@ ${input.lawApplied.map(l => "- " + l).join("\n")}
     fs.writeFileSync(INDEX(), "# Citator\n\n| Citation | Court | Question key | File |\n|---|---|---|---|\n");
   fs.appendFileSync(INDEX(), `| ${citation} | ${court} | ${questionKey} | ${rel} |\n`);
   return { citation, court, questionKey, caseId, date, status: "standing", file: rel, ...input };
+  });
 }
 
 export function markOverturned(citation: string, byCitation: string): void {

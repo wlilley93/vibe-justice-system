@@ -1,80 +1,100 @@
-# VJS V2 Specification
+# VJS V3: adaptive adjudication
 
-## Kernel design contract
+The court is TypeScript; authority and lawful enactment remain the pinned VPS Lean
+kernel. Jev is a bounded first-instance decision procedure, with automatic traditional
+first-instance referral. There is no human approval step in adjudication or qualification.
 
-> `vjs-core` is a deterministic authority resolver and route clerk. It receives structured facts about a proposed act, applies compact V2 law, orders, rules, and logs, and returns a bounded instruction. It never litigates by prose, never searches by vibes, never calls a model, and never makes long judgments part of normal runtime.
+## Interface
 
-## Lifecycle
+`rule <key> --question … --facts …` remains supported. `rule [key] --case packet.json`
+accepts the validated schema in `src/adjudication/types.ts`. A packet carries question,
+relief, nullable actor and party positions, evidence with stable IDs and sources, disputed
+facts and authority references. Parties supply data, never binding procedure instructions.
+Missing values remain missing. `ask` is exact lookup; `search` is discovery only.
 
-```
-route -> permit -> obligations -> proof -> log -> validate
-```
+Generated keys hash canonical substantive inputs, jurisdiction and applicable authority.
+Matter labels, resubmission IDs, model versions and scheduling do not change identity.
+An explicit key with a recorded structured packet cannot be reused with different inputs;
+use a distinct question or appeal. Old explicit-key precedents retain their lookup behavior.
 
-## Specs
+## Execution
 
-Specs are first-class law objects. A spec contains:
-- purpose
-- scope
-- decisions
-- invariants
-- obligations
-- review triggers
+1. Return exact standing precedent without model calls.
+2. Validate packet references and authority; mechanically check required input presence.
+3. Classify through common Jev intake; select a qualified family or run its seed in shadow.
+4. Execute the question graph and validate mandatory active findings.
+5. Request evidence, refer to the traditional bench, or prepare a first-instance ruling.
+6. Verify with Lean and commit book, judgment and citator through a recovery journal.
 
-## Invariants
+The seeded contracts cover completion evidence (preparation, dispatch, delivery, completion),
+express authority scope, and already established conditions. New interpretation and modelling
+questions enter intake but refer whenever no qualified procedure covers them. Presence and
+reference checks are mechanical; semantic predicates remain model findings, not code proofs.
 
-Invariants are deterministic, typed, and evaluated mechanically. They use a fixed predicate registry:
-- path_changed
-- string_contains
-- import_contains
-- dependency_added
-- decision_log_exists
-- order_exists
-- word_count_lte
-- citation_unique
+Independent ready questions batch up to the configured payload limit. Up to four requests
+run concurrently. Speculative answers outside the active path do not vote. A follow-up waits
+for its dependencies, receives prior answers labelled as fallible findings, and retains the
+full record including contrary evidence. Six rounds and ten seconds of Jev time are default
+limits. Exhaustion, uncertain routing, malformed responses, inconsistent findings and model
+drift refer once, in-process, while the same jurisdiction lock remains held. Graphs contain
+only validated data; references and cycles are checked and no generated code is executed.
 
-## Decisions
+## Qualification and refinement
 
-Decisions are compact ADR-like objects. Max 60 words for the decision, 120 for the reason.
+`procedures init` saves inactive seeds. `procedures evaluate <id>` develops thresholds,
+freezes a manifest, then evaluates an untouched holdout and mandatory adversarial cases.
+`procedures refine <id> --case packet.json` asks the traditional bench for a revised graph,
+validates it, and runs the same qualification workflow. It may revise optional questions,
+selectors and routes but cannot alter fixed mandatory questions, scope, outcomes or evaluator.
+New families are outside this release's activation mechanism.
 
-## Permits
+Activation requires all of:
 
-Permits are required for governed writes. They expire after 2 hours. Closing requires proof.
+- Per binding outcome, a one-sided 95% Clopper–Pearson error upper bound below 1%.
+- At least 30% eligible family coverage, excluding exact hits and mechanical resolutions.
+- At least 20% lower P95 total resolution time than the traditional bench.
+- Every mandatory adversarial case passing with its prescribed disposition.
 
-## Proofs
+With zero errors, 299 independent accepted examples per outcome cross the statistical
+bound. Small pilots cannot qualify. Variants of a base case remain in one split. Synthetic
+rule-derived cases supply reference labels; generated fixtures are deliberately narrow and
+do not establish performance across arbitrary real-world distributions. Historical/model
+comparisons do not override the reference evaluator. Qualification binds the complete
+procedure, contract, prompts, execution policy and exact model version. Candidate versions
+remain immutable and inactive during evaluation; the existing qualified version continues.
 
-Proofs attach evidence to permits. Kinds: command_result, decision_log, test_result, public_private_scan, validation_report.
+Benchmarks alternate order and use isolated copies of the jurisdiction. They include packet
+preparation, intake, graph rounds, traditional referrals and actual verified filing. An evidence
+request is timed conservatively through a no-new-evidence referral; external waiting is not
+counted. Live evaluation is not an ordinary unit test. Failed gates leave the candidate inactive.
+`procedures sentinels <id> --version N` reruns the mandatory suite and suspends the matching
+active binding on failure. Earlier rulings remain standing unless successfully appealed.
 
-## Logs
+## Records and failures
 
-Decision logs are 50-150 words. Required for material decisions.
+Decision traces store inputs, full provider distributions, model and procedure versions,
+active/inactive answers, path transitions and timings. `procedures replay <trace> --id <id>
+--version N` re-executes a trace only with matching recorded inputs; it makes no model calls.
+Judgment reasons are templates over active findings and applicable rules, not invented
+accounts of hidden model reasoning. Full records stay in ignored `.court/` storage.
 
-## Hooks
+An evidence request returns `needs_evidence`, `verified: false`, exit 7. One resubmission is
+allowed using `resubmissionOf`; unresolved resubmission refers automatically. A provider or
+kernel failure returns `pending`, `verified: false`, exit 8. A negative merits ruling is a
+successful execution. JSON retains the existing envelope. No provisional ruling is reported
+as verified. A prepared filing journal rolls back on the next locked mutation; reads reject
+incomplete filings. Payloads are prepared before citation allocation and writes are flushed
+before commit. Appeals receive the original evidence, reasons and trace; missing private
+source records leave an appeal pending. Supersession preserves the original record.
 
-- Session: 40 words max
-- Pre-write: permit check
-- Pre-commit: `vjs validate --staged`
+## Configuration and rollout
 
-## MCP
+Omit `jev` to retain existing traditional provider selection. Configure `jev.model` with an
+exact version and `jev.mode` as `shadow` or `auto`. Auto still requires qualification; seeds
+are never authoritative merely because configuration says auto. The TypeSafe credential is
+read from `TYPESAFE_API_KEY` or `~/.config/typesafe/jev-ai.env` and is never stored in packets.
+Keep private runtime records durable and backed up separately from source control.
 
-6 tools: vjs.route, vjs.lookup, vjs.validate, vjs.log, vjs.file, vjs.status.
-
-## Performance
-
-- route: <100ms warm
-- lookup: <100ms warm
-- validate: <2s
-- route output: <=300 words
-- authorities: <=5
-- log: <=150 words
-
-## Migration
-
-V1 is the archive. V2 is the runtime. Only expressly extracted V1 learnings become V2 law.
-
-## Directory structure
-
-One fixed anchor: `.vjs/config.toml`. All other paths configurable by role.
-
-## Boot orders
-
-10 orders bind the V2 repo from clienty. See `lawpack/v2/orders/2026-VJS-BOOT-*.yaml`.
+The repository ships the workflow and inactive seeds. Local small pilots are diagnostics,
+not qualification. Deployments must collect adequate accepted independent cases before any
+procedure can become authoritative. Refinement and activation require no confirmation.

@@ -1,0 +1,74 @@
+import { z } from 'zod';
+import { type Procedure, type Policy, hash } from './types.js';
+import { CONTRACTS } from './procedures.js';
+import { binding } from './engine.js';
+import { isPinnedModel } from './jev.js';
+import { sentinelCases, sentinelIds } from './corpus.js';
+
+export const EvaluationRowSchema = z.object({
+  baseId:z.string(), packetHash:z.string(), split:z.enum(['development','holdout','sentinel']), expected:z.string(), actual:z.string(),
+  exactHit:z.boolean().default(false), mechanical:z.boolean().default(false),
+  jevTotalMs:z.number().finite().nonnegative(), traditionalTotalMs:z.number().finite().positive(),
+  verifiedFiling:z.boolean(), binding:z.string(),
+}).strict();
+export type EvaluationRow=z.infer<typeof EvaluationRowSchema>;
+export const ReportSchema=z.object({
+  version:z.literal(1), binding:z.string(), model:z.string(), procedureHash:z.string(),
+  developmentBases:z.array(z.string()), frozenAt:z.string().datetime(), startedAt:z.string().datetime(),
+  rows:z.array(EvaluationRowSchema),
+  mandatorySentinels:z.array(z.string()).min(1),
+}).strict();
+export type EvaluationReport=z.infer<typeof ReportSchema>;
+
+// Exact one-sided Clopper–Pearson bound. Invert the binomial CDF in log space;
+// no normal approximation, especially for the important zero-error case.
+export function upperErrorBound(errors:number,n:number,alpha=0.05):number {
+  if(!Number.isInteger(n)||!Number.isInteger(errors)||n<0||errors<0||errors>n)throw new Error('Invalid binomial counts');
+  if(!n||errors===n)return 1;
+  if(!errors)return 1-Math.pow(alpha,1/n);
+  const cdf=(p:number)=>{
+    let term=n*Math.log1p(-p), total=term;
+    for(let k=1;k<=errors;k++){
+      term+=Math.log(n-k+1)-Math.log(k)+Math.log(p)-Math.log1p(-p);
+      const max=Math.max(total,term);total=max+Math.log(Math.exp(total-max)+Math.exp(term-max));
+    }
+    return Math.exp(total);
+  };
+  let low=errors/n,high=1;
+  for(let i=0;i<80;i++){const mid=(low+high)/2;if(cdf(mid)>alpha)low=mid;else high=mid;}
+  return high;
+}
+export const percentile95=(values:number[])=>values.length?[...values].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]:Infinity;
+
+export function assessReport(input:unknown,p:Procedure,policy:Policy,model:string) {
+  const report=ReportSchema.parse(input), expectedBinding=binding(p,policy,model), reasons:string[]=[];
+  if(!isPinnedModel(model)||report.model!==model||report.binding!==expectedBinding||report.procedureHash!==hash(p))reasons.push('Version or execution binding mismatch');
+  if(Date.parse(report.frozenAt)>Date.parse(report.startedAt))reasons.push('Thresholds were not frozen before the holdout');
+  if(new Set(report.developmentBases).size!==report.developmentBases.length)reasons.push('Duplicate development base');
+  const development=new Set(report.developmentBases), seen=new Set<string>(), packets=new Set<string>();
+  const rows=report.rows.filter(r=>r.split!=='development');
+  for(const row of rows){
+    if(development.has(row.baseId)||seen.has(row.baseId)||packets.has(row.packetHash))reasons.push('Holdout leakage or non-independent duplicate');
+    if(row.binding!==expectedBinding)reasons.push('Row execution binding mismatch');
+    if(!row.verifiedFiling)reasons.push('Benchmark omitted verified filing');
+    seen.add(row.baseId);packets.add(row.packetHash);
+  }
+  const sentinels=report.rows.filter(r=>r.split==='sentinel');
+  if(hash([...report.mandatorySentinels].sort())!==hash(sentinelIds(p.family).sort()))reasons.push('Mandatory suite changed');
+  for(const test of sentinelCases(p.family))if(!sentinels.some(r=>r.baseId===test.baseId&&r.actual===test.expected&&r.expected===test.expected&&r.packetHash===hash(test.packet)))reasons.push('Mandatory sentinel failed or missing: '+test.baseId);
+  const eligible=rows.filter(r=>r.split==='holdout'&&!r.exactHit&&!r.mechanical);
+  const outcomes=CONTRACTS[p.family].outcomes as readonly string[];
+  const accepted=eligible.filter(r=>outcomes.includes(r.actual));
+  const perOutcome=outcomes.map(outcome=>{
+    const sample=accepted.filter(r=>r.actual===outcome), errors=sample.filter(r=>r.expected!==r.actual).length;
+    const upper=upperErrorBound(errors,sample.length);
+    if(upper>=.01)reasons.push('Error bound unqualified for '+outcome);
+    return {outcome,n:sample.length,errors,upper};
+  });
+  if(eligible.some(r=>!outcomes.includes(r.actual)&&!['refer','needs_evidence'].includes(r.actual)))reasons.push('Unknown outcome');
+  const coverage=eligible.length?accepted.length/eligible.length:0;
+  if(coverage<.3)reasons.push('Coverage below 30%');
+  const jevP95=percentile95(eligible.map(r=>r.jevTotalMs)), traditionalP95=percentile95(eligible.map(r=>r.traditionalTotalMs));
+  if(!Number.isFinite(jevP95)||jevP95>traditionalP95*.8)reasons.push('Total P95 improvement below 20%');
+  return {qualified:reasons.length===0,reasons:[...new Set(reasons)],coverage,perOutcome,jevP95,traditionalP95};
+}

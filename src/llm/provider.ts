@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { configFile, R } from "../paths.js";
+import { PolicySchema, type Policy } from '../adjudication/types.js';
 
 export interface CompleteReq {
   promptName: string; caseId: string; system: string; user: string; maxTokens?: number;
@@ -13,6 +14,7 @@ export interface Config {
   model: string; ensembleK: number; maxJsonRepairs: number; maxProofRepairs: number;
   roundtripThreshold: string; ensembleThreshold: number; leanTimeoutMs: number;
   citationCourtCode: string;
+  jev?: { model: string; mode: 'shadow' | 'auto'; policy: Policy };
   prover: { enabled: boolean; backend: string; model: string; endpoint: string; attempts: number; temperature: number; timeoutMsPerAttempt: number; maxTokens: number; allowNativeDecide?: boolean };
 }
 
@@ -21,6 +23,10 @@ export function loadConfig(): Config {
   const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
   if (process.env.VJS_PROVIDER) cfg.provider = process.env.VJS_PROVIDER;
   if (process.env.VJS_MOCK_LLM === "1") cfg.provider = "mock";
+  if (cfg.jev) {
+    if (typeof cfg.jev.model !== 'string' || !['shadow','auto'].includes(cfg.jev.mode)) throw new Error('Invalid Jev configuration');
+    cfg.jev.policy = PolicySchema.parse(cfg.jev.policy ?? {});
+  }
   return cfg;
 }
 
@@ -29,8 +35,8 @@ function logCall(caseId: string, promptName: string, provider: string, ms: numbe
     // One log for the jurisdiction. A court has matters, not cases, and a matter may
     // outlive any one of them, so the log is keyed by matter in the line rather than
     // by directory.
-    fs.mkdirSync(R(".court"), { recursive: true });
-    const f = R(".court", "bench.log.jsonl");
+    fs.mkdirSync(R(".court", "runtime"), { recursive: true });
+    const f = R(".court", "runtime", "bench.log.jsonl");
     fs.appendFileSync(f, JSON.stringify({ matter: caseId, promptName, provider, ms, chars, at: new Date().toISOString() }) + "\n");
   } catch { /* case dir may not exist in unit tests */ }
 }
@@ -51,7 +57,7 @@ function logCall(caseId: string, promptName: string, provider: string, ms: numbe
  */
 function recordCompletion(caseId: string, promptName: string, provider: string, text: string) {
   try {
-    const dir = R(".court", "opinions", caseId || "adhoc");
+    const dir = R(".court", "runtime", "opinions", Buffer.from(caseId || "adhoc").toString("base64url"));
     fs.mkdirSync(dir, { recursive: true });
     // Same envelope as fixtures/llm/*.json so the mock provider can replay it unchanged.
     fs.writeFileSync(path.join(dir, `${promptName}.json`),

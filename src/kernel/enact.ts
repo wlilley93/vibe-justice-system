@@ -5,13 +5,14 @@ import { execa } from "execa";
 import { readBook, writeBook, renderBook, renderExamples, citeOf, type BookEntry, LEDGER } from "./book.js";
 import { leanAvailable } from "../lean/runner.js";
 import { loadConfig } from "../llm/provider.js";
-import { leanDir, leanFile, recordDir, lawDir, unverifiedLedger } from "../paths.js";
+import { leanDir, leanFile, recordDir, lawDir } from "../paths.js";
+import { filingTransaction } from '../court/transaction.js';
 
 // Functions, not module-level consts (evaluated at import time, before --root resolves).
 const BOOK_LEAN = () => leanFile("Vjs/Book.lean");
 const EXAMPLES_LEAN = () => leanFile("Vjs/Examples.lean");
 
-export interface EnactResult { ok: boolean; citation: string; deferred?: boolean; diagnostics?: string }
+export interface EnactResult { ok: boolean; citation: string; diagnostics?: string }
 
 function nextRecordNumber(): string {
   const files = fs.existsSync(recordDir()) ? fs.readdirSync(recordDir()).filter(f => /^\d{4}\.md$/.test(f)) : [];
@@ -20,6 +21,19 @@ function nextRecordNumber(): string {
 }
 
 export async function enact(entry: BookEntry): Promise<EnactResult> {
+  // No provisional success. Also catches thrown process timeouts, which previously
+  // left the proposed book on disk without running the rollback branch.
+  if (!(await leanAvailable())) return {ok:false,citation: citeOf(entry),diagnostics:'Lean is unavailable; enactment remains pending'};
+  try {
+    return await filingTransaction(async () => {
+      const result = await performEnact(entry);
+      if (!result.ok) throw new Error(result.diagnostics || 'Lean verification failed');
+      return result;
+    });
+  } catch(error) { return {ok:false,citation:citeOf(entry),diagnostics:error instanceof Error?error.message:'Enactment failed'}; }
+}
+
+async function performEnact(entry: BookEntry): Promise<EnactResult> {
   const before = readBook();
   // TS pre-checks (a courtesy; the kernel is the authority)
   if (before.some(e => e.slug === entry.slug)) throw new Error(`slug not fresh: ${entry.slug}`);
@@ -36,13 +50,6 @@ export async function enact(entry: BookEntry): Promise<EnactResult> {
   writeBook(after);
   fs.writeFileSync(BOOK_LEAN(), renderBook(after));
   fs.writeFileSync(EXAMPLES_LEAN(), renderExamples(after));
-
-  if (!(await leanAvailable())) {
-    // Deferred environment: the enactment is provisional until the ledger runs (README deviations).
-    fs.appendFileSync(unverifiedLedger(), `- [ ] \`lake build Vps\` -- enactment ${citeOf(entry)} (${entry.slug})\n`);
-    writeSideEffects(entry);
-    return { ok: true, citation: citeOf(entry), deferred: true };
-  }
 
   const r = await execa("lake", ["build", "Vjs"], { cwd: leanDir(), timeout: 120000, reject: false });
   if (r.exitCode === 0) {

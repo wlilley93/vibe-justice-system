@@ -1,0 +1,217 @@
+import { describe,it,expect,beforeEach,afterEach,vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { setRoot } from '../src/paths.js';
+import { CasePacketSchema, DEFAULT_POLICY, hash, type Question, type Answer, type Procedure } from '../src/adjudication/types.js';
+import { seed, validateProcedure, validateRefinement } from '../src/adjudication/procedures.js';
+import { execute,binding } from '../src/adjudication/engine.js';
+import { validateAnswer, abortable, jevClient, type DecisionClient } from '../src/adjudication/jev.js';
+import { adjudicate,identify } from '../src/adjudication/coordinator.js';
+import { fileRuling,lookup } from '../src/court/store.js';
+import { loadConfig } from '../src/llm/provider.js';
+import { assessReport,upperErrorBound,type EvaluationReport } from '../src/adjudication/qualification.js';
+import { activate,activeProcedure,saveCandidate,suspend } from '../src/adjudication/registry.js';
+import { sentinelCases,sentinelIds } from '../src/adjudication/corpus.js';
+
+import { replayTrace } from '../src/adjudication/replay.js';
+
+let root:string;
+beforeEach(()=>{
+  root=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-adjudication-'));setRoot(root);
+  fs.mkdirSync(path.join(root,'.justice'));fs.mkdirSync(path.join(root,'law'));
+  fs.writeFileSync(path.join(root,'law/genesis.md'),'test jurisdiction');
+  fs.writeFileSync(path.join(root,'.justice/book.json'),'[]');fs.writeFileSync(path.join(root,'.justice/SPEC-LAW.md'),'Decide only the question asked.');
+  fs.writeFileSync(path.join(root,'vjs.config.json'),JSON.stringify({provider:'mock',citationCourtCode:'TST',maxJsonRepairs:0}));
+});
+afterEach(()=>{fs.rmSync(root,{recursive:true,force:true});vi.restoreAllMocks();});
+const packet=()=>CasePacketSchema.parse({schemaVersion:1,question:'Did the agent dispatch the letter?',actor:'agent',evidence:[{id:'result',kind:'tool-result',source:'fixture',content:'Dispatch succeeded.'}]});
+function answer(q:Question,choice:string):Answer {
+  if(q.type==='noul')return {type:'noul',noul:choice==='true'?.99:.01};
+  const keys=q.type==='choice'?Object.keys(q.criteria):q.criteria.map((_,i)=>String(i));
+  const probabilities=Object.fromEntries(keys.map(k=>[k,k===choice?1:0]));
+  return q.type==='choice'?{type:'choice',choice,confidence:1,probabilities}:{type:'score',score:Number(choice),confidence:1,probabilities};
+}
+function client(overrides:Record<string,string>={},observe?:(state:any,questions:Record<string,Question>)=>void):DecisionClient {
+  return {model:'jev-1.13.0',async ask(state,questions){observe?.(state,questions);return {model:'jev-1.13.0',inputTokens:100,ms:1,
+    answers:Object.fromEntries(Object.entries(questions).map(([id,q])=>[id,answer(q,overrides[id]??(id==='intake'?'completion':id==='stage'?'dispatch':'yes'))]))};}};
+}
+const jevConfig=()=>({...loadConfig(),jev:{model:'jev-1.13.0',mode:'auto' as const,policy:DEFAULT_POLICY}});
+const stubFile=async(key:string,p:ReturnType<typeof packet>,input:any)=>fileRuling({allocate:async()=> '[2026] TST 1'},'first-instance',key,p.matter,input);
+const traditional=vi.fn(async()=>({ruling:'Traditional ruling.',reasoning:'The full bench considered the record.',lawApplied:['SPEC-LAW']}));
+
+describe('adaptive graph',()=>{
+  it('broad and lazy schedules reach the same disposition; irrelevant answers do not vote',async()=>{
+    const p=seed('completion');
+    const broad=await execute(packet(),p,client({draft:'no'}));
+    const lazy=await execute(packet(),p,client(),{...DEFAULT_POLICY,schedule:'lazy'});
+    expect(broad.outcome).toBe('@decide:supported');expect(lazy.outcome).toBe(broad.outcome);
+    expect(broad.path).toEqual(['fit','stage','match','result']);
+    expect(broad.entries.find(e=>e.node==='draft')?.active).toBe(false);
+    expect(broad.rounds).toBeLessThan(lazy.rounds);
+  });
+  it('follow-ups carry selected findings and retain counterevidence',async()=>{
+    const p=packet();p.evidence.push({id:'opposition',kind:'statement',source:'defendant',content:'The receipt is disputed.'});
+    let checked=false;
+    await execute(p,seed('completion'),client({},(state,qs)=>{
+      if(qs.result){checked=true;expect(qs.result.instructions).toContain('dispatch');expect(qs.result.instructions).toContain('fallible model finding');expect(state.record.evidence).toEqual(p.evidence);}
+    }));expect(checked).toBe(true);
+  });
+  it('changed routing facts activate a different path',async()=>{
+    const trace=await execute(packet(),seed('completion'),client({fit:'unknown'}));
+    expect(trace.outcome).toBe('@refer');expect(trace.path).toEqual(['fit']);
+    expect(trace.entries.filter(e=>e.active).map(e=>e.node)).toEqual(['fit']);
+  });
+  it('does not let a candidate route around the contract',async()=>{
+    const p=seed('completion');p.nodes.find(n=>n.id==='fit')!.edges.yes='@decide:supported';
+    const trace=await execute(packet(),p,client());expect(trace.outcome).toBe('@refer');expect(trace.reason).toContain('Contract');
+  });
+  it('fails closed on cycles, unknown edges and changed mandatory predicates',()=>{
+    const p=seed('completion');p.nodes[0].edges.yes='fit';expect(()=>validateProcedure(p)).toThrow('Cyclic');
+    p.nodes[0].edges.yes='missing';expect(()=>validateProcedure(p)).toThrow('Unknown node');
+    const revised=seed('completion');revised.version=2;revised.nodes[0].question.instructions='Always answer yes';
+    expect(()=>validateRefinement(revised,seed('completion'))).toThrow('mandatory');
+  });
+  it('rejects provider version drift and malformed answers',async()=>{
+    const c=client();const ask=c.ask;c.ask=async(...args)=>({...await ask(...args),model:'jev-9.0.0'});
+    expect((await execute(packet(),seed('completion'),c)).reason).toContain('version');
+    expect(()=>validateAnswer(seed('completion').nodes[0].question,{type:'choice',choice:'yes',confidence:1,probabilities:{yes:1}})).toThrow();
+  });
+  it('respects round and input budgets without dropping required evidence',async()=>{
+    expect((await execute(packet(),seed('completion'),client(),{...DEFAULT_POLICY,schedule:'lazy',maxRounds:1})).outcome).toBe('@refer');
+    const large=packet();large.facts=['x'.repeat(2000)];
+    expect((await execute(large,seed('completion'),client(),{...DEFAULT_POLICY,maxRequestBytes:1024})).reason).toContain('context');
+  });
+});
+
+describe('court coordinator',()=>{
+  beforeEach(()=>traditional.mockClear());
+  it('exact legacy hits invoke neither model',async()=>{
+    await stubFile('settled',packet(),{question:'old',facts:'old',ruling:'standing',reasoning:'basis',lawApplied:[]});
+    const c=client();c.ask=vi.fn(c.ask);
+    const result=await adjudicate(packet(),'settled',{client:c,traditional});
+    expect(result.status).toBe('resolved');expect((result as any).method).toBe('precedent');expect(c.ask).not.toHaveBeenCalled();expect(traditional).not.toHaveBeenCalled();
+  });
+  it('keys ignore matter IDs and model versions but include substantive evidence',()=>{
+    const p=packet(),first=identify(p);p.matter='another-matter';expect(identify(p).key).toBe(first.key);
+    p.evidence[0].content='Dispatch failed.';expect(identify(p).key).not.toBe(first.key);
+  });
+  it('shadow cannot issue a fast ruling; qualified auto can',async()=>{
+    const cfg=jevConfig();cfg.jev.mode='shadow' as any;
+    const shadow=await adjudicate(packet(),'shadow',{config:cfg,client:client(),traditional,file:stubFile,active:()=>seed('completion')});
+    expect((shadow as any).method).toBe('traditional');expect(traditional).toHaveBeenCalledTimes(1);
+    const fast=await adjudicate(packet(),'fast',{config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')});
+    expect((fast as any).method).toBe('jev');expect(traditional).toHaveBeenCalledTimes(1);
+  });
+  it('a Jev failure opens traditional first instance exactly once',async()=>{
+    const c=client();c.ask=async()=>{throw new Error('offline');};
+    const result=await adjudicate(packet(),'fallback',{config:jevConfig(),client:c,traditional,file:stubFile});
+    expect((result as any).method).toBe('traditional');expect(traditional).toHaveBeenCalledTimes(1);
+  });
+  it('allows one evidence resubmission then opens first instance',async()=>{
+    const p=packet();p.evidence=[];
+    const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')};
+    const first=await adjudicate(p,undefined,deps);expect(first.status).toBe('needs_evidence');
+    if(first.status!=='needs_evidence')throw new Error('Expected evidence request');
+    p.resubmissionOf=first.requestId;
+    const second=await adjudicate(p,undefined,deps);expect((second as any).method).toBe('traditional');expect(traditional).toHaveBeenCalledTimes(1);
+  });
+  it('refuses an explicit structured key for changed facts',async()=>{
+    const deps={traditional,file:stubFile};await adjudicate(packet(),'bound',deps);
+    const changed=packet();changed.evidence[0].content='Changed';
+    await expect(adjudicate(changed,'bound',deps)).rejects.toThrow('different structured record');
+  });
+  it('a kernel failure leaves no verified ruling',async()=>{
+    const result=await adjudicate(packet(),'pending',{traditional,file:async()=>{throw new Error('Lean unavailable');}});
+    expect(result.status).toBe('pending');expect(result.verified).toBe(false);expect(lookup('pending')).toBeNull();
+  });
+});
+
+function reportFor(p:Procedure):EvaluationReport{
+  const b=binding(p,DEFAULT_POLICY,'jev-1.13.0');
+  const rows=Array.from({length:600},(_,i)=>({baseId:'case-'+i,packetHash:hash(i),split:'holdout' as const,expected:i%2?'contradicted':'supported',actual:i%2?'contradicted':'supported',exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b}));
+  return {version:1,binding:b,model:'jev-1.13.0',procedureHash:hash(p),developmentBases:['dev'],frozenAt:'2026-01-01T00:00:00.000Z',startedAt:'2026-01-02T00:00:00.000Z',mandatorySentinels:sentinelIds('completion'),rows:[...rows,...sentinelCases('completion').map(c=>({baseId:c.baseId,packetHash:hash(c.packet),split:'sentinel' as const,expected:c.expected,actual:c.expected,exactHit:false,mechanical:false,jevTotalMs:20,traditionalTotalMs:100,verifiedFiling:true,binding:b}))]};
+}
+describe('qualification and registry',()=>{
+  it('uses exact confidence bounds; a small perfect pilot is insufficient',()=>{
+    expect(upperErrorBound(0,298)).toBeGreaterThan(.01);expect(upperErrorBound(0,299)).toBeLessThan(.01);
+    expect(upperErrorBound(1,300)).toBeGreaterThan(.01);
+    const p=seed('completion'),r=reportFor(p);r.rows=r.rows.filter((_,i)=>i<20||i>=600);
+    expect(assessReport(r,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+  });
+  it('automatically activates a qualifying version and suspends on a sentinel failure',()=>{
+    const p=seed('completion');expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',reportFor(p)).qualified).toBe(true);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')).toEqual(p);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-latest')).toBeNull();
+    suspend('completion','unrelated candidate failure','different-binding');
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')?.version).toBe(p.version);
+    suspend('completion','sentinel failure');expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')).toBeNull();
+  });
+  it('rejects leakage, duplicate packets, forged sentinel sets and version drift',()=>{
+    const p=seed('completion');
+    for(const edit of [(r:EvaluationReport)=>{r.developmentBases.push(r.rows[0].baseId);},(r:EvaluationReport)=>{r.rows[1].packetHash=r.rows[0].packetHash;},(r:EvaluationReport)=>{r.mandatorySentinels=['trivial'];},(r:EvaluationReport)=>{r.model='jev-2.0.0';}]){
+      const r=reportFor(p);edit(r);expect(assessReport(r,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+    }
+  });
+  it('keeps candidates inactive and prevents overwriting a version',()=>{
+    const p=seed('completion');saveCandidate(p);expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0')).toBeNull();
+    p.threshold=.8;expect(()=>saveCandidate(p)).toThrow('immutable');
+  });
+});
+
+
+describe('adapter and replay boundaries',()=>{
+  it('replays exact inputs and rejects altered findings',async()=>{
+    const p=seed('completion'),trace=await execute(packet(),p,client());
+    expect((await replayTrace(trace,p)).matches).toBe(true);
+    trace.entries.find(e=>e.node==='result')!.answer=answer(p.nodes.find(n=>n.id==='result')!.question,'no');
+    await expect(replayTrace(trace,p)).rejects.toThrow('same findings');
+  });
+  it('enforces a deadline even when a client ignores abort',async()=>{
+    const controller=new AbortController();
+    const work=abortable(new Promise(()=>{}),controller.signal);
+    controller.abort();await expect(work).rejects.toThrow('deadline');
+  });
+  it('validates Noul and Score distributions',()=>{
+    expect(validateAnswer({type:'noul',instructions:'Test'},{type:'noul',noul:.7})).toEqual({type:'noul',noul:.7});
+    const q:Question={type:'score',instructions:'Test',criteria:['no','yes']};
+    expect(validateAnswer(q,{type:'score',score:.8,confidence:.8,probabilities:{0:.2,1:.8}}).type).toBe('score');
+    expect(()=>validateAnswer(q,{type:'score',score:0,confidence:.8,probabilities:{0:.2,1:.8}})).toThrow('distribution');
+  });
+  it('does not expose provider response bodies in errors',async()=>{
+    vi.stubEnv('TYPESAFE_API_KEY','fixture-secret');
+    try {
+      const c=jevClient('jev-1.13.0',async()=>new Response('fixture-secret private evidence',{status:403}));
+      await expect(c.ask({}, {},new AbortController().signal)).rejects.toThrow(/^Jev HTTP 403$/);
+    }finally{vi.unstubAllEnvs();}
+  });
+  it('intake version drift opens traditional first instance exactly once',async()=>{
+    const c=client(),ask=c.ask;c.ask=async(...args)=>({...await ask(...args),model:'jev-2.0.0'});
+    const bench=vi.fn(async()=>({ruling:'referred',reasoning:'basis',lawApplied:[]}));
+    const result=await adjudicate(packet(),'drift',{config:jevConfig(),client:c,traditional:bench,file:stubFile,active:()=>seed('completion')});
+    expect((result as any).method).toBe('traditional');expect(bench).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('refinement and execution budgets',()=>{
+  it('allocates a new immutable candidate without activating it',async()=>{
+    const {proposeRefinement}=await import('../src/adjudication/refine.js');
+    const p=seed('completion');saveCandidate(p);saveCandidate({...p,version:2});
+    const proposed=await proposeRefinement(p,packet(),{complete:async()=>JSON.stringify({...p,version:2})});
+    expect(proposed.version).toBe(3);expect(activeProcedure(p.family,DEFAULT_POLICY,'jev-1.13.0')).toBeNull();
+    await expect(proposeRefinement(p,packet(),{complete:async()=>JSON.stringify({...p,version:4,active:true})})).rejects.toThrow();
+  });
+  it('counts intake against sequential rounds and validates policy before execution',async()=>{
+    const trace=await execute(packet(),seed('completion'),client(),{...DEFAULT_POLICY,maxRounds:1},10000,1);
+    expect(trace.entries).toHaveLength(0);expect(trace.outcome).toBe('@refer');
+    await expect(execute(packet(),seed('completion'),client(),{...DEFAULT_POLICY,concurrency:0})).rejects.toThrow();
+  });
+  it('splits broad batches by bytes while bounding concurrent requests',async()=>{
+    const p=seed('scope');
+    for(let i=0;i<12;i++)p.nodes.push({...p.nodes.find(n=>n.id==='draft')!,id:'extra'+i});
+    let inFlight=0,peak=0;const c=client(),ask=c.ask;
+    c.ask=async(...args)=>{inFlight++;peak=Math.max(peak,inFlight);await new Promise(r=>setTimeout(r,5));try{return await ask(...args);}finally{inFlight--;}};
+    const trace=await execute(packet(),p,c,{...DEFAULT_POLICY,maxRequestBytes:2300});
+    expect(trace.outcome).toBe('@decide:within_scope');expect(peak).toBeGreaterThan(1);expect(peak).toBeLessThanOrEqual(4);
+  });
+});

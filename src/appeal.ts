@@ -4,26 +4,35 @@ import { readIndex, readJudgment, fileRuling, markOverturned } from "./court/sto
 import { appeal } from "./court/bench.js";
 import { getProvider, loadConfig } from "./llm/provider.js";
 import { kernelAllocator, enactOverturn } from "./kernel/bridge.js";
-import { justice } from "./paths.js";
+import { justice, R } from "./paths.js";
+import { filingTransaction } from './court/transaction.js';
+import { say } from './out.js';
 
-export async function runAppeal(citation: string, grounds: string): Promise<void> {
+export async function runAppeal(citation: string, grounds: string): Promise<{citation:string;upheld:boolean;replacement?:string}> {
   const cfg = loadConfig();
   const provider = await getProvider(cfg);
   const row = readIndex().find(r => r.citation === citation);
   if (!row) throw new Error("citation not found in citator: " + citation);
   const j = readJudgment(row.file);
   if (!j) throw new Error("judgment file unreadable: " + row.file);
+  const traceId=j.execution?.trace;
+  const privateRecord=j.execution?.packetHash&&/^[a-f0-9]{64}$/.test(j.execution.packetHash)?R('.court','cases',j.execution.packetHash+'.json'):null;
+  const traceFile=traceId&&/^[a-f0-9]{64}$/.test(traceId)?R('.court','traces',traceId+'.json'):null;
+  if(j.execution?.packetHash&&(!privateRecord||!fs.existsSync(privateRecord)))throw Object.assign(new Error('Original case evidence is unavailable; appeal remains pending'),{code:8});
+  if(traceId&&(!traceFile||!fs.existsSync(traceFile)))throw Object.assign(new Error('Original decision trace is unavailable; appeal remains pending'),{code:8});
   const out = await appeal(provider, cfg, j.caseId || "appeal", {
-    citation, question: j.question ?? "", ruling: j.ruling ?? ""
+    citation, question: j.question ?? "", ruling: j.ruling ?? "", facts:privateRecord&&fs.existsSync(privateRecord)?fs.readFileSync(privateRecord,'utf8'):j.facts,
+    reasoning:j.reasoning,lawApplied:j.lawApplied,trace:traceFile&&fs.existsSync(traceFile)?fs.readFileSync(traceFile,'utf8'):undefined,
   }, grounds);
-  if (out.upheld) { console.log("UPHELD — the original ruling stands.\n" + out.reasoning); return; }
+  if (out.upheld) { say("UPHELD — the original ruling stands.\n" + out.reasoning); return {citation,upheld:true}; }
+  return filingTransaction(async()=>{
   let newCitation: string;
   if (fs.existsSync(justice("book.json"))) newCitation = await enactOverturn(citation, j.questionKey);
   else {
     const alloc = await kernelAllocator();
     newCitation = (await fileRuling(alloc, "appeals-court", j.questionKey, j.caseId, {
       question: j.question ?? "", facts: j.facts ?? "", ruling: out.ruling, reasoning: out.reasoning,
-      lawApplied: ["appeal of " + citation]
+      lawApplied: ["appeal of " + citation],execution:{...j.execution,method:'traditional',verified:true}
     })).citation;
   }
   if (fs.existsSync(justice("book.json"))) {
@@ -31,9 +40,11 @@ export async function runAppeal(citation: string, grounds: string): Promise<void
     const alloc = { async allocate() { return newCitation; } };
     await fileRuling(alloc as any, "appeals-court", j.questionKey, j.caseId, {
       question: j.question ?? "", facts: j.facts ?? "", ruling: out.ruling, reasoning: out.reasoning,
-      lawApplied: ["appeal of " + citation]
+      lawApplied: ["appeal of " + citation],execution:{...j.execution,method:'traditional',verified:true}
     });
   }
   markOverturned(citation, newCitation);
-  console.log(`OVERTURNED — ${citation} superseded by ${newCitation}`);
+  say(`OVERTURNED — ${citation} superseded by ${newCitation}`);
+  return {citation,upheld:false,replacement:newCitation};
+  });
 }

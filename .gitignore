@@ -2,6 +2,18 @@ node_modules/
 dist/
 lean/.lake/
 .court-lock/
+.court/runtime/
+.court/cases/
+.court/traces/
+.court/intake/
+.court/referrals/
+.court/requests/
+.court/timings/
+.court/evaluations/
+.court/procedures/
+.court/filing-journal.json*
+.court/opinions/
+.court/bench.log.jsonl
 lean/Vjs/GateEval*.lean
 
 # OS / editor droppings

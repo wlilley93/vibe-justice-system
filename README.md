@@ -54,13 +54,13 @@ VJS answers a narrow, valuable question:
 > Has this question been decided, and what was decided?
 
 The exact-match lookup is the res judicata door. A standing ruling on the same hashed
-question key is reused; it is not re-litigated. Full-text search is a separate human
+question key is reused; it is not re-litigated. Full-text search is a separate discovery
 affordance and is never used as the route to a prior decision.
 
 When a question is open, VJS can convene a first-instance model judge. An appeal runs three
 deliberative personas — textualist, purposivist and pragmatist — followed by a synthesis.
-Those judges are probabilistic. They supply the interpretation and reasoning that a human
-may review; they do not alter the Lean statute book or bypass its enactment checks.
+Those judges are probabilistic. They supply interpretation and reasoning autonomously. Every new ruling must pass Lean
+verification and transactional filing before it is reported as verified.
 
 A filed ruling carries a question key, matter, facts, reasoning, law applied, citation,
 court and standing status. If an appeal overturns it, the replacement is enacted through
@@ -79,7 +79,7 @@ Proved upstream by VPS, over every lawful book:
 
 Trusted, not proved: the content of a model's ruling, the facts supplied to the bench, the
 small TypeScript shell that extracts facts and writes payloads, the compiler, the checker,
-git and the human sign-off. The court keeps those boundaries visible. It does not turn
+git and the model providers. The court keeps those boundaries visible. It does not turn
 model confidence into proof.
 
 ## Quickstart
@@ -125,8 +125,8 @@ Every governed fork follows the same shape:
 
 1. The agent states the question and the facts.
 2. VJS checks the exact question key for standing precedent.
-3. If no standing ruling applies, a probabilistic bench proposes a ruling and reasoning.
-4. The result is filed with a citation and, where applicable, enacted through VPS.
+3. If no standing ruling applies, common intake selects a qualified Jev procedure or the traditional bench.
+4. The result is verified and filed with a citation through VPS.
 5. Future sessions cite the result instead of silently choosing again.
 6. A genuine disagreement can be appealed; an overturned ruling is superseded, not erased.
 
@@ -177,8 +177,37 @@ Related projects:
 ## Status and licence
 
 VJS v3 is alpha research software. The current public primary branch builds its TypeScript
-court and Lean statute book on Lean 4.33.1, with model judgment and human sign-off kept
-explicitly outside the proof claim.
+court and Lean statute book on Lean 4.33.1, with model judgment kept explicitly outside the proof claim. Adjudication and fallback are autonomous.
 
 VJS is released under the PolyForm Noncommercial License 1.0.0 for noncommercial use.
 See [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) and [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
+
+
+## Adaptive Jev first instance
+
+```sh
+node dist/cli.js rule --case examples/completion-case.json
+node dist/cli.js --json procedures init
+node dist/cli.js --json procedures list
+node dist/cli.js procedures evaluate completion --development 120 --holdout 1200
+node dist/cli.js procedures refine completion --version 1 --case packet.json
+node dist/cli.js procedures sentinels completion --version 1
+```
+
+The optional `jev` configuration uses a pinned model, `mode: "shadow"` or `"auto"`,
+and a policy (defaults: six rounds, ten seconds, four concurrent requests). Existing
+configurations without Jev retain their traditional provider. Store the key in
+`TYPESAFE_API_KEY` or the global `~/.config/typesafe/jev-ai.env`; never place it in a packet.
+The included configuration is auto with **no qualified seeds**: traditional first instance
+remains the authoritative fallback until a version passes every gate.
+
+Qualification requires <1% one-sided 95% error upper bound separately per binding outcome,
+≥30% coverage, ≥20% P95 end-to-end improvement and all mandatory adversarial cases passing.
+Evaluation runs live models and verified filing in disposable jurisdiction copies; it may
+be costly. Unit tests use scripted responses and cannot activate live procedures.
+
+`needs_evidence` (exit 7) permits one resubmission with the returned `resubmissionOf` ID.
+`pending` (exit 8) means no verified ruling or permission. A negative merits ruling still
+exits successfully. Private evidence and traces remain in ignored `.court/` storage and
+must be retained for appeals. See [VJS.md](VJS.md) for the full V3 execution, refinement,
+qualification and recovery protocol.

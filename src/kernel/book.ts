@@ -1,3 +1,4 @@
+import { assertRecordReadable } from '../court/transaction.js';
 // §21.3: .justice/book.json ledger -> generated Book.lean + Examples.lean.
 // Regenerate-don't-patch; unfalsifiable law refused in TS before Lean is consulted.
 import fs from "node:fs";
@@ -31,6 +32,7 @@ export interface BookEntry {
 export const LEDGER = () => justice("book.json");
 
 export function readBook(): BookEntry[] {
+  assertRecordReadable();
   return JSON.parse(fs.readFileSync(LEDGER(), "utf8"));
 }
 export function writeBook(entries: BookEntry[]): void {

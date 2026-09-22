@@ -21,13 +21,15 @@
  * lookup — a ranking function anywhere near the memo table would let the same question be
  * answered two ways while the theorem still compiled.
  *
- * Exit codes: 0 ok · 2 human gate · 4 lean · 5 provider · 6 constitutional denial · 1 error.
+ * Exit codes: 0 ok · 4 lean · 5 provider · 6 denial · 7 needs evidence · 8 pending · 1 error.
  */
 import { Command } from "commander";
 import path from "node:path";
 import { R, root, setRoot, resolveRoot, invocationCwd } from "./paths.js";
 import { setOutMode, say, warn, finish, fail } from "./out.js";
 import { withLock } from "./lock.js";
+import fs from 'node:fs';
+import { recoverFilings } from './court/transaction.js';
 
 const program = new Command().name("vjs")
   .description("The court: precedent, rulings, appeals and res judicata over a proved statute book.");
@@ -52,7 +54,7 @@ program.hook("preSubcommand", (cmd) => {
 const mutating = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<void> | void) =>
   async (...a: A) => {
     const waitMs = Number(program.opts().wait ?? 0) * 1000;
-    try { await withLock(name, async () => { await fn(...a); }, { waitMs }); }
+    try { await withLock(name, async () => { recoverFilings(); await fn(...a); }, { waitMs }); }
     catch (e) { die(e); }
   };
 
@@ -70,37 +72,32 @@ program.command("ask <key>")
     finish("ask", { result: { key, standing: r } });
   });
 
-program.command("rule <key>")
+program.command("rule [key]")
   .description("put a question to the bench and file the ruling")
-  .requiredOption("--question <q>", "the question, in words")
-  .requiredOption("--facts <f>", "the facts the ruling is about")
+  .option("--question <q>", "the question, in words")
+  .option("--facts <f>", "the facts the ruling is about")
+  .option("--case <file>", "structured CasePacket JSON (key is derived when omitted)")
   .option("--matter <m>", "what this question arose from", "adhoc")
   .option("--court <c>", "first-instance | appeals-court | supreme-court", "first-instance")
-  .action(mutating("rule", async (key: string, o: any) => {
-    const { lookup, fileRuling } = await import("./court/store.js");
-    const { firstInstance } = await import("./court/bench.js");
-    const { getProvider, loadConfig } = await import("./llm/provider.js");
-    const { kernelAllocator } = await import("./kernel/bridge.js");
-
-    // Res judicata, enforced before anything is spent: a settled question is answered from
-    // the record, not re-litigated. This is the fast path the theorem is about.
-    const standing = lookup(key);
-    if (standing) {
-      say(`already decided: ${standing.citation}`);
-      say(`  ${standing.ruling}`);
-      finish("rule", { result: { key, reused: true, ruling: standing } });
+  .action(mutating("rule", async (key: string | undefined, o: any) => {
+    if(o.case&&(o.question!==undefined||o.facts!==undefined))throw new Error('Use --case or --question/--facts, not both');
+    if(!o.case&&(!key||o.question===undefined||o.facts===undefined))throw new Error('Legacy rule requires key, --question and --facts');
+    if(!['first-instance','appeals-court','supreme-court'].includes(o.court))throw new Error('Unknown court');
+    const { adjudicate }=await import('./adjudication/coordinator.js');
+    const packet=o.case?JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.case),'utf8')):{schemaVersion:1,question:o.question,facts:[o.facts],matter:o.matter};
+    const deps:import('./adjudication/coordinator.js').CoordinatorDeps={};
+    if(o.court!=='first-instance'){
+      const {loadConfig}=await import('./llm/provider.js');
+      const {fileRuling}=await import('./court/store.js');
+      const {kernelAllocator}=await import('./kernel/bridge.js');
+      deps.config={...loadConfig(),jev:undefined};
+      deps.file=async(k,p,input)=>fileRuling(await kernelAllocator(),o.court,k,p.matter,input);
     }
-
-    const cfg = loadConfig();
-    const provider = await getProvider(cfg);
-    const opinion = await firstInstance(provider, cfg, o.matter, { key, text: o.question, facts: o.facts }, "");
-    const alloc = await kernelAllocator();
-    const filed = await fileRuling(alloc, o.court, key, o.matter, {
-      question: o.question, facts: o.facts,
-      ruling: opinion.ruling, reasoning: opinion.reasoning, lawApplied: opinion.lawApplied
-    });
-    say(`${filed.citation} filed -> ${filed.file}`);
-    finish("rule", { result: { key, reused: false, ruling: filed } });
+    const result=await adjudicate(packet,key,deps,!o.case);
+    if(result.status==='resolved')say(`${(result.ruling as any).citation} ${result.method}`);
+    else say(result.status,result.status==='pending'?result.reason:result.missing.join(', '));
+    finish('rule',{subject:result.key,status:result.status,exitCode:result.status==='needs_evidence'?7:result.status==='pending'?8:0,
+      result:{...result,reused:result.status==='resolved'&&result.method==='precedent'}});
   }));
 
 program.command("appeal <citation>")
@@ -108,8 +105,8 @@ program.command("appeal <citation>")
   .requiredOption("--grounds <g>")
   .action(mutating("appeal", async (cit: string, o: any) => {
     const { runAppeal } = await import("./appeal.js");
-    await runAppeal(cit, o.grounds);
-    finish("appeal", { result: { citation: cit } });
+    const result=await runAppeal(cit, o.grounds);
+    finish("appeal", { result });
   }));
 
 program.command("search <query>")
@@ -174,11 +171,61 @@ program.command("gate")
     finish("gate", { exitCode: 6, result: { allow: false, via: v.via, cites: v.cites } });
   });
 
+const procedures=program.command('procedures').description('Seed, evaluate and autonomously refine bounded Jev procedures');
+procedures.command('init').action(mutating('procedures init',async()=>{
+  const {initialiseProcedures}=await import('./adjudication/registry.js');
+  const result=initialiseProcedures();say('Seeded three inactive procedures');finish('procedures init',{result});
+}));
+procedures.command('list').action(async()=>{
+  const {listProcedures,activeProcedure}=await import('./adjudication/registry.js');
+  const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();
+  const result=listProcedures().map(p=>({...p,active:!!cfg.jev&&activeProcedure(p.family,cfg.jev.policy,cfg.jev.model)?.version===p.version}));
+  for(const p of result)say(`${p.id}@${p.version} ${p.active?'ACTIVE':'candidate/shadow'}`);
+  finish('procedures list',{result});
+});
+procedures.command('evaluate <id>').option('--version <n>','candidate version','1')
+  .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
+  .action(mutating('procedures evaluate',async(id:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');
+    const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
+    const {jevClient}=await import('./adjudication/jev.js');
+    const {qualifyProcedure}=await import('./adjudication/evaluation.js');
+    const result=await qualifyProcedure(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),cfg.jev.policy,await getProvider(cfg),cfg,
+      {development:Number(o.development),holdout:Number(o.holdout),progress:message=>warn(message)});
+    say(result.assessment.qualified?'QUALIFIED — activated automatically':'UNQUALIFIED — existing authority unchanged');
+    finish('procedures evaluate',{result});
+  }));
+procedures.command('refine <id>').option('--version <n>','source version','1').requiredOption('--case <file>','case prompting refinement')
+  .option('--development <n>','independent development cases','120').option('--holdout <n>','independent held-out cases','1200')
+  .action(mutating('procedures refine',async(id:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');const {CasePacketSchema}=await import('./adjudication/types.js');
+    const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before refinement');
+    const provider=await getProvider(cfg),packet=CasePacketSchema.parse(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.case),'utf8')));
+    const {proposeRefinement}=await import('./adjudication/refine.js');
+    const candidate=await proposeRefinement(readProcedure(id,Number(o.version)),packet,provider);
+    const {qualifyProcedure}=await import('./adjudication/evaluation.js');const {jevClient}=await import('./adjudication/jev.js');
+    const result=await qualifyProcedure(candidate,jevClient(cfg.jev.model),cfg.jev.policy,provider,cfg,{development:Number(o.development),holdout:Number(o.holdout),progress:message=>warn(message)});
+    finish('procedures refine',{result});
+  }));
+procedures.command('sentinels <id>').option('--version <n>','procedure version','1')
+  .action(mutating('procedures sentinels',async(id:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev first');
+    const {checkSentinels}=await import('./adjudication/evaluation.js');const {jevClient}=await import('./adjudication/jev.js');
+    const result=await checkSentinels(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),cfg.jev.policy);
+    finish('procedures sentinels',{result,status:result.passed?'passed':'suspended'});
+  }));
+procedures.command('replay <trace>').requiredOption('--id <id>','procedure ID').option('--version <n>','procedure version','1')
+  .action(async(file:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');const {replayTrace}=await import('./adjudication/replay.js');
+    const result=await replayTrace(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')),readProcedure(o.id,Number(o.version)));
+    finish('procedures replay',{result});
+  });
+
 program.command("doctor").action(async () => {
   const { leanAvailable } = await import("./lean/runner.js");
   const lean = await leanAvailable();
   say(`root        : ${root()}`);
-  say(`lean        : ${lean ? "available" : "UNAVAILABLE — verdicts will be deferred"}`);
+  say(`lean        : ${lean ? "available" : "UNAVAILABLE — new rulings remain pending"}`);
   say(`kernel dep  : ${R("lean", "lake-manifest.json")}`);
   finish("doctor", { result: { root: root(), lean } });
 });

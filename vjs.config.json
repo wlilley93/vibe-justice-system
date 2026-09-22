@@ -3,5 +3,10 @@
   "model": "claude-fable-5",
   "leanTimeoutMs": 120000,
   "citationCourtCode": "VJS",
-  "maxJsonRepairs": 3
+  "maxJsonRepairs": 3,
+  "jev": {
+    "model": "jev-1.13.0",
+    "mode": "auto",
+    "policy": { "maxRounds": 6, "deadlineMs": 10000, "concurrency": 4, "maxRequestBytes": 30000, "schedule": "broad" }
+  }
 }

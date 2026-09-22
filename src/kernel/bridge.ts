@@ -1,13 +1,13 @@
 // §21.6: from M11 the citation allocator IS the kernel book — filing a ruling enacts
-// its spine. Pre-M11 (no book.json yet) the interim max+1 allocator serves.
+// its spine. Missing books or failed verification leave adjudication pending.
 import fs from "node:fs";
-import { interimAllocator, type Allocator } from "../court/store.js";
+import { type Allocator } from "../court/store.js";
 import { loadConfig } from "../llm/provider.js";
 import { justice } from "../paths.js";
 
 export async function kernelAllocator(): Promise<Allocator> {
   const cfg = loadConfig();
-  if (!fs.existsSync(justice("book.json"))) return interimAllocator(cfg.citationCourtCode);
+  if (!fs.existsSync(justice("book.json"))) throw Object.assign(new Error('A verified jurisdiction book is required to file a ruling'), {code:8});
   const { readBook, nextOrdinal } = await import("./book.js");
   const { enact } = await import("./enact.js");
   return {
