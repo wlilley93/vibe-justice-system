@@ -29,8 +29,34 @@ rejects an existing run rather than restarting it. Use `resume-split` after an
 interruption. Both commands preserve private checkpoints and report measured
 gates only; neither activates a procedure.
 
-Automatic plan preparation, pilot sizing, deployment scope and automatic
-activation integration remain outstanding.
+`procedures prepare-split <id> --version <n>` creates an initial 64-case
+paired timing pilot, including the mandatory sentinels in its accuracy evidence.
+It freezes evaluator-generated frames, random selection seeds, procedure and
+runtime bindings and prior exposure exclusions. It probes the traditional
+provider's identity but makes no Jev calls. Use its returned plan/frame paths
+with `start-split`.
+
+After completion, `prepare-split <id> --version <n> --pilot <evaluation-id>`
+validates that pilot and prepares a fresh qualification sample. It rejects
+binding errors, sentinel failures, incomplete or changed evidence, inadequate
+coverage and version drift before any new provider call. All pilot bases are
+excluded. The default accuracy count targets 360 accepted cases per outcome
+using pilot outcome frequencies; this is a planning cushion, not a replacement
+for the measured error bound. An explicit `--holdout` override is frozen before
+execution and cannot alter a running plan.
+
+Timing sizing uses paired empirical resampling of the pilot's full-path rows.
+For candidate sizes 64, 128, 256 and 512 it calculates 500 resampled pairs of P95
+estimates, choosing the first whose central 90% empirical widths are at most
+20% of the pilot P95 for both paths. If none meets the target, preparation stops.
+This is a bounded planning heuristic, not a confidence interval or evidence of
+unseen tails. It implements the resampling principle illustrated in
+[CMU's bootstrap lecture](https://www.stat.cmu.edu/~cshalizi/uADA/13/lectures/lecture-slides-06.pdf).
+The method, pilot evidence digest and sizing trials are bound into the frozen
+plan; no holdout results influence sizing.
+
+Deployment scope, provider/sampling assumptions and automatic activation
+integration remain outstanding.
 
 ## Separate the evidence
 

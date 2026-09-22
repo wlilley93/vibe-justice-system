@@ -214,6 +214,20 @@ procedures.command('resume <evaluation>').action(mutating('procedures resume',as
   const result=await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
   finish('procedures resume',{result});
 }));
+procedures.command('prepare-split <id>').description('Freeze a timing pilot, or use a completed pilot to size qualification evidence')
+ .option('--version <n>','candidate version','1').option('--pilot <evaluation>','completed frame-backed timing pilot')
+ .option('--holdout <n>','override pilot-estimated accuracy sample size before execution')
+ .action(async(id:string,o:any)=>{
+  try{
+   const {readProcedure}=await import('./adjudication/registry.js');
+   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+   const {prepareSplitEvaluation}=await import('./adjudication/splitPreparation.js');
+   const result=await prepareSplitEvaluation(readProcedure(id,Number(o.version)),await getProvider(cfg),cfg,
+    {pilot:o.pilot,holdout:o.holdout===undefined?undefined:Number(o.holdout),waitMs:Number(program.opts().wait??0)*1000});
+   say(`Prepared ${result.purpose}: ${result.holdoutCount} accuracy cases, ${result.latencyCount} paired timing cases`);
+   say(`Plan: ${result.planFile}`);say(`Frame: ${result.frameFile}`);finish('procedures prepare-split',{result});
+  }catch(e){die(e);}
+ });
 procedures.command('start-split <id>').description('Collect a frozen frame-backed split plan; does not activate procedures')
  .option('--version <n>','candidate version','1').requiredOption('--plan <file>','frozen split plan')
  .requiredOption('--frame <file>','reference frame bound by the plan')
