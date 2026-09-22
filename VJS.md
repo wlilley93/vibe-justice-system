@@ -141,3 +141,11 @@ Keep private runtime records durable and backed up separately from source contro
 The repository ships the workflow and inactive seeds. Local small pilots are diagnostics,
 not qualification. Deployments must collect adequate accepted independent cases before any
 procedure can become authoritative. Refinement and activation require no confirmation.
+
+Engine binding version 5 also hashes the traditional first-instance prompt and
+fallback execution settings (provider/model selection, JSON/proof repair limits,
+Lean timeout and prover configuration). Total-resolution qualification includes that
+fallback, so changing its measured behavior invalidates active qualification just as
+changing Jev questions does. Removing the prompt also invalidates the binding.
+Engine 4 reports remain preserved evidence but cannot activate an Engine 5 procedure;
+the corrected version requires a fresh untouched qualification run.

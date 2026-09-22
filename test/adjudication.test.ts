@@ -183,6 +183,26 @@ describe('qualification and registry',()=>{
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')?.version).toBe(p.version);
     suspend('completion','sentinel failure');expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
   });
+  it('invalidates activation when the measured fallback prompt changes or disappears',()=>{
+    const prompt=path.join(root,'prompts','judge-first-instance.md');
+    fs.mkdirSync(path.dirname(prompt));fs.writeFileSync(prompt,'Original measured fallback prompt');
+    const p=seed('completion'),report=reportFor(p);
+    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
+    fs.writeFileSync(prompt,'Different fallback instructions');
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    expect(assessReport(report,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+    fs.rmSync(prompt);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+  });
+  it('invalidates activation when fallback execution settings change',()=>{
+    const p=seed('completion'),report=reportFor(p),file=path.join(root,'vjs.config.json');
+    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    const cfg=JSON.parse(fs.readFileSync(file,'utf8'));
+    fs.writeFileSync(file,JSON.stringify({...cfg,maxJsonRepairs:2}));
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    expect(assessReport(report,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+  });
   it('rejects leakage, duplicate packets, forged sentinel sets and version drift',()=>{
     const p=seed('completion');
     for(const edit of [(r:EvaluationReport)=>{r.developmentBases.push(r.rows[0].baseId);},(r:EvaluationReport)=>{r.rows[1].packetHash=r.rows[0].packetHash;},(r:EvaluationReport)=>{r.mandatorySentinels=['trivial'];},(r:EvaluationReport)=>{r.model='jev-2.0.0';}]){

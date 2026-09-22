@@ -1,11 +1,21 @@
+import fs from 'node:fs';
+import {promptsFile,configFile} from '../paths.js';
+import {loadConfig} from '../llm/provider.js';
 import { type CasePacket, type Procedure, type Policy, type Question, type Answer, type DecisionTrace, DEFAULT_POLICY, PolicySchema, hash, DecisionTraceSchema } from './types.js';
 import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from './jev.js';
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 export function binding(p: Procedure, policy: Policy, model: string): string {
-  return hash({ engine:ENGINE_VERSION, reference:REFERENCE_VERSION, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
+  const file=promptsFile('judge-first-instance');
+  const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
+  const cfg=fs.existsSync(configFile())?loadConfig():null;
+  const fallbackPolicy=cfg?{provider:cfg.provider,model:cfg.model,maxJsonRepairs:cfg.maxJsonRepairs,
+    maxProofRepairs:cfg.maxProofRepairs,leanTimeoutMs:cfg.leanTimeoutMs,prover:cfg.prover}:null;
+  // Total-resolution qualification includes fallback, so its measured prompt is
+  // part of the binding even when an individual case resolves through Jev.
+  return hash({ engine:ENGINE_VERSION, reference:REFERENCE_VERSION, fallbackPrompt, fallbackPolicy, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
 }
 export function branchAnswer(answer: Answer, threshold: number): string | null {
   if (answer.type === 'noul') return answer.noul >= threshold ? 'true' : answer.noul <= 1-threshold ? 'false' : null;
