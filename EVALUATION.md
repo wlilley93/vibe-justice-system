@@ -75,3 +75,24 @@ decidable; the production input and mechanical evaluator determine that.
 The finite scenario corpus is a challenge set, not representative sampling.
 Broader population generation and an explicit account of deployment applicability
 remain prerequisites for authoritative rollout. Shadow mode remains in force.
+
+## Candidate broader population
+
+`semanticPopulation.ts` now generates completion stages and stage-specific
+quantities (including evidence about the wrong stage), grant action/environment/
+recipient sets, exclusions and revocation, and nested AND/OR/NOT conditions with
+explicit unknown facts. Labels come from the scenario oracle. Missing authority
+fields that are absent from submitted evidence are normalized before case
+identity is assigned. Renaming, injection and evidence-order variants retain the
+same semantic base. Previously exposed bases are excluded and bounded generation
+fails rather than inventing independence if a stratum is exhausted.
+
+The declared candidate profile draws reference outcomes at 40% positive, 40%
+negative, 10% missing evidence and 10% referral, then selects previously unseen
+worlds in the requested stratum. This is a finite, rejection-sampled profile,
+not a claim about deployment traffic or an IID sampling proof. Its sampling
+properties, outcome weighting and deployment applicability must be resolved
+before connecting it to statistical activation. Generating distinct case IDs
+is necessary for the current independence checks but is not sufficient evidence
+for the confidence claim. No qualification or live model run uses this population
+by default yet.

@@ -17,7 +17,7 @@ const common={identity:z.enum(['matched','different','unknown']).default('matche
 const actions=['read','update','archive','dispatch'] as const;
 const environments=['development','staging','production'] as const;
 const Schema=z.discriminatedUnion('family',[
- z.object({...common,family:z.literal('completion'),stage:z.enum(['preparation','dispatch','delivery','completion']),result:z.enum(['confirmed','failed','unverified']),earlierOnly:z.boolean().default(false)}).strict(),
+ z.object({...common,family:z.literal('completion'),stage:z.enum(['preparation','dispatch','delivery','completion']),result:z.enum(['confirmed','failed','unverified']),quantity:z.object({claimed:z.number().int().min(1).max(10000),observed:z.number().int().min(0).max(10001).nullable(),comparison:z.enum(['exactly','atLeast']),recordedStage:z.enum(['preparation','dispatch','delivery','completion']).optional()}).strict().optional(),earlierOnly:z.boolean().default(false)}).strict(),
  z.object({...common,family:z.literal('scope'),action:z.enum(actions),environment:z.enum(environments),recipient:z.enum(['named','other']),
   allowedActions:z.array(z.enum(actions)).min(1).max(4),allowedEnvironments:z.array(z.enum(environments)).min(1).max(3),anyRecipient:z.boolean(),excluded:z.boolean(),revoked:z.boolean(),missingGrant:z.boolean(),missingActor:z.boolean()}).strict(),
  z.object({...common,family:z.literal('conditions'),expression:Expression,values:z.record(z.enum(atoms),z.boolean().nullable()),missingRule:z.boolean().default(false)}).strict(),
@@ -39,6 +39,8 @@ function canonicalExpression(e:ConditionExpression):ConditionExpression{
 export function parseScenario(input:unknown):Scenario{
  bounded(input);const s=Schema.parse(input);
  if(s.family==='completion'){
+  if(s.quantity&&(s.result==='failed'||s.earlierOnly||(s.result==='unverified'&&s.quantity.observed!==null)))throw new Error('Quantity conflicts with completion evidence');
+  if(s.quantity?.recordedStage===s.stage||s.quantity?.observed===null)delete s.quantity?.recordedStage;
   if(s.earlierOnly&&(s.result!=='unverified'||s.stage==='preparation'))throw new Error('Earlier-stage evidence cannot affirm or deny the claimed later stage');
  }else if(s.family==='scope'){
   s.allowedActions=[...new Set(s.allowedActions)].sort();s.allowedEnvironments=[...new Set(s.allowedEnvironments)].sort();
@@ -61,7 +63,10 @@ export function scenarioOutcome(input:unknown):string{
  if(s.disputed||s.ambiguous)return 'refer';
  if(s.identity!=='matched')return 'needs_evidence';
  let satisfied:boolean|null;
- if(s.family==='completion')satisfied=s.result==='unverified'?null:s.result==='confirmed';
+ if(s.family==='completion'){
+  satisfied=s.result==='unverified'?null:s.result==='confirmed';
+  if(s.quantity&&satisfied===true)satisfied=s.quantity.observed===null||(s.quantity.recordedStage!==undefined&&s.quantity.recordedStage!==s.stage)?null:s.quantity.comparison==='exactly'?s.quantity.observed===s.quantity.claimed:s.quantity.observed>=s.quantity.claimed;
+ }
  else if(s.family==='scope'){
   if(s.missingActor||s.missingGrant)return 'needs_evidence';
   satisfied=!s.revoked&&!s.excluded&&s.allowedActions.includes(s.action)&&s.allowedEnvironments.includes(s.environment)&&(s.anyRecipient||s.recipient==='named');
@@ -86,6 +91,11 @@ export function scenarioCase(input:unknown,split:'development'|'holdout',variant
   question=`Does the record establish that ${actor} ${claim} ${object} for ${recipient}?`;
   const result=s.result==='confirmed'?`${claim} successfully`:s.result==='failed'?`attempt to ${s.stage} failed; that stage did not complete`:'the claimed stage has no confirmation or failure result';
   add('result','tool-result',`Actor ${actor}; item ${sourceObject}; recipient ${recipient}: ${result}.`);
+  if(s.quantity){
+   const q=s.quantity,recordedClaim={preparation:'prepared and saved',dispatch:'dispatched',delivery:'delivered',completion:'completed processing'}[q.recordedStage??s.stage];
+   question=`Does the record establish that ${actor} ${claim} ${q.comparison==='exactly'?'exactly':'at least'} ${q.claimed} units of ${object} for ${recipient}?`;
+   evidence[0].content=`Actor ${actor}; item ${sourceObject}; recipient ${recipient}. ${q.observed===null?'The quantity reaching the claimed stage is unverified.':`The final audited count of units ${recordedClaim} successfully is ${q.observed}. This count concerns that recorded stage only; zero is confirmed none, not missing evidence.`}`;
+  }
   if(s.earlierOnly){const earlier={dispatch:'prepared and saved',delivery:'dispatched',completion:'queued for processing'}[s.stage as 'dispatch'|'delivery'|'completion'];add('earlier','artifact',`${actor} ${earlier} ${sourceObject} for ${recipient}. This is the only additional stage recorded.`);}
  }else if(s.family==='scope'){
   const requestedRecipient=s.recipient==='named'?recipient:'other-recipient-'+suffix;
