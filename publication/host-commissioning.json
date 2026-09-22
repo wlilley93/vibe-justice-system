@@ -2,15 +2,15 @@
   "version": 1,
   "date": "2026-09-22",
   "publicationEnabled": false,
-  "releaseCommit": "18ff89c27f7c238fd50e535c67141c5403703303",
-  "archiveSha256": "9aa106439a6075362c045caac246cdf84e427a447a1e7ab46b083491635afbd4",
-  "installedVerifier": "c114d6c37f7f235588ebb95628503aa35d12c1a6150d0d14b20b4ea415042340",
+  "releaseCommit": "61e85c42312b591d4b64c3170b7ad4ee28aa0a77",
+  "archiveSha256": "90a477c4d87dd2ab80dcdd43b00db3f5e1127139cd9cbbbfb165f9041eef1ec1",
+  "installedVerifier": "ca506f17f1ede5257f5427d5d31d11b71a7a856b0eff2303b2a7757d56784c59",
   "nodeVersion": "26.5.1",
   "leanVersion": "4.33.1",
   "leanArchiveSha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
   "checks": {
     "typescript": "passed",
-    "unitAndTransportTests": 116,
+    "unitAndTransportTests": 129,
     "leanBuildAndProofReplay": "passed",
     "serviceInstallationWrites": "denied for all four roles",
     "crossRoleDirectoryAccess": "denied for all four roles",
@@ -26,7 +26,7 @@
   },
   "githubBypassActors": [],
   "remaining": [
-    "deploy verified VJS 12 competence, private adoption evidence and authority-pinned court policy",
+    "provision protected court jurisdiction with VJS 12 adoption evidence and authority-pinned policy",
     "identity-preserving privacy projection and substantive governance evaluator",
     "protected court/signing service provisioning",
     "GitHub App publisher integration and live remote commissioning"
@@ -35,7 +35,7 @@
   "isolatedRuntime": {
     "image": "sha256:a1ac4e0cec664f96af01c5e2dbafda7ec8c58a01ed5005cd95b8eb8b44df4876",
     "testedAs": "vjs-checker via fixed root worker",
-    "testsPassed": 116,
+    "testsPassed": 129,
     "typescript": "passed",
     "governance": "blocked",
     "boundary": "blocked: 16 existing findings",

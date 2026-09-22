@@ -47,7 +47,7 @@
       "v2": "bench, apex and jurisdiction checks",
       "v3_before": "VPS legitimacy, rank and precedent proofs; narrower operational checks",
       "now": "VJS 12 records scoped sovereign adoption; adjudication and signing require the policy-pinned grant, standing statute, genesis and private adoption evidence",
-      "status": "local-verified-awaiting-deployment",
+      "status": "verified-code-deployed-court-uncommissioned",
       "evidence": "law/2026-vjs-12.md; .justice/publication-authority.json; test/publication-court.test.ts"
     },
     {
@@ -64,7 +64,7 @@
       "v3_before": "candidate can change checker/CI without publication-specific authorization",
       "now": "Read-only release and fixed privileged worker installed; candidate code runs in credential-free containers with independent evidence",
       "status": "commissioning",
-      "evidence": "116 host tests; checker-account runtime checks and role isolation verified; GitHub deployment remains"
+      "evidence": "129 host tests; checker-account runtime checks and role isolation verified; GitHub deployment remains"
     },
     {
       "id": "kernel-unavailability",

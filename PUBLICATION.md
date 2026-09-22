@@ -222,9 +222,9 @@ and the exact proposal, not a claimed cryptographic user signature. Its initial 
 and association with the sovereign remain explicit provisioning trust assumptions.
 A candidate-supplied grant or config cannot replace the protected service policy.
 
-The local adoption and verifier changes are not yet installed in the protected court
-service. Host commissioning must transfer the private record into court custody and pin
-the verified grant before enabling the service. Governance and privacy clearance,
+Reviewed release `61e85c4`, including the authority verifier and public grant, is
+installed read-only on the host. The court service remains uncommissioned: its private
+adoption record and authority-pinned policy must be provisioned before enabling it. Governance and privacy clearance,
 signing services and remote enforcement commissioning remain outstanding. Containment
 remains active throughout.
 
@@ -265,8 +265,8 @@ only that narrowly scoped sudo entry. The checker account must remain outside th
 Docker group. This separates candidate execution from the signing process, with the
 host administrator, Docker and host kernel still in the trusted boundary.
 
-The container was exercised on the protected host against reviewed release `587f454`:
-109 tests and proof replay passed; governance and the 16 existing privacy findings
+The container was exercised on the protected host against reviewed release `61e85c4`:
+129 tests passed, and the installed release passed Lean proof replay; governance and the 16 existing privacy findings
 blocked clearance. These results establish a runner checkpoint, not authority to
 publish or evidence that the unresolved migration requirements are satisfied.
 

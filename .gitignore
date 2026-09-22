@@ -12,6 +12,7 @@ lean/.lake/
 .court/evaluations/
 .court/procedures/
 .court/filing-journal.json*
+.court/publication-adoption.json*
 .court/opinions/
 .court/bench.log.jsonl
 lean/Vjs/GateEval*.lean
