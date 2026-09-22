@@ -33,6 +33,16 @@ export function protectedCourtAdapter(expectedRoot:string):PublicationCourt {
   if(root()!==path.resolve(expectedRoot))throw new Error('Unexpected receipt jurisdiction');
   return withLock('publication-receipt',async()=>{
    recoverFilings();
+   const filing=await verifyPublicationFilingUnderLock(update);
+   if(filing.decision!=='permit')throw new Error('Publication denied by standing ruling');
+   return consume({...filing,decision:'permit',status:'standing'});
+  });
+ }};
+}
+
+/** Internal service operation. Caller must already hold the jurisdiction lock.
+ * Used during filing so verification cannot recursively reacquire that lock. */
+export async function verifyPublicationFilingUnderLock(update:Update){
    const parsed=UpdateSchema.parse(update),key=publicationQuestionKey(parsed);
    const rows=readIndex().filter(r=>r.questionKey===key);
    const candidates=rows.map(row=>{
@@ -45,7 +55,7 @@ export function protectedCourtAdapter(expectedRoot:string):PublicationCourt {
    }).filter(r=>r.status==='standing');
    if(candidates.length!==1)throw new Error('One standing publication ruling required');
    const ruling=candidates[0];
-   const decision=z.object({update:UpdateSchema,decision:z.literal('permit')}).strict().parse(ruling.execution?.publication);
+   const decision=z.object({update:UpdateSchema,decision:z.enum(['permit','deny'])}).strict().parse(ruling.execution?.publication);
    if(canonical(decision.update)!==canonical(parsed))throw new Error('Publication ruling binds another update');
    const match=ruling.citation.match(/^\[(\d+)\] [A-Z]+ (\d+)$/);
    if(!match)throw new Error('Malformed court citation');
@@ -61,9 +71,7 @@ export function protectedCourtAdapter(expectedRoot:string):PublicationCourt {
     if(result.exitCode!==0)throw new Error('Court proof replay failed');
    }
    const proof=fs.readFileSync(R('lean','.lake','build','lib','lean','Vjs','Book.olean'));
-   return consume({update:parsed,decision:'permit',status:'standing',citation:ruling.citation,
+   return {update:parsed,decision:decision.decision,status:'standing',citation:ruling.citation,
     recordDigest:digestOf({ruling,book,index:fs.readFileSync(R('.justice','INDEX.md'),'utf8')}),
-    proofDigest:digestOf({source,proof:proof.toString('base64')})});
-  });
- }};
+    proofDigest:digestOf({source,proof:proof.toString('base64')})};
 }

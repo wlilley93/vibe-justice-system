@@ -1,13 +1,28 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import path from 'node:path';
+import {z} from 'zod';
 import { Command } from 'commander';
 import { ConfigSchema,UpdateSchema,SignedReceiptSchema,EnvelopeSchema,policyDigest,issuePermit } from './permit.js';
 import { installationDigest } from './installation.js';
 import { admit } from './kernel.js';
 import { readState,revoke } from './state.js';
+import {adjudicatePublication} from './adjudicate.js';
+import {setRoot} from '../paths.js';
+import {setOutMode,finish} from '../out.js';
 const json=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
 const config=(file:string)=>ConfigSchema.parse(json(file));
 const program=new Command().name('vjs-publication');
+program.command('adjudicate <serviceConfig> <update> <packet>').description('Protected court service: file a typed publication decision; does not sign or push').action(async(file,u,p)=>{
+ setOutMode('json');
+ try{
+  if(!path.isAbsolute(file))throw new Error('Protected absolute service configuration required');
+  const service=z.object({jurisdiction:z.string().refine(path.isAbsolute),policy:z.string().refine(path.isAbsolute)}).strict().parse(json(file));
+  setRoot(service.jurisdiction);
+  const result=await adjudicatePublication({jurisdiction:service.jurisdiction,policy:config(service.policy),bench:json(path.join(service.jurisdiction,'vjs.config.json'))},json(u),json(p));
+  finish('publication-adjudicate',{subject:result.key,status:result.status,exitCode:result.status==='resolved'?0:result.status==='needs_evidence'?7:8,result:{...result,publicationAuthorized:false}});
+ }catch{finish('publication-adjudicate',{status:'pending',exitCode:8,result:{status:'pending',verified:false,publicationAuthorized:false,reason:'Protected publication court unavailable'}});}
+});
 program.command('fingerprint <config>').description('Compute the trusted policy and installed-verifier pins').action(file=>{
  const cfg=config(file);console.log(JSON.stringify({policy:policyDigest(cfg),verifier:installationDigest(cfg.leanDirectory)},null,2));
 });

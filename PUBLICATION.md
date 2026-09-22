@@ -82,8 +82,18 @@ signer within the lock. Ledger identifiers and comments are validated before rep
 candidate configuration and candidate code must never be installed in this jurisdiction.
 The adapter ignores prose approvals and `execution.verified`. Lean proves the book's
 legitimacy; it does not independently establish the merits of the typed permission.
-The autonomous publication-case workflow that creates those typed decisions still
-needs integration. Existing ordinary rulings cannot serve as publication permission.
+The publication-case workflow now uses the existing adjudication coordinator and
+traditional first-instance provider to create typed decisions. The service constructs
+the exact update question and retains the original submission privately. Uncertainty,
+invalid output, unsupported authority or provider failure leaves the case pending.
+New decisions are filed transactionally and independently replayed under the same
+court lock before returning verified. A failed replay rolls back the filing. Both
+permissions and denials are authoritative court results; only permissions can yield
+court receipts. Exact retries do not invoke the model, and changed substantive inputs
+require a distinct question or appeal. Existing ordinary prose rulings cannot serve
+as publication permission. Live service/model provisioning and isolated checks remain
+deployment requirements. Tests use a scripted bench with real filing and Lean replay;
+they do not demonstrate the quality of live publication judgments.
 
 Court locks now fail closed on missing, malformed or apparently abandoned owner data.
 Automatic stale-lock removal had a race with a newly acquired lock. Recovery requires
@@ -130,7 +140,16 @@ node dist/publication/cli.js issue /protected/policy.json update.json court.json
   --key-id issuer --private-key /protected/issuer.pem
 node dist/publication/cli.js verify /protected/policy.json update.json permit.json
 node dist/publication/cli.js revoke /protected/policy.json PERMIT_ID
+node dist/publication/cli.js adjudicate /protected/court-service.json update.json packet.json
 ```
+
+The court service file contains exactly `jurisdiction` and `policy`, both absolute
+protected paths. The bench settings come from that jurisdiction's `vjs.config.json`;
+environment overrides and mock provider configuration are rejected. The command
+returns the standard JSON envelope (pending uses exit 8, either filed decision uses
+exit 0), always with `publicationAuthorized: false`. It neither signs receipts nor
+publishes. A separately configured protected court signer verifies permission using
+the adapter before issuing a receipt. No live service file or signing key is installed.
 
 `verify` is diagnostic and never authorizes a push: its request comes from a caller.
 Only the receiver derives Git facts and consumes authorization. Install a pre-receive
