@@ -30,7 +30,8 @@ waive findings, or rewrite public history as part of an installation shortcut.
 
 The scanner now rejects Git read failures (including unreadable files returning exit 1),
 redacts sensitive diagnostic locations, and correctly scans added lines resembling diff
-headers. Its existing tracked-text scope remains: it is not an arbitrary binary/media
+headers. Python isolated mode prevents candidate modules or `PYTHONPATH` from supplying
+scanner imports. Its existing tracked-text scope remains: it is not an arbitrary binary/media
 scanner. Clean text scans pass; unresolved findings still block clearance. Standing keys
 must not be silently renamed as a privacy repair: an identity-preserving record migration
 and public/private projection need to be designed and verified first.
@@ -203,6 +204,40 @@ No human adjudication/approval step is introduced; operational credentials and h
 are deployment prerequisites, not court decisions.
 
 ## Activation criteria
+
+### Isolated verification runner
+
+The runner exports the exact committed Git blobs without export-ignore, export-subst,
+checkout filters or filesystem metadata. It verifies commit/tree binding, rejects
+symlinks and submodules pending separate support, and limits archive/object sizes.
+Each check gets a fresh container with no network, no capabilities, no Docker socket,
+no host writes, a read-only root filesystem, bounded memory/CPU/processes and an
+unprivileged UID. Executable temporary storage is necessary for real hook/proof tests;
+it is disposable and cannot write the host installation. Container cleanup runs on
+ordinary failure/timeouts; an interrupted supervisor must reconcile leftover jobs.
+
+`sandbox-entry.sh` is built into an image selected by immutable image ID. The reviewed
+release supplies the dependency lock, compilation profile and regression tests.
+Candidate tests/configuration cannot replace that suite. Dependency or kernel-pin changes
+require a newly reviewed runtime release. Only the boundary phase receives a private
+hashed register; it executes the installed scanner in Python isolated mode. Logs are
+retained as private evidence, with successful observations bound to the exact update,
+image and input archive. The governance phase explicitly refuses clearance until the
+substantive migration evaluator is commissioned; changing inventory statuses alone
+cannot manufacture a passing result.
+
+`checkWorker.ts` takes one fixed check name and a bounded update on stdin. Its settings
+come only from `/etc/vjs-publication/checker.json`. `checkClient.ts` invokes the fixed
+root-owned helper with a minimal environment; it sends no signing key, arbitrary
+command, mount, image or runtime configuration. `install-check-worker.sh` installs
+only that narrowly scoped sudo entry. The checker account must remain outside the
+Docker group. This separates candidate execution from the signing process, with the
+host administrator, Docker and host kernel still in the trusted boundary.
+
+The container was exercised on the protected host against reviewed release `587f454`:
+109 tests and proof replay passed; governance and the 16 existing privacy findings
+blocked clearance. These results establish a runner checkpoint, not authority to
+publish or evidence that the unresolved migration requirements are satisfied.
 
 Keep containment until the isolated publisher, trusted receipt producers and GitHub
 integration are deployed; the migration inventory's unresolved requirements are settled;

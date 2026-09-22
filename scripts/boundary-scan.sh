@@ -51,7 +51,7 @@ else
   SCOPE="in tracked working-tree content"
 fi
 rc=0
-python3 - "$TMP" "$SCOPE" "$RANGE" <<'PY' || rc=$?
+python3 -I - "$TMP" "$SCOPE" "$RANGE" <<'PY' || rc=$?
 import hashlib, re, sys, json, ast
 scope = sys.argv[2]
 is_range = bool(sys.argv[3])

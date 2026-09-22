@@ -25,6 +25,13 @@ beforeEach(()=>{
 });
 afterEach(()=>fs.rmSync(dir,{recursive:true,force:true}));
 describe('publication boundary scanner',()=>{
+ it('does not import candidate Python modules or PYTHONPATH while scanning',()=>{
+  fs.writeFileSync(path.join(root,'hashlib.py'),'import os\nopen("import-executed", "w").write("candidate code ran")\nos._exit(0)\n');
+  write('readme',secret()+'\n');
+  const result=scan(undefined,{PYTHONPATH:root});
+  expect(result.status).toBe(1);expect(result.output).toContain('github token');
+  expect(fs.existsSync(path.join(root,'import-executed'))).toBe(false);
+ });
  it('accepts clean tracked text, staged-only edits and an empty tracked tree',()=>{
   expect(scan().status).toBe(0);expect(scan('--cached').status).toBe(0);
   git('rm','readme');expect(scan().status).toBe(0);

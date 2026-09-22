@@ -51,7 +51,7 @@ export interface PublicationCourt {
   /** The protected adapter must hold the jurisdiction lock, recover filings,
    * independently verify the book/judgment/citator and replay Lean, then call
    * consume before releasing the lock. A model answer or execution.verified flag
-   * is insufficient. No production adapter is provided until this is implemented. */
+   * is insufficient. protectedCourtAdapter implements this for filed decisions. */
   withVerifiedFiling<T>(update:Readonly<Update>,consume:(filing:FiledPublication)=>T):Promise<T>;
 }
 export async function produceCourtReceipt(config:PublicationConfig,input:Update,court:PublicationCourt,signer:ReceiptSigner):Promise<SignedReceipt>{
