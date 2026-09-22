@@ -7,7 +7,7 @@ import { type CasePacket,type Procedure,type Policy,type DecisionTrace,hash } fr
 import { type DecisionClient,validateAnswer,isPinnedModel,abortable } from './jev.js';
 import { INTAKE,missingEvidence,CONTRACTS } from './procedures.js';
 import { execute,branchAnswer,binding } from './engine.js';
-import { referenceCase,sentinelCases,sentinelIds,type ReferenceCase } from './corpus.js';
+import { referenceCase,sentinelCases,sentinelIds,validateIndependentCorpus,type ReferenceCase } from './corpus.js';
 import { type EvaluationReport,type EvaluationRow } from './qualification.js';
 import { activate,saveCandidate,listProcedures,suspend } from './registry.js';
 import { authorityContext,identify,renderFastRuling } from './coordinator.js';
@@ -88,6 +88,8 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   if(cfg.provider==='mock')throw new Error('Fixture provider timings cannot qualify a live procedure');
   for(const count of [options.development,options.holdout])if(!Number.isSafeInteger(count)||count<1)throw new Error('Evaluation counts must be positive integers');
   const salt=crypto.randomUUID(),development=Array.from({length:options.development},(_,i)=>referenceCase(original.family,i,'development',salt));
+  const holdout=Array.from({length:options.holdout},(_,i)=>referenceCase(original.family,i,'holdout',salt));
+  validateIndependentCorpus(development,holdout);
   const thresholds=[.7,.8,.85,.9,.95,.98];
   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
   // Record at the most permissive threshold. Higher thresholds can only shorten
@@ -114,7 +116,7 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   const manifest={procedure,model:client.model,policy,developmentBases:development.map(t=>t.baseId),salt,frozenAt};
   const manifestId=hash(manifest);atomicJson(R('.court','evaluations',manifestId,'manifest.json'),manifest);
   const report:EvaluationReport={version:1,binding:binding(procedure,policy,client.model),model:client.model,procedureHash:hash(procedure),developmentBases:development.map(t=>t.baseId),frozenAt,startedAt:new Date().toISOString(),mandatorySentinels:sentinelIds(procedure.family),rows:[]};
-  const tests=[...sentinelCases(procedure.family),...Array.from({length:options.holdout},(_,i)=>referenceCase(procedure.family,i,'holdout',salt))];
+  const tests=[...sentinelCases(procedure.family),...holdout];
   for(const [i,test] of tests.entries()){
     let row:EvaluationRow;
     try{row=await benchmarkCase(test,procedure,client,policy,provider,cfg);}

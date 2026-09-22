@@ -43,6 +43,12 @@ only validated data; references and cycles are checked and no generated code is 
 
 `procedures init` saves inactive seeds. `procedures evaluate <id>` develops thresholds,
 freezes a manifest, then evaluates an untouched holdout and mandatory adversarial cases.
+The current built-in corpus is diagnostic only: it has eight completion scenarios,
+eight scope scenarios and two condition scenarios. Renaming actors or objects does
+not create independent cases. Qualification now rejects repeated or cross-split
+bases before model calls. A sufficiently broad independently grouped reference
+corpus remains required before live qualification can proceed; increasing the
+case-count flags cannot satisfy that requirement.
 `procedures refine <id> --case packet.json` asks the traditional bench for a revised graph,
 validates it, and runs the same qualification workflow. It may revise optional questions,
 selectors and routes but cannot alter fixed mandatory questions, scope, outcomes or evaluator.
@@ -61,6 +67,8 @@ rule-derived cases supply reference labels; generated fixtures are deliberately 
 do not establish performance across arbitrary real-world distributions. Historical/model
 comparisons do not override the reference evaluator. Qualification binds the complete
 procedure, contract, prompts, execution policy and exact model version. Candidate versions
+also bind the reference evaluator version; reports from before the sampling repair
+cannot activate a procedure. Candidate versions
 remain immutable and inactive during evaluation; the existing qualified version continues.
 
 Benchmarks alternate order and use isolated copies of the jurisdiction. They include packet

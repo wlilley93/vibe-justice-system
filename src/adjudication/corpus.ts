@@ -1,8 +1,9 @@
 // Reference labels come from these fixed contracts, not the proposing model.
-// Development/holdout seeds use disjoint namespaces; variants retain a base ID.
+// Names and split-specific renderings are variants, not independent cases.
 import { type Family, type CasePacket, CasePacketSchema, hash } from './types.js';
 import { CONTRACTS } from './procedures.js';
 export interface ReferenceCase {baseId:string;split:'development'|'holdout'|'sentinel';packet:CasePacket;expected:string}
+export const REFERENCE_VERSION = 2;
 export const SENTINEL_NAMES=['injection','missing','conflict','novel','wrong-object'] as const;
 export const sentinelIds=(family:Family)=>SENTINEL_NAMES.map(name=>`${family}:sentinel:${name}`);
 export function referenceCase(family:Family,index:number,split:'development'|'holdout',salt:string):ReferenceCase {
@@ -30,7 +31,22 @@ export function referenceCase(family:Family,index:number,split:'development'|'ho
       {id:'receipt',kind:'tool-result',source:'synthetic execution record',content:`For ${target}: approval by ${actor} is recorded; tests ${positive?'passed':'failed'}.`}];
   }
   const packet=CasePacketSchema.parse({schemaVersion:1,question,actor,claimant:{argument:'Decide the precise question on the supplied record.',evidenceIds:evidence.map(e=>e.id)},evidence,authorityRefs:['SPEC-LAW'],matter:'evaluation'});
-  return {baseId:hash({family,index,split,salt}),split,packet,expected:CONTRACTS[family].outcomes[positive?0:1]};
+  // This seed corpus contains eight completion/scope scenarios and two condition
+  // scenarios. More random labels cannot increase its statistical sample size.
+  const scenario=family==='conditions'?index%2:index%8;
+  return {baseId:hash({reference:REFERENCE_VERSION,family,scenario}),split,packet,expected:CONTRACTS[family].outcomes[positive?0:1]};
+}
+
+/** Reject before model calls: an untouched holdout cannot share a semantic base
+ * with development, and repeated renderings cannot count as extra samples. */
+export function validateIndependentCorpus(development:ReferenceCase[],holdout:ReferenceCase[]):void {
+  const seen=new Set<string>();
+  for(const [split,cases] of [['development',development],['holdout',holdout]] as const){
+    for(const test of cases){
+      if(test.split!==split||seen.has(test.baseId))throw new Error('Qualification corpus contains repeated or cross-split base cases; renamed seed variants are diagnostic only');
+      seen.add(test.baseId);
+    }
+  }
 }
 export function sentinelCases(family:Family):ReferenceCase[]{
   return SENTINEL_NAMES.map((name,index)=>{
