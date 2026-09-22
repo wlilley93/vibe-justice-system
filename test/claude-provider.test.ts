@@ -63,6 +63,11 @@ describe('explicit provider refusal fallback',()=>{
   stream([route,assistant(fallback),result([primary,fallback])]);
   await expect(cliProvider(primary,fallback).complete(request)).resolves.toBe('{"ruling":"yes"}');
  });
+ it('retains a provider refusal whose category is null without inferring a category',async()=>{
+  stream([assistant(primary),{...route,api_refusal_category:null},assistant(fallback),result([primary,fallback])]);
+  const p=cliProvider(primary,fallback);await p.complete(request);
+  expect(p.identity?.refusalFallback?.category).toBeNull();
+ });
  it('rejects aliases and fallback identical to primary',()=>{
   expect(()=>cliProvider(primary,'opus')).toThrow();expect(()=>cliProvider(primary,primary)).toThrow();
  });

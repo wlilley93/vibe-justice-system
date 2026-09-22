@@ -4,7 +4,7 @@ import {z} from 'zod';
 // the CLI's single, provider-reported refusal fallback, not arbitrary routing.
 export const FallbackModelSchema=z.string().regex(/^claude-(?:opus|sonnet|haiku)-\d+(?:-\d+){0,3}$/);
 export const RefusalFallbackSchema=z.object({
-  from:z.string().min(1),to:z.string().min(1),trigger:z.literal('refusal'),category:z.string().min(1),
+  from:z.string().min(1),to:z.string().min(1),trigger:z.literal('refusal'),category:z.string().min(1).nullable(),
 }).strict();
 export interface ProviderIdentity {
   provider:'cli'|'api';requestedModel:string;observedModels:string[];
