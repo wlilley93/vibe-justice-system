@@ -22,9 +22,18 @@ Historical GitHub protection settings have not been established.
 
 `publication/migration-inventory.json` records each recovered requirement and its
 current status. Pending requirements are not deemed equivalent or grandfathered in.
-The existing private denylist audit found 18 matches in the current tracked tree;
-these need classification. The hashed register remains private. Do not publish it,
+The existing private denylist audit found 16 matches across 11 files in the current tracked tree;
+these concern two registered identifiers. One is embedded in standing lookup keys and
+linked record metadata; the other appears in archived citation comments. Credential
+material was not identified by that audit. The hashed register remains private. Do not publish it,
 waive findings, or rewrite public history as part of an installation shortcut.
+
+The scanner now rejects Git read failures (including unreadable files returning exit 1),
+redacts sensitive diagnostic locations, and correctly scans added lines resembling diff
+headers. Its existing tracked-text scope remains: it is not an arbitrary binary/media
+scanner. Clean text scans pass; unresolved findings still block clearance. Standing keys
+must not be silently renamed as a privacy repair: an identity-preserving record migration
+and public/private projection need to be designed and verified first.
 
 ## New protocol
 
