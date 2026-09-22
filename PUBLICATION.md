@@ -114,9 +114,24 @@ Do not enable a generic Actions, administrator or all-deploy-keys bypass. Retain
 no-deletion/no-force-push rules without bypass. The GitHub publisher integration and its
 live successful-admission test remain deployment work, not completed functionality.
 
-The available Balmoral SSH account is currently an unprivileged `cell` context without
-service administration. No protected publisher or live signing key was provisioned there.
-A protected service account or GitHub App is required before commissioning can proceed.
+The company-agent SSH entry point is an unprivileged `cell`, but a separate administrative
+connection is available. On 2026-09-22 it provisioned four isolated no-login identities
+(`vjs-court`, `vjs-checker`, `vjs-issuer`, `vjs-publisher`), private role directories, and
+the checksum-pinned Lean 4.33.1 compiler. Reviewed release
+`c31612a0054ec1e8650fa055cb088dfc57593417` is installed root-owned and read-only. Its
+TypeScript build, all 78 tests and Lean proof replay passed on the host. Post-installation
+checks confirmed that all four roles cannot write the installation, access Docker or enter
+another role’s directory; the installed bridge returned Lean’s missing-permit denial.
+Git has one exact safe-directory entry for the immutable root-owned VPS dependency because
+Lake consults its remote URL. Candidate directories are never registered this way.
+
+The administrator-only scripts in `scripts/publication/` reproduce preparation, installation
+of a reviewed archive, and host checks. They must never be exposed to candidate jobs. The
+archive checksum establishes transport integrity, not independent approval of its contents.
+No service, signing key, model credential, GitHub App or bypass has been provisioned.
+Trusted receipt producers, sandboxed candidate evaluation and the GitHub publisher remain
+unimplemented. Host isolation checks are a commissioning checkpoint, not a publication receipt.
+See `publication/host-commissioning.json` for the installed version and measured evidence.
 No human adjudication/approval step is introduced; operational credentials and host isolation
 are deployment prerequisites, not court decisions.
 
