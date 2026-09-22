@@ -220,6 +220,33 @@ describe('court coordinator',()=>{
     const changed=packet();changed.evidence[0].content='Changed';
     await expect(adjudicate(changed,'bound',deps)).rejects.toThrow('different structured record');
   });
+  it('binds a structured explicit key while pending and permits an unchanged retry',async()=>{
+    const failed=vi.fn(async()=>{throw new Error('Provider unavailable');});
+    expect((await adjudicate(packet(),'pending-bound',{traditional:failed})).status).toBe('pending');
+    const changed=packet();changed.evidence[0].content='Changed';
+    await expect(adjudicate(changed,'pending-bound',{traditional:failed})).rejects.toThrow('different structured record');
+    await expect(adjudicate(changed,'pending-bound',{traditional:failed},true)).rejects.toThrow('different structured record');
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect((await adjudicate(packet(),'pending-bound',{traditional,file:stubFile})).status).toBe('resolved');
+  });
+  it('retains the key reservation if storing the packet fails',async()=>{
+    fs.mkdirSync(path.join(root,'.court'),{recursive:true});
+    const cases=path.join(root,'.court/cases');fs.writeFileSync(cases,'unavailable');
+    await expect(adjudicate(packet(),'write-failure',{traditional,file:stubFile})).rejects.toThrow();
+    expect(traditional).not.toHaveBeenCalled();fs.rmSync(cases);
+    const changed=packet();changed.evidence[0].content='Changed';
+    await expect(adjudicate(changed,'write-failure',{traditional,file:stubFile})).rejects.toThrow('different structured record');
+    expect((await adjudicate(packet(),'write-failure',{traditional,file:stubFile})).status).toBe('resolved');
+  });
+  it('binds explicit keys for evidence requests without blocking derived-key resubmission',async()=>{
+    const p=packet();p.evidence=[];
+    const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')};
+    const first=await adjudicate(p,'evidence-bound',deps);
+    if(first.status!=='needs_evidence')throw new Error('Expected evidence request');
+    const supplied=packet();supplied.resubmissionOf=first.requestId;
+    await expect(adjudicate(supplied,'evidence-bound',deps)).rejects.toThrow('different structured record');
+    expect((await adjudicate(supplied,undefined,deps)).status).toBe('resolved');
+  });
   it('a kernel failure leaves no verified ruling',async()=>{
     const result=await adjudicate(packet(),'pending',{traditional,file:async()=>{throw new Error('Lean unavailable');}});
     expect(result.status).toBe('pending');expect(result.verified).toBe(false);expect(lookup('pending')).toBeNull();

@@ -48,16 +48,25 @@ export interface CoordinatorDeps {
 
 export async function adjudicate(input:unknown,explicitKey?:string,deps:CoordinatorDeps={},legacy=false):Promise<AdjudicationResult>{
   const started=performance.now(), packet=CasePacketSchema.parse(input);
-  // The old exact-key contract needs no model or new packet machinery on a hit.
+  // Reserve structured explicit keys before model calls, including pending cases.
+  const reservationFile=explicitKey?R('.court','case-keys',hash(explicitKey)+'.json'):undefined;
+  const hasReservation=!!reservationFile&&fs.existsSync(reservationFile);
   const standing=explicitKey?lookup(explicitKey):null;
-  if(standing&&!standing.execution?.packetHash)return {status:'resolved',method:'precedent',verified:true,key:explicitKey!,ruling:standing};
+  // Unbound historical hits retain the old exact-key contract.
+  if(standing&&!standing.execution?.packetHash&&!hasReservation)return {status:'resolved',method:'precedent',verified:true,key:explicitKey!,ruling:standing};
   const identity=identify(packet), key=explicitKey??identity.key;
+  if(hasReservation){
+    const reserved=JSON.parse(fs.readFileSync(reservationFile!,'utf8'));
+    if(reserved?.version!==1||reserved.key!==explicitKey||reserved.packetHash!==identity.packetHash)
+      throw new Error('Question key already addresses a different structured record; use a distinct key or appeal');
+  }
   const found=standing??lookup(key);
   if(found){
     if(found.execution?.packetHash&&found.execution.packetHash!==identity.packetHash)throw new Error('Question key already addresses a different structured record; use a distinct key or appeal');
     return {status:'resolved',method:'precedent',verified:true,key,ruling:found};
   }
   const cfg=deps.config??loadConfig();
+  if(reservationFile&&!legacy&&!hasReservation)atomicJson(reservationFile,{version:1,key,packetHash:identity.packetHash});
   atomicJson(R('.court','cases',identity.packetHash+'.json'),{packet,authority:identity.authority});
   let trace:DecisionTrace|undefined, procedure:Procedure|undefined, fast:FileRulingInput|undefined;
   let referral=mandatoryReferral(packet)??'Jev is not configured';
