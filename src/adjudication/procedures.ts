@@ -93,6 +93,21 @@ export function validateRefinement(candidate: unknown, original: Procedure): Pro
   for (const id of CONTRACTS[original.family].required) {
     if (hash(next.nodes.find(n => n.id === id)?.question) !== hash(original.nodes.find(n => n.id === id)?.question)) throw new Error('Cannot redefine a mandatory predicate');
   }
+  // Retaining a mandatory question is insufficient if a generated branch can
+  // reach a binding outcome without visiting it. Track required findings only;
+  // this bounds traversal by nodes * 2^required rather than enumerating paths.
+  const required=CONTRACTS[next.family].required as readonly string[];
+  const complete=(1<<required.length)-1,seen=new Set<string>();
+  const pending:Array<[string,number]>=[[next.root,0]];
+  while(pending.length){
+    const [id,prior]=pending.pop()!,node=next.nodes.find(n=>n.id===id)!;
+    const index=required.indexOf(id),mask=index<0?prior:prior|(1<<index);
+    const key=id+':'+mask;if(seen.has(key))continue;seen.add(key);
+    for(const target of Object.values(node.edges)){
+      if(target.startsWith('@decide:')&&mask!==complete)throw new Error('Refinement bypasses mandatory findings');
+      if(!target.startsWith('@'))pending.push([target,mask]);
+    }
+  }
   return next;
 }
 

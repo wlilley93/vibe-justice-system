@@ -1,0 +1,60 @@
+# Jev evaluation redesign
+
+Status: implementation work remains. The coupled Engine 6 numerical run was
+stopped incomplete; its rows, provider outputs and filing checkpoints are retained
+privately. It is not deployment qualification. The current `procedures evaluate`
+command still uses that older coupled design and must not be presented as the
+redesigned workflow below.
+
+## Separate the evidence
+
+1. Deterministic integration tests exercise branching, malformed responses,
+   dependency inputs, inactive answers, referral, evidence requests, filing,
+   recovery and appeals. Scripted providers make these repeatable.
+2. Live development diagnostics challenge the semantic predicates and supply
+   failure evidence to procedure refinement. They may tune questions, routing and
+   thresholds; none of their semantic bases can become untouched holdout data.
+3. Accuracy qualification calls the pinned Jev model on independent rule-derived
+   holdout packets. Reference labels come from validated scenario worlds, never a
+   traditional model's agreement. Retain all decisions, requests and referrals.
+4. A separately frozen latency sample compares both complete execution paths on
+   equivalent packets: preparation, model rounds, automatic referrals and verified
+   filing. Jev-only timings cannot satisfy this gate.
+
+All four are necessary. Passing development diagnostics does not activate a
+procedure. The registry must require the accuracy and latency reports together,
+with matching procedure, contract, prompts, execution policy, model and authority
+bindings, plus the mandatory adversarial suite.
+
+## Sampling and stopping
+
+Freeze development exclusions, acceptance thresholds, holdout identities, latency
+sample identities and sample sizes before holdout execution. Select latency cases
+without seeing their outcomes or timings; include requests and referrals instead
+of selecting only fast-path successes. Estimate the required latency sample size
+from separate pilot data about tail variability, then freeze it. Do not reduce
+samples or retry decisions after observing favourable results. Provider or filing
+failures remain pending and recover through checkpoints.
+
+Retain the existing gates: one-sided 95% error upper bound below 1% separately for
+each binding outcome, at least 30% eligible coverage, at least 20% lower P95 total
+resolution time, and no mandatory adversarial failures. Approximately 299 accepted
+independent error-free cases per outcome suffice for the accuracy bound; the
+number processed depends on coverage and outcome balance. Latency does not need
+to be measured on every accuracy case. No timing defaults should be fabricated to
+make accuracy-only rows satisfy the old report schema.
+
+## Population and applicability
+
+Cover completion stages and event sequences, the identity and scope of grants,
+exceptions and revocation, and established conditions with affirmative, negative
+and unknown evidence. Vary substantive worlds and evidence relationships, not
+just names or phrasing. Keep every rendering of a base world in one split.
+Exclude exact precedents and predicates the production mechanical path already
+resolves from fast-path coverage. A code oracle over a test's hidden world does
+not itself prove that the submitted natural-language evidence is mechanically
+decidable; the production input and mechanical evaluator determine that.
+
+The finite scenario corpus is a challenge set, not representative sampling.
+Broader population generation and an explicit account of deployment applicability
+remain prerequisites for authoritative rollout. Shadow mode remains in force.

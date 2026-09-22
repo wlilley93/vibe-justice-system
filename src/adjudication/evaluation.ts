@@ -179,6 +179,7 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
 export async function resumeEvaluation(id:string,client:DecisionClient,provider:LLMProvider,cfg:Config,progress?:(message:string)=>void){
   if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid evaluation ID');
   const directory=R('.court','evaluations',id);
+  if(fs.existsSync(path.join(directory,'invalidated.json')))throw new Error('Superseded evaluation cannot be resumed; evidence retained');
   if(fs.existsSync(path.join(directory,'assessment.json')))throw new Error('Completed qualification cannot be resumed');
   const input=JSON.parse(fs.readFileSync(path.join(directory,'manifest.json'),'utf8'));
   if(input.version!==1)throw new Error('Legacy evaluation lacks recoverable checkpoints; evidence retained, fresh qualification required');

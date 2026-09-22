@@ -82,6 +82,13 @@ describe('adaptive graph',()=>{
     const p=seed('completion');p.nodes.find(n=>n.id==='fit')!.edges.yes='@decide:supported';
     const trace=await execute(packet(),p,client());expect(trace.outcome).toBe('@refer');expect(trace.reason).toContain('Contract');
   });
+  it('rejects refinements that retain mandatory questions but bypass them on one outcome',()=>{
+    const original=seed('scope'),candidate=structuredClone(original);candidate.version++;
+    candidate.nodes.find(n=>n.id==='match')!.edges.yes='@decide:outside_scope';
+    expect(()=>validateRefinement(candidate,original)).toThrow('bypasses mandatory');
+    candidate.nodes.find(n=>n.id==='match')!.edges.yes='result';
+    expect(validateRefinement(candidate,original)).toEqual(candidate);
+  });
   it('fails closed on cycles, unknown edges and changed mandatory predicates',()=>{
     const p=seed('completion');p.nodes[0].edges.yes='fit';expect(()=>validateProcedure(p)).toThrow('Cyclic');
     p.nodes[0].edges.yes='missing';expect(()=>validateProcedure(p)).toThrow('Unknown node');

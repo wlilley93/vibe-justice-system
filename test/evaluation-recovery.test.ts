@@ -95,3 +95,18 @@ it('retains a failed sentinel as terminal evidence rather than making it retryab
  const {manifest,report,id}=fixture();report.rows[0].actual='wrong';
  expect(validateEvaluationResume(id,manifest,report,'frozen-runtime').failedSentinel).toBe(report.rows[0].baseId);
 });
+
+it('does not resume a superseded run or make provider calls',async()=>{
+ const old=root();setRoot(dir);
+ try{
+  const id='f'.repeat(64),run=path.join(dir,'.court/evaluations',id);
+  fs.mkdirSync(run,{recursive:true});fs.writeFileSync(path.join(run,'invalidated.json'),'{}');
+  const {resumeEvaluation}=await import('../src/adjudication/evaluation.js');
+  const {loadConfig}=await import('../src/llm/provider.js');
+  fs.writeFileSync(path.join(dir,'vjs.config.json'),JSON.stringify({provider:'cli',model:'fixture'}));
+  let calls=0;
+  await expect(resumeEvaluation(id,{model:'jev-1.13.0',async ask(){calls++;throw new Error('Unexpected call');}},
+   {async complete(){calls++;return ''; }},loadConfig())).rejects.toThrow('Superseded evaluation');
+  expect(calls).toBe(0);expect(fs.readFileSync(path.join(run,'invalidated.json'),'utf8')).toBe('{}');
+ }finally{setRoot(old);}
+});
