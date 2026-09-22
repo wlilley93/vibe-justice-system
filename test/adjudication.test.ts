@@ -66,6 +66,28 @@ describe('adaptive graph',()=>{
     expect(broad.entries.find(e=>e.node==='draft')?.active).toBe(false);
     expect(broad.rounds).toBeLessThan(lazy.rounds);
   });
+  it('does not make uncertainty a veto when every answer selects the same route',async()=>{
+    const p=seed('completion');p.nodes.find(n=>n.id==='fit')!.edges.yes='context';
+    const context={...structuredClone(p.nodes.find(n=>n.id==='draft')!),id:'context',edges:{yes:'stage',no:'stage',unknown:'stage'}};
+    p.nodes.push(context);
+    const ordinary=client(),uncertain:DecisionClient={model:ordinary.model,async ask(...args){
+      const response=await ordinary.ask(...args);
+      if(response.answers.context)response.answers.context={type:'choice',choice:'yes',confidence:.5,probabilities:{yes:.5,no:.5,unknown:0}};
+      return response;
+    }};
+    expect((await execute(packet(),p,uncertain)).outcome).toBe('@decide:supported');
+    context.edges.no='@refer';
+    expect((await execute(packet(),p,uncertain)).reason).toContain('Uncertain finding: context');
+    // Even a constant route cannot waive a mandatory predicate's confidence.
+    p.nodes.find(n=>n.id==='fit')!.edges={yes:'stage',no:'stage',unknown:'stage'};
+    const uncertainFit:DecisionClient={model:ordinary.model,async ask(...args){
+      const response=await ordinary.ask(...args);
+      if(response.answers.fit)response.answers.fit={type:'choice',choice:'yes',confidence:.5,probabilities:{yes:.5,no:.5,unknown:0}};
+      return response;
+    }};
+    const result=await execute(packet(),p,uncertainFit);
+    expect(result.outcome).toBe('@refer');expect(result.reason).toContain('Contract prerequisite absent or inconsistent: fit');
+  });
   it('follow-ups carry selected findings and retain counterevidence',async()=>{
     const p=packet();p.evidence.push({id:'opposition',kind:'statement',source:'defendant',content:'The receipt is disputed.'});
     let checked=false;

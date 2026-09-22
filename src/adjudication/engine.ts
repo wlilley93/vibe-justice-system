@@ -6,7 +6,7 @@ import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from '.
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 6;
+export const ENGINE_VERSION = 7;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   const file=promptsFile('judge-first-instance');
   const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
@@ -47,9 +47,13 @@ export async function execute(packet: CasePacket, input: Procedure, client: Deci
       while (!current.startsWith('@') && answers.has(current)) {
         if (trace.path.includes(current)) return finish('@refer','Repeated control node');
         trace.path.push(current);
-        const value = branchAnswer(answers.get(current)!,procedure.threshold);
-        if (value === null) return finish('@refer','Uncertain finding: '+current);
-        current = nodes.get(current)!.edges[value] ?? '@refer';
+        const node=nodes.get(current)!,value = branchAnswer(answers.get(current)!,procedure.threshold);
+        const destinations=[...new Set(Object.values(node.edges))];
+        // No routing fact is unresolved when every typed answer takes the same
+        // edge. Preserve the full fallible finding for dependent questions;
+        // mandatory contract findings still require their threshold below.
+        if (value === null && destinations.length!==1) return finish('@refer','Uncertain finding: '+current);
+        current = value===null?destinations[0]:node.edges[value] ?? '@refer';
       }
       if (current.startsWith('@')) {
         if (current.startsWith('@decide:')) {
