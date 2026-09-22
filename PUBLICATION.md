@@ -70,8 +70,25 @@ These are service orchestration interfaces, not independent proof verifiers them
 There are no default passing implementations, caller-selected programs or exposed signing
 CLI. Production adapters must replay the actual court proof under its jurisdiction lock
 and independently evaluate all required checks in isolation from signing credentials.
-Those adapters remain unfinished, so no live receipts can yet be issued. Scripted test
+The isolated check adapters and live service wiring remain unfinished. Scripted test
 adapters establish orchestration behavior only and confer no publication authority.
+
+`courtAdapter.ts` now verifies an existing typed publication ruling in the protected
+jurisdiction. It acquires the court lock, recovers interrupted filing, checks exact
+update binding, judgment/citator agreement, a single standing ruling and absence of
+book supersession, then requires generated book source to match the ledger. It runs
+the Lean build and independent proof replay before supplying evidence to the receipt
+signer within the lock. Ledger identifiers and comments are validated before replay;
+candidate configuration and candidate code must never be installed in this jurisdiction.
+The adapter ignores prose approvals and `execution.verified`. Lean proves the book's
+legitimacy; it does not independently establish the merits of the typed permission.
+The autonomous publication-case workflow that creates those typed decisions still
+needs integration. Existing ordinary rulings cannot serve as publication permission.
+
+Court locks now fail closed on missing, malformed or apparently abandoned owner data.
+Automatic stale-lock removal had a race with a newly acquired lock. Recovery requires
+a supervisor to quiesce all court workers before removing an interrupted lock and
+recovering the filing journal. This operational recovery does not adjudicate the case.
 
 The protected policy pins public keys, roles, refs, repository and maximum lifetime.
 Its digest is recomputed on issuance and admission. The installation digest covers the
@@ -160,8 +177,8 @@ The administrator-only scripts in `scripts/publication/` reproduce preparation, 
 of a reviewed archive, and host checks. They must never be exposed to candidate jobs. The
 archive checksum establishes transport integrity, not independent approval of its contents.
 No service, signing key, model credential, GitHub App or bypass has been provisioned.
-Trusted receipt producers, sandboxed candidate evaluation and the GitHub publisher remain
-unimplemented. Host isolation checks are a commissioning checkpoint, not a publication receipt.
+Live receipt services, sandboxed candidate evaluation and the GitHub publisher deployment
+remain incomplete. Host isolation checks are a commissioning checkpoint, not a publication receipt.
 See `publication/host-commissioning.json` for the installed version and measured evidence.
 No human adjudication/approval step is introduced; operational credentials and host isolation
 are deployment prerequisites, not court decisions.

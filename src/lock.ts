@@ -28,14 +28,10 @@ function readOwner(): Owner | null {
   catch { return null; }
 }
 
-/** A lock is stale only if its owning process is provably gone ON THIS HOST. Never steal
- *  on elapsed time: S3 legitimately holds the lock for minutes while it makes 7+ LLM
- *  calls, and stealing from a live run is worse than waiting for a dead one. */
-function isStale(o: Owner | null): boolean {
-  if (!o) return true;                       // unreadable owner file — treat as abandoned
-  if (o.host !== os.hostname()) return false; // different machine: cannot know, so never steal
-  try { process.kill(o.pid, 0); return false; } catch { return true; }
-}
+// Never steal an existing lock. An absent owner file can mean the mkdir winner
+// has not written it yet. PID probing also cannot distinguish reuse/permissions,
+// and deleting a "stale" directory races another contender replacing that lock.
+// Interrupted locks require a supervisor to quiesce court workers before recovery.
 
 function describe(o: Owner | null): string {
   if (!o) return "another vjs command is running in this repo";
@@ -54,11 +50,13 @@ export async function acquire(cmd: string, opts: { waitMs?: number } = {}): Prom
     try {
       fs.mkdirSync(lockDir());
       const owner: Owner = { pid: process.pid, host: os.hostname(), cmd, at: new Date().toISOString() };
-      fs.writeFileSync(ownerFile(), JSON.stringify(owner, null, 2));
+      try { fs.writeFileSync(ownerFile(), JSON.stringify(owner, null, 2), {flag:'wx',mode:0o600}); }
+      catch { throw new Error('Court lock initialization failed; supervisor recovery required'); }
       let released = false;
       const release = () => {
         if (released) return;
         released = true;
+        process.removeListener("exit", release);
         try { fs.rmSync(lockDir(), { recursive: true, force: true }); } catch { /* best effort */ }
       };
       // Best-effort cleanup on normal exit. Deliberately no SIGINT handler: swallowing
@@ -68,10 +66,6 @@ export async function acquire(cmd: string, opts: { waitMs?: number } = {}): Prom
     } catch (e: any) {
       if (e?.code !== "EEXIST") throw e;
       const owner = readOwner();
-      if (isStale(owner)) {
-        try { fs.rmSync(lockDir(), { recursive: true, force: true }); } catch { /* raced */ }
-        continue;
-      }
       if (Date.now() >= deadline) {
         throw Object.assign(
           new Error(`${describe(owner)}\n  wait for it to finish, or re-run with --wait <seconds>`),

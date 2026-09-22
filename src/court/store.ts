@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { justice } from "../paths.js";
 import { assertRecordReadable, filingTransaction } from './transaction.js';
+import type {Update} from '../publication/permit.js';
 
 export interface Ruling {
   citation: string; court: string; questionKey: string; caseId: string;
@@ -11,7 +12,8 @@ export interface Ruling {
   question?: string; facts?: string; ruling?: string; reasoning?: string;
   /** Written by fileRuling; recovered by precedent/search.ts, which is the only reader. */
   lawApplied?: string[];
-  execution?: { packetHash?: string; trace?: string; method?: string; procedure?: string; model?: string; verified?: boolean };
+  execution?: { packetHash?: string; trace?: string; method?: string; procedure?: string; model?: string; verified?: boolean;
+    publication?: {update:Update;decision:'permit'|'deny'} };
 }
 
 // NB the filename. An earlier mechanical const->function refactor rewrote every bare
