@@ -114,6 +114,21 @@ Do not enable a generic Actions, administrator or all-deploy-keys bypass. Retain
 no-deletion/no-force-push rules without bypass. The GitHub publisher integration and its
 live successful-admission test remain deployment work, not completed functionality.
 
+`src/publication/publish.ts` now provides publisher-side admission: it derives the
+remote base and candidate tree through a trusted transport, verifies scope, policy,
+installation and Lean admission, and durably consumes the permit before invoking
+the write transport. `gitTransport.ts` uses an explicit exact-base Git lease after
+the independent fast-forward check. A concurrent remote update fails without being
+overwritten. Write credential acquisition happens only after admission and consumption;
+an unavailable broker or failed push burns the permit. Tests exercise actual Git
+transport, including successful publication to a disposable remote, racing updates,
+replay, invalid receipts and unavailable credentials. The GitHub URL adapter exists,
+but no App credential broker or running publisher service is installed. These tests
+are not evidence of live GitHub admission. Transport objects, mirror configuration
+and credential brokers must all belong to the protected installation, never caller
+or candidate input. The new modules change the verifier digest and require a newly
+reviewed installation before deployment.
+
 The company-agent SSH entry point is an unprivileged `cell`, but a separate administrative
 connection is available. On 2026-09-22 it provisioned four isolated no-login identities
 (`vjs-court`, `vjs-checker`, `vjs-issuer`, `vjs-publisher`), private role directories, and

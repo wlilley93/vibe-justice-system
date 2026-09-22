@@ -9,6 +9,9 @@ import {canonical,ConfigSchema,REQUIRED_CHECKS,issuePermit,policyDigest,type Upd
 import {installationDigest} from '../src/publication/installation.js';
 import {admit} from '../src/publication/kernel.js';
 import {revoke} from '../src/publication/state.js';
+import {readState} from '../src/publication/state.js';
+import {publish} from '../src/publication/publish.js';
+import {gitTransport} from '../src/publication/gitTransport.js';
 const repo=process.cwd(),lean=path.join(repo,'lean');
 const hasLean=spawnSync('lake',['--version'],{cwd:lean}).status===0;
 if(process.env.VJS_REQUIRE_PUBLICATION_TESTS==='1'&&!hasLean)throw new Error('Publication enforcement tests require the pinned Lean toolchain');
@@ -93,5 +96,59 @@ describe.skipIf(!hasLean)('publication receiver: real Git transport and Lean ver
  it('rejects mixed multi-ref transactions rather than admitting a side update',()=>{
   expect(push(permit(),[other+':refs/heads/side']).status).not.toBe(0);
   expect(spawnSync('git',['show-ref','--verify','refs/heads/side'],{cwd:bare}).status).not.toBe(0);
+ });
+ // GitHub has no receive hook: isolate the publisher-side admission tests from
+ // the receiver fixture while preserving real Git transport and the Lean gate.
+ async function withoutReceiver(fn:()=>Promise<void>){
+  const hook=path.join(bare,'hooks/pre-receive'),saved=fs.readFileSync(hook);
+  fs.unlinkSync(hook);try{await fn();}finally{fs.writeFileSync(hook,saved,{mode:0o755});}
+ }
+ it('publisher admits the exact update and acquires write credentials only after durable consumption',async()=>{
+  await withoutReceiver(async()=>{
+   const p=permit();let acquired=0;
+   const transport=gitTransport(work,bare,async()=>{acquired++;expect(readState(cfg.stateDirectory).used).toContain(p.payload.id);return {};});
+   const result=await publish(cfg,p,transport);
+   expect(result.published).toBe(true);expect(acquired).toBe(1);expect(git(bare,'rev-parse','refs/heads/canon')).toBe(head);
+   await expect(publish(cfg,p,transport)).rejects.toThrow();expect(acquired).toBe(1);
+  });
+ });
+ it('publisher rejects missing, tampered, revoked and wrong-tree permits before credentials',async()=>{
+  let acquired=0;const transport=gitTransport(work,bare,async()=>{acquired++;return {};});
+  await expect(publish(cfg,null,transport)).rejects.toThrow();
+  const tampered=permit();tampered.payload.expiresAt++;
+  await expect(publish(cfg,tampered,transport)).rejects.toThrow();
+  const revoked=permit();await revoke(cfg.stateDirectory,revoked.payload.id);
+  await expect(publish(cfg,revoked,transport)).rejects.toThrow();
+  await expect(publish(cfg,permit({tree:'d'.repeat(40)}),transport)).rejects.toThrow();
+  expect(acquired).toBe(0);expect(git(bare,'rev-parse','refs/heads/canon')).toBe(base);
+ });
+ it('publisher exact lease rejects a remote race and burns the permit',async()=>{
+  await withoutReceiver(async()=>{
+   const p=permit();
+   // Ensure the racing commit is available at the remote before moving its ref.
+   git(work,'-c','core.hooksPath=/dev/null','push',bare,other+':refs/heads/staging');
+   const transport=gitTransport(work,bare,async()=>{git(bare,'update-ref','refs/heads/canon',other);return {};});
+   await expect(publish(cfg,p,transport)).rejects.toThrow('Remote publication failed');
+   expect(git(bare,'rev-parse','refs/heads/canon')).toBe(other);
+   expect(readState(cfg.stateDirectory).used).toContain(p.payload.id);
+   git(bare,'update-ref','refs/heads/canon',base);
+   await expect(publish(cfg,p,gitTransport(work,bare))).rejects.toThrow();
+  });
+ });
+ it('publisher rejects stale bases and non-fast-forward changes without credentials',async()=>{
+  git(work,'-c','core.hooksPath=/dev/null','push',bare,other+':refs/heads/staging');
+  git(bare,'update-ref','refs/heads/canon',other);
+  let acquired=0;const transport=gitTransport(work,bare,async()=>{acquired++;return {};});
+  await expect(publish(cfg,permit(),transport)).rejects.toThrow();
+  await expect(publish(cfg,permit({base:other}),transport)).rejects.toThrow();
+  expect(acquired).toBe(0);expect(git(bare,'rev-parse','refs/heads/canon')).toBe(other);
+ });
+ it('publisher burns authorization when the credential broker is unavailable',async()=>{
+  const p=permit();let calls=0;
+  const transport=gitTransport(work,bare,async()=>{calls++;throw new Error('broker unavailable');});
+  await expect(publish(cfg,p,transport)).rejects.toThrow();
+  expect(readState(cfg.stateDirectory).used).toContain(p.payload.id);
+  await expect(publish(cfg,p,transport)).rejects.toThrow();expect(calls).toBe(1);
+  expect(git(bare,'rev-parse','refs/heads/canon')).toBe(base);
  });
 });
