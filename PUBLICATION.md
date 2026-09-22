@@ -297,3 +297,29 @@ one exact authorized update. Verify that a candidate editing its tests, policy, 
 workflow cannot supply its own clearance. Verify missing tools, credentials and unavailable
 services deny publication. Record the protected versions and evidence before enabling the
 sole publisher identity. No green CI badge or local merge substitutes for these checks.
+
+## Publisher process entry point
+
+`dist/publication/publisherService.js` connects the protected GitHub App broker and
+Git transport to `publish()` and its Lean admission gate. Invoke it with no arguments
+and send one signed envelope on stdin (maximum 64 KiB). It reads only
+`/etc/vjs-publication/publisher.json`; callers cannot supply a policy or destination.
+The strict settings contain `version: 1`, a non-root numeric `uid`, the existing
+publication `policy`, absolute `mirror` and `keyFile` paths, and `app` settings
+(`clientId`, `installationId`, `repositoryId`, optional `workflows`). Repository and
+protected refs come exclusively from the policy.
+
+The root-owned configuration, mirror and Lean installation must have protected
+ancestors and no symlinks or group/other write permissions. State and key paths may
+be owned by root or the configured publisher; their terminal permissions must be
+private. The process must run as that publisher UID. The mirror must already contain
+the exact candidate objects; the service does not run candidate code or import an
+untrusted checkout. Its launcher must supply a trusted executable search path and
+environment. The GitHub key is checked and read only after kernel admission consumes
+the permit. Failures report no key or provider details and never claim publication.
+An uncertain write requires remote reconciliation and a new permit.
+
+This entry point is not installed or enabled yet. Root must provision protected
+settings, keys, state and an isolated launcher as part of commissioning. Library and
+entry-point tests do not establish live GitHub admission; canonical containment
+remains in force.
