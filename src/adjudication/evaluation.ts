@@ -1,3 +1,4 @@
+import {outcomeAtThreshold} from './development.js';
 import {referralTrace} from './traceContext.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -152,10 +153,7 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
     const observed=await evaluateDecision(test,permissive,client,policy);
     atomicJson(path.join(developmentDirectory,'cases',test.baseId+'.json'),{test,observed});
     for(const threshold of thresholds){
-      let actual=observed.actual;
-      if(observed.trace?.outcome.startsWith('@decide:')){
-        if(observed.trace.entries.some(e=>e.active&&branchAnswer(e.answer,threshold)===null))actual='refer';
-      }
+      const actual=outcomeAtThreshold(observed,permissive,threshold);
       const score=scores.get(threshold)!;
       if((CONTRACTS[original.family].outcomes as readonly string[]).includes(actual)){score.accepted++;if(actual!==test.expected)score.errors++;}
     }

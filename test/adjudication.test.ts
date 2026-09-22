@@ -14,6 +14,7 @@ import { assessReport,upperErrorBound,type EvaluationReport } from '../src/adjud
 import { activate,activeProcedure,saveCandidate,suspend } from '../src/adjudication/registry.js';
 import { sentinelCases,sentinelIds } from '../src/adjudication/corpus.js';
 
+import {outcomeAtThreshold} from '../src/adjudication/development.js';
 import { replayTrace } from '../src/adjudication/replay.js';
 
 let root:string;
@@ -87,6 +88,27 @@ describe('adaptive graph',()=>{
     }};
     const result=await execute(packet(),p,uncertainFit);
     expect(result.outcome).toBe('@refer');expect(result.reason).toContain('Contract prerequisite absent or inconsistent: fit');
+  });
+  it('calibrates thresholds using actual routing gates rather than all active dependencies',async()=>{
+    const p=seed('completion');p.threshold=.7;
+    const context={...structuredClone(p.nodes.find(n=>n.id==='draft')!),id:'context',edges:{yes:'@refer',no:'@evidence',unknown:'@refer'}};
+    p.nodes.push(context);p.nodes.find(n=>n.id==='result')!.dependencies.push('context');
+    const ordinary=client(),c:DecisionClient={model:ordinary.model,async ask(...args){
+      const r=await ordinary.ask(...args);
+      if(r.answers.context)r.answers.context={type:'choice',choice:'yes',confidence:.5,probabilities:{yes:.5,no:.5,unknown:0}};
+      return r;
+    }};
+    const trace=await execute(packet(),p,c),observed={actual:'supported',trace};
+    expect(trace.entries.find(e=>e.node==='context')!.active).toBe(true);
+    expect(trace.path).not.toContain('context');
+    expect(outcomeAtThreshold(observed,p,.95)).toBe('supported');
+    expect((await execute(packet(),{...p,threshold:.95},c)).outcome).toBe('@decide:supported');
+    context.edges={yes:'stage',no:'stage',unknown:'stage'};p.nodes.find(n=>n.id==='fit')!.edges.yes='context';
+    const constant=await execute(packet(),p,c);
+    expect(outcomeAtThreshold({actual:'supported',trace:constant},p,.95)).toBe('supported');
+    constant.entries.find(e=>e.node==='fit')!.answer={type:'choice',choice:'yes',confidence:.8,probabilities:{yes:.8,no:.2,unknown:0}};
+    expect(outcomeAtThreshold({actual:'supported',trace:constant},p,.95)).toBe('refer');
+    expect(()=>outcomeAtThreshold({actual:'supported',trace:constant},p,.6)).toThrow('cannot lower');
   });
   it('follow-ups carry selected findings and retain counterevidence',async()=>{
     const p=packet();p.evidence.push({id:'opposition',kind:'statement',source:'defendant',content:'The receipt is disputed.'});

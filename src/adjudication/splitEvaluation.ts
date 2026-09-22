@@ -1,6 +1,8 @@
 // Separate evidence formats for the redesigned evaluator. These reports are not
 // accepted by the activation registry until the population/runner is integrated.
 import {z} from 'zod';
+import {finiteErrorUpperBound} from './finiteSampling.js';
+import {validateReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
 import {hash,type Procedure,type Policy} from './types.js';
 import {binding} from './engine.js';
 import {CONTRACTS} from './procedures.js';
@@ -16,6 +18,7 @@ export const SplitPlanSchema=z.object({
  binding:digest,procedureHash:digest,model:z.string(),runtime:digest,population:z.string().min(1),
  baseline:BaselineIdentitySchema,frozenAt:z.string().datetime(),excludedBases:z.array(z.string()),
  cases:z.array(CaseIdentity).nonempty(),
+ frameSelection:z.object({method:z.literal('uniform-frame-v1'),frameHash:digest,frameSize:z.number().int().positive(),availableSize:z.number().int().positive(),count:z.number().int().positive(),seed:digest}).strict().optional(),
  latency:z.object({seed:z.string().min(1),count:z.number().int().positive(),pilotDigest:digest,rationale:z.string().min(1)}).strict(),
 }).strict();
 export type SplitPlan=z.infer<typeof SplitPlanSchema>;
@@ -36,7 +39,7 @@ export function latencySample(plan:SplitPlan){
   .slice(0,plan.latency.count).map(({c})=>c);
 }
 
-export function validateSplitPlan(input:unknown,p:Procedure,policy:Policy,model:string,runtime:string){
+export function validateSplitPlan(input:unknown,p:Procedure,policy:Policy,model:string,runtime:string,frameInput?:unknown){
  const plan=SplitPlanSchema.parse(input),b=binding(p,policy,model);
  if(!isPinnedModel(model)||plan.model!==model||plan.binding!==b||plan.procedureHash!==hash(p)||plan.runtime!==runtime)
   throw new Error('Split evaluation execution binding mismatch');
@@ -55,6 +58,16 @@ export function validateSplitPlan(input:unknown,p:Procedure,policy:Policy,model:
   bases.add(c.baseId);packets.add(c.packetHash);
  }
  if(sentinels.some(s=>!plan.cases.some(c=>c.split==='sentinel'&&c.baseId===s.baseId)))throw new Error('Mandatory suite incomplete');
+ if(plan.frameSelection){
+  const frame=validateReferenceFrame(frameInput),sampling=plan.frameSelection;
+  if(frame.family!==p.family||hash(frame)!==sampling.frameHash||frame.population!==plan.population||Date.parse(frame.createdAt)>Date.parse(plan.frozenAt))
+   throw new Error('Reference frame binding mismatch');
+  if(frame.generationExclusions.some(id=>!excluded.has(id)))throw new Error('Frame exposure exclusions missing from plan');
+  const selection=selectReferenceFrame(frame,sampling.count,sampling.seed,plan.excludedBases);
+  if(selection.frameSize!==sampling.frameSize||selection.availableSize!==sampling.availableSize)throw new Error('Reference frame size changed');
+  const expected=[...sentinels,...selection.cases].map(c=>({baseId:c.baseId,packetHash:hash(c.packet),expected:c.expected,split:c.split,exactHit:false,mechanical:false}));
+  if(hash(expected)!==hash(plan.cases))throw new Error('Frozen frame selection or reference labels changed');
+ }
  if(latencySample(plan).length!==plan.latency.count)throw new Error('Insufficient eligible latency cases');
  return plan;
 }
@@ -62,8 +75,8 @@ export function validateSplitPlan(input:unknown,p:Procedure,policy:Policy,model:
 /** Assess recorded gates only, not deployment applicability or pilot adequacy.
  * No activation, filing or registry mutation occurs here. */
 export function assessSplitEvidence(planInput:unknown,accuracyInput:unknown,latencyInput:unknown,
- p:Procedure,policy:Policy,model:string,runtime:string){
- const plan=validateSplitPlan(planInput,p,policy,model,runtime),planHash=hash(plan);
+ p:Procedure,policy:Policy,model:string,runtime:string,frameInput?:unknown){
+ const plan=validateSplitPlan(planInput,p,policy,model,runtime,frameInput),planHash=hash(plan);
  const accuracy=AccuracyReportSchema.parse(accuracyInput),latency=LatencyReportSchema.parse(latencyInput);
  const reasons:string[]=[],outcomes:readonly string[]=CONTRACTS[p.family].outcomes;
  for(const report of [accuracy,latency]){
@@ -89,7 +102,7 @@ export function assessSplitEvidence(planInput:unknown,accuracyInput:unknown,late
  const accepted=eligible.filter(r=>outcomes.includes(r.actual));
  const perOutcome=outcomes.map(outcome=>{
   const rows=accepted.filter(r=>r.actual===outcome),errors=rows.filter(r=>r.expected!==r.actual).length;
-  const upper=upperErrorBound(errors,rows.length);
+  const upper=(plan.frameSelection?finiteErrorUpperBound:upperErrorBound)(errors,rows.length);
   if(upper>=.01)reasons.push('Error bound unqualified for '+outcome);
   return {outcome,n:rows.length,errors,upper};
  });

@@ -4,8 +4,8 @@ import {parseScenario,scenarioCase,type Scenario} from './scenarioCorpus.js';
 import {semanticCorpus,SEMANTIC_POPULATION} from './semanticPopulation.js';
 import {uniformSampleIds} from './finiteSampling.js';
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
-const FrameSchema=z.object({version:z.literal(1),kind:z.literal('semantic-reference-frame'),family:Families,
- population:z.literal(SEMANTIC_POPULATION),seed:digest,createdAt:z.string().datetime(),worlds:z.array(z.unknown()).min(2).max(10000)}).strict();
+const FrameSchema=z.object({version:z.literal(2),kind:z.literal('semantic-reference-frame'),family:Families,
+ population:z.literal(SEMANTIC_POPULATION),seed:digest,generationExclusions:z.array(z.string().min(1)),createdAt:z.string().datetime(),worlds:z.array(z.unknown()).min(2).max(10000)}).strict();
 export interface ReferenceFrame extends Omit<z.infer<typeof FrameSchema>,'worlds'>{worlds:Scenario[]}
 export function validateReferenceFrame(input:unknown):ReferenceFrame{
  const frame=FrameSchema.parse(input),worlds=frame.worlds.map(parseScenario);
@@ -13,6 +13,10 @@ export function validateReferenceFrame(input:unknown):ReferenceFrame{
  const keyed=worlds.map(world=>({world,baseId:scenarioCase(world,'holdout').baseId}));
  if(new Set(keyed.map(w=>w.baseId)).size!==keyed.length)throw new Error('Reference frame repeats a semantic base');
  keyed.sort((a,b)=>a.baseId.localeCompare(b.baseId));
+ if(new Set(frame.generationExclusions).size!==frame.generationExclusions.length)throw new Error('Duplicate frame generation exclusions');
+ const regenerated=semanticCorpus(frame.family,1,worlds.length-1,frame.seed,frame.generationExclusions);
+ const expected=Object.values(regenerated.worlds).map(world=>({world,baseId:scenarioCase(world,'holdout').baseId})).sort((a,b)=>a.baseId.localeCompare(b.baseId));
+ if(hash(keyed)!==hash(expected))throw new Error('Reference frame differs from its declared generator');
  return {...frame,worlds:keyed.map(w=>w.world)};
 }
 
@@ -22,8 +26,9 @@ export function validateReferenceFrame(input:unknown):ReferenceFrame{
 export function createReferenceFrame(family:Family,size:number,seed:string,excludedBases:Iterable<string>=[],createdAt=new Date().toISOString()){
  digest.parse(seed);
  if(!Number.isSafeInteger(size)||size<2||size>10000)throw new Error('Invalid reference frame size');
- const corpus=semanticCorpus(family,1,size-1,seed,excludedBases);
- return validateReferenceFrame({version:1,kind:'semantic-reference-frame',family,population:SEMANTIC_POPULATION,seed,createdAt,worlds:Object.values(corpus.worlds)});
+ const generationExclusions=[...new Set(excludedBases)].sort();
+ const corpus=semanticCorpus(family,1,size-1,seed,generationExclusions);
+ return validateReferenceFrame({version:2,kind:'semantic-reference-frame',family,population:SEMANTIC_POPULATION,seed,generationExclusions,createdAt,worlds:Object.values(corpus.worlds)});
 }
 export function referenceFrameCases(input:ReferenceFrame){
  const frame=validateReferenceFrame(input);

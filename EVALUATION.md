@@ -6,22 +6,24 @@ privately. It is not deployment qualification. The current `procedures evaluate`
 command still uses that older coupled design and must not be presented as the
 redesigned workflow below.
 
-The separate plan, accuracy and latency schemas and measured-gate assessor now
-exist in `src/adjudication/splitEvaluation.ts`. They validate frozen case
-identities, exposure exclusions, mandatory sentinels and a deterministic latency
-subset selected independently of results. Accuracy and latency must share one Jev
-decision for each paired case; the future runner must derive the accuracy row
-from the benchmark's checkpoint instead of querying Jev twice. The assessor does
-not establish population applicability or pilot adequacy, and these report shapes
-are deliberately not accepted by the current activation registry. The internal `collectSplitEvaluation` runner now holds the jurisdiction lock,
-reserves the manifest before provider access, collects untimed accuracy decisions,
-and reuses benchmark checkpoints for selected paired cases. Resume checks the
-frozen runtime, configuration, packets and saved rows; interrupted decisions refer
-without resampling. `procedures resume-split <evaluation-id>` can resume an existing frozen manifest
-without allocating new cases or selecting new thresholds. It honours the
-jurisdiction wait setting and preserves the JSON envelope. Creating a new split
-qualification through the CLI, population/pilot design and registry integration
-remain outstanding.
+The split plan, accuracy and latency schemas validate frozen case identities,
+exposure exclusions, mandatory sentinels and a latency subset selected before
+results. The collector owns the jurisdiction lock and derives accuracy rows for
+timed cases from the same benchmark checkpoints. Other cases call Jev alone.
+Resume checks runtime, configuration, packets and saved rows; interrupted
+decisions refer without resampling. `procedures resume-split <evaluation-id>`
+resumes an existing manifest and honours the jurisdiction wait setting.
+
+Plans with `frameSelection` require the exact version 2 reference frame, verified
+by regenerating its worlds from the declared seed and exposure exclusions. Validation
+reconstructs its uniform selection and oracle labels, checks exclusions and case
+order, and chooses the finite-population error bound. The run manifest snapshots
+the frame so recovery does not depend on a mutable external file. Older unbound
+split plans remain measurable development artifacts, not frame-backed evidence.
+Neither report format is accepted by the current activation registry.
+
+Starting a new split qualification through the CLI, pilot sizing, deployment
+scope and automatic activation integration remain outstanding.
 
 ## Separate the evidence
 
@@ -115,7 +117,7 @@ Exact small-population hypergeometric calculations test its coverage.
 
 This does not validate the generator's weighted rejection stream as IID. Inference
 from a uniform reference-frame sample concerns that fixed frame. Before activation,
-the evaluator must verify frame membership, the frozen selection, per-outcome
-sampling assumptions and provider stability, and state the deployment scope the
-frame supports. These primitives do not assert that arbitrary court traffic has
+the remaining workflow must establish per-outcome sampling assumptions and
+provider stability, and state the deployment scope the frame supports. Frame
+membership and frozen selection are now verified by the measured-gate assessor. These primitives do not assert that arbitrary court traffic has
 the frame's distribution; the current activation registry does not consume them.

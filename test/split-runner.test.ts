@@ -120,3 +120,21 @@ it('resumes an existing manifest by ID without new provider calls or replacement
  await expect(resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg)).rejects.toThrow('manifest ID');
  expect(f.client.ask).toHaveBeenCalledTimes(calls);
 });
+it('snapshots a validated reference frame and resumes after the original frame file is removed',async()=>{
+ const f=fixture();
+ const {createReferenceFrame,selectReferenceFrame}=await import('../src/adjudication/referenceFrame.js');
+ const frame=createReferenceFrame('scope',30,hash('runner-frame'),[],'2026-09-21T00:00:00.000Z');
+ const selected=selectReferenceFrame(frame,6,hash('runner-selection'));
+ f.cases.splice(0,f.cases.length,...sentinelCases('scope'),...selected.cases);
+ f.plan.population=frame.population;
+ f.plan.frameSelection={method:selected.method,frameHash:selected.frameHash,frameSize:selected.frameSize,availableSize:selected.availableSize,count:6,seed:selected.selectionSeed};
+ f.plan.cases=f.cases.map(c=>({baseId:c.baseId,packetHash:hash(c.packet),expected:c.expected,split:c.split as 'holdout'|'sentinel',exactHit:false,mechanical:false})) as typeof f.plan.cases;
+ const file=path.join(dir,'.court/evaluations/frames',hash(frame)+'.json');fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(frame));
+ const result=await f.run();fs.rmSync(file);
+ const calls=f.client.ask.mock.calls.length;
+ await resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg);
+ expect(f.client.ask).toHaveBeenCalledTimes(calls);
+ const manifestFile=path.join(result.directory,'manifest.json'),m=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
+ expect(m.frame).toEqual(frame);delete m.frame;fs.writeFileSync(manifestFile,JSON.stringify(m));
+ await expect(resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg)).rejects.toThrow('Frozen reference frame missing');
+});

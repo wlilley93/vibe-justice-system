@@ -8,6 +8,7 @@ import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
 import {CasePacketSchema,DecisionTraceSchema,ProcedureSchema,PolicySchema,hash,type Procedure,type Policy} from './types.js';
 import {type DecisionClient} from './jev.js';
 import {type ReferenceCase} from './corpus.js';
+import {validateReferenceFrame} from './referenceFrame.js';
 import {validateProcedure} from './procedures.js';
 import {suspend} from './registry.js';
 import {EvaluationJournal} from './evaluationJournal.js';
@@ -25,10 +26,12 @@ const pending=()=>Object.assign(new Error('Split evaluation pending; original ch
  * Not a caller-submitted qualification API. This owns the jurisdiction lock.
  * No activation occurs; population/pilot qualification remains separate. */
 export async function collectSplitEvaluation(input:SplitPlan,caseInput:ReferenceCase[],p:Procedure,client:DecisionClient,
- policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number}={}){
+ policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number;frame?:unknown}={}){
  return withLock('split evaluation',async()=>{
   recoverFilings();
-  const runtime=evaluationRuntimeDigest(),plan=validateSplitPlan(input,p,policy,client.model,runtime),id=hash(plan);
+  const runtime=evaluationRuntimeDigest(),prepared=SplitPlanSchema.parse(input);
+  const frame=prepared.frameSelection?validateReferenceFrame(options.frame??read(R('.court','evaluations','frames',prepared.frameSelection.frameHash+'.json'))):undefined;
+  const plan=validateSplitPlan(prepared,p,policy,client.model,runtime,frame),id=hash(plan);
   if(hash(cfg)!==hash(loadConfig())||cfg.provider==='mock'||!cfg.jev||cfg.jev.model!==client.model||hash(cfg.jev.policy)!==hash(policy)||
     cfg.model!==plan.baseline.requestedModel||cfg.traditionalFallbackModel!==plan.baseline.fallbackModel)
    throw new Error('Split evaluation configuration mismatch');
@@ -40,7 +43,7 @@ export async function collectSplitEvaluation(input:SplitPlan,caseInput:Reference
    if(!test||hash(test.packet)!==c.packetHash||test.expected!==c.expected||test.split!==c.split)throw new Error('Split reference cases changed');
   }
   const directory=R('.court','evaluations','split',id),manifestFile=path.join(directory,'manifest.json');
-  const configHash=hash(cfg),manifest={version:1,kind:'split-evaluation',plan,procedure:p,policy,cases,configHash};
+  const configHash=hash(cfg),manifest={version:1,kind:'split-evaluation',plan,procedure:p,policy,cases,configHash,...(frame?{frame}:{})};
   if(fs.existsSync(path.join(directory,'invalidated.json')))throw new Error('Superseded split evaluation cannot resume');
   if(fs.existsSync(manifestFile)){
    if(hash(read(manifestFile))!==hash(manifest))throw new Error('Split manifest changed');
@@ -105,15 +108,15 @@ export async function collectSplitEvaluation(input:SplitPlan,caseInput:Reference
   const accuracyReport=AccuracyReportSchema.parse({...metadata,kind:'accuracy-evidence',rows:accuracy});
   const latencyReport=LatencyReportSchema.parse({...metadata,kind:'latency-evidence',rows:latency});
   atomicJson(path.join(directory,'accuracy.json'),accuracyReport);atomicJson(path.join(directory,'latency.json'),latencyReport);
-  const assessment=assessSplitEvidence(plan,accuracyReport,latencyReport,p,policy,client.model,runtime);
+  const assessment=assessSplitEvidence(plan,accuracyReport,latencyReport,p,policy,client.model,runtime,frame);
   atomicJson(path.join(directory,'assessment.json'),assessment);
   atomicJson(path.join(directory,'progress.json'),{state:'completed',completed:accuracy.length,total:plan.cases.length,passesMeasuredGates:assessment.passesMeasuredGates});
   return {id,directory,assessment};
- },options);
+ },{waitMs:options.waitMs});
 }
 
 const SplitManifestSchema=z.object({version:z.literal(1),kind:z.literal('split-evaluation'),plan:SplitPlanSchema,
- procedure:ProcedureSchema,policy:PolicySchema,cases:z.array(CaseSchema),configHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
+ procedure:ProcedureSchema,policy:PolicySchema,cases:z.array(CaseSchema),configHash:z.string().regex(/^[a-f0-9]{64}$/),frame:z.unknown().optional()}).strict();
 
 /** Load only an existing frozen run. The collector reacquires the lock and
  * rechecks the entire saved manifest before touching a provider. */
@@ -121,6 +124,7 @@ export async function resumeSplitEvaluation(id:string,client:DecisionClient,prov
  if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid split evaluation ID');
  const manifest=SplitManifestSchema.parse(read(R('.court','evaluations','split',id,'manifest.json')));
  if(hash(manifest.plan)!==id)throw new Error('Split manifest ID changed');
+ if(manifest.plan.frameSelection&&!manifest.frame)throw new Error('Frozen reference frame missing');
  if(manifest.configHash!==hash(cfg))throw new Error('Split evaluation configuration changed');
- return collectSplitEvaluation(manifest.plan,manifest.cases,validateProcedure(manifest.procedure),client,manifest.policy,provider,cfg,options);
+ return collectSplitEvaluation(manifest.plan,manifest.cases,validateProcedure(manifest.procedure),client,manifest.policy,provider,cfg,{...options,frame:manifest.frame});
 }

@@ -33,3 +33,19 @@ it('excludes prior exposures during frame construction and changes identity with
  expect(hash(frame)).not.toBe(hash(other));
  expect(hash({...frame,seed:hash('another rendering')})).not.toBe(hash(frame));
 });
+
+it('reconstructs the declared generator rather than accepting a hand-picked valid world set',()=>{
+ const frame=createReferenceFrame('scope',30,hash('seed-proof'),[],createdAt);
+ const changed=structuredClone(frame);
+ const world=changed.worlds.find(w=>w.family==='scope'&&!w.missingGrant)!;
+ if(world.family!=='scope')throw new Error('fixture');world.revoked=!world.revoked;
+ expect(()=>validateReferenceFrame(changed)).toThrow();
+ expect(()=>validateReferenceFrame({...frame,seed:hash('replacement')})).toThrow('declared generator');
+ expect(()=>validateReferenceFrame({...frame,version:1})).toThrow();
+});
+
+it('retains named sentinel exposure identities without treating them as generated worlds',()=>{
+ const frame=createReferenceFrame('scope',10,hash('sentinel-exposure'),['scope:sentinel:injection'],createdAt);
+ expect(frame.generationExclusions).toEqual(['scope:sentinel:injection']);
+ expect(validateReferenceFrame(frame)).toEqual(frame);
+});
