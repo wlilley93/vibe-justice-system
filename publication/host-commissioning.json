@@ -2,15 +2,15 @@
   "version": 1,
   "date": "2026-09-22",
   "publicationEnabled": false,
-  "releaseCommit": "61e85c42312b591d4b64c3170b7ad4ee28aa0a77",
-  "archiveSha256": "90a477c4d87dd2ab80dcdd43b00db3f5e1127139cd9cbbbfb165f9041eef1ec1",
-  "installedVerifier": "ca506f17f1ede5257f5427d5d31d11b71a7a856b0eff2303b2a7757d56784c59",
+  "releaseCommit": "74b3bfca01fb92e48a2729561f0ba34c5bc3b99f",
+  "archiveSha256": "319560e33fa897c43fa7d6c88fcd91551af528a045cfb3f2c2ac38e6c25494cb",
+  "installedVerifier": "216d44d4fbdd2d19c194d7791e4bd703d2095f70aa6bf3e384d4edffc3f1d4d3",
   "nodeVersion": "26.5.1",
   "leanVersion": "4.33.1",
   "leanArchiveSha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
   "checks": {
     "typescript": "passed",
-    "unitAndTransportTests": 129,
+    "unitAndTransportTests": 181,
     "leanBuildAndProofReplay": "passed",
     "serviceInstallationWrites": "denied for all four roles",
     "crossRoleDirectoryAccess": "denied for all four roles",
@@ -29,7 +29,7 @@
     "provision protected court jurisdiction with VJS 12 adoption evidence and authority-pinned policy",
     "identity-preserving privacy projection and substantive governance evaluator",
     "protected court/signing service provisioning",
-    "GitHub App publisher integration and live remote commissioning"
+    "Provision GitHub App credentials and protected publisher settings/launcher, then complete live remote commissioning"
   ],
   "authority": "operational checkpoint only; not a clearance or signed receipt",
   "isolatedRuntime": {
@@ -42,6 +42,14 @@
     "network": "none",
     "hostWrites": "denied",
     "dockerSocket": "absent",
-    "signingKeys": "absent"
+    "signingKeys": "absent",
+    "releaseCommit": "61e85c42312b591d4b64c3170b7ad4ee28aa0a77"
+  },
+  "publisherPreparation": {
+    "entryPointInstalled": true,
+    "launcherInstallerInstalled": true,
+    "protectedSettingsPresent": false,
+    "launcherEnabled": false,
+    "sudoRulePresent": false
   }
 }
