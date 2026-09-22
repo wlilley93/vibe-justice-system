@@ -14,8 +14,11 @@ Missing values remain missing. `ask` is exact lookup; `search` is discovery only
 
 Generated keys hash canonical substantive inputs, jurisdiction and applicable authority.
 Matter labels, resubmission IDs, model versions and scheduling do not change identity.
-An explicit key with a recorded structured packet cannot be reused with different inputs;
-use a distinct question or appeal. Old explicit-key precedents retain their lookup behavior.
+A structured explicit key is durably bound before model calls, including submissions that
+remain pending or request evidence. An unchanged retry can use that key; changed substantive
+inputs require a distinct or derived key, or the appeal path for an existing ruling. Key
+reservations stay in ignored private runtime storage. Old unbound explicit-key precedents
+retain their lookup behavior.
 
 ## Execution
 
@@ -124,8 +127,11 @@ Judgment reasons are templates over active findings and applicable rules, not in
 accounts of hidden model reasoning. Full records stay in ignored `.court/` storage.
 
 An evidence request returns `needs_evidence`, `verified: false`, exit 7. One resubmission is
-allowed using `resubmissionOf`; unresolved resubmission refers automatically. A provider or
-kernel failure returns `pending`, `verified: false`, exit 8. A negative merits ruling is a
+allowed using `resubmissionOf`; unresolved resubmission refers automatically. When supplying
+new evidence for an explicitly keyed submission, omit the key to derive a new one, or provide
+a distinct key, while retaining `resubmissionOf`. A provider or kernel failure returns
+`pending`, `verified: false`, exit 8. This also applies to appeals; a failed overturn leaves
+the original ruling on record. A negative merits ruling is a
 successful execution. JSON retains the existing envelope. No provisional ruling is reported
 as verified. A prepared filing journal rolls back on the next locked mutation; reads reject
 incomplete filings. Payloads are prepared before citation allocation and writes are flushed

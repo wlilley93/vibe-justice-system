@@ -209,7 +209,9 @@ It uses live models and verified filing in disposable jurisdictions; it may be c
 Use `procedures resume <workflow-id>` after interruption to preserve the same samples. Unit tests use scripted responses and cannot activate live procedures.
 
 `needs_evidence` (exit 7) permits one resubmission with the returned `resubmissionOf` ID.
-`pending` (exit 8) means no verified ruling or permission. A negative merits ruling still
+Changed evidence requires a new derived or explicit key; pending submissions already bind
+their explicit keys. `pending` (exit 8), including failed appeals, means no new verified
+ruling or permission. A negative merits ruling still
 exits successfully. Private evidence and traces remain in ignored `.court/` storage and
 must be retained for appeals. See [VJS.md](VJS.md) for the full V3 execution, refinement,
 qualification and recovery protocol.
