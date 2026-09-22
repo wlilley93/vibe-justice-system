@@ -211,3 +211,10 @@ be costly. Unit tests use scripted responses and cannot activate live procedures
 exits successfully. Private evidence and traces remain in ignored `.court/` storage and
 must be retained for appeals. See [VJS.md](VJS.md) for the full V3 execution, refinement,
 qualification and recovery protocol.
+
+## Publication enforcement status
+
+Canonical publication is currently frozen while the V2→V3 enforcement gap is repaired.
+The new signed-permit receiver is tested with real Git transport and Lean, but is **not
+an installed GitHub publisher**. See [PUBLICATION.md](PUBLICATION.md) for containment,
+trust boundaries, migration gaps and the conditions required before activation.

@@ -1,0 +1,122 @@
+# Canonical publication recovery
+
+Canonical publication is **disabled**, not certified safe. GitHub ruleset `23802409`
+blocks creation, updates, deletion and non-fast-forward changes on `main`, `canon`, and
+`vjs-canonical`, with no bypass actors. GitHub's default branch is `main`; local `canon`
+is not a synonym for the remote default. A disposable branch under the same ruleset
+rejected an authenticated owner update, and its ref remained unchanged. The probe was
+removed. No canonical ref was moved by the test.
+
+Repository administrators can edit GitHub policy. A local hook can be bypassed. Neither
+is an absolute defense against the administrator controlling the trust boundary.
+The threat model here is unauthorized changes by ordinary contributors, coding agents,
+candidate code and candidate workflows, with the publisher administrator trusted.
+
+## What was lost
+
+The 2026-08-23 V3 migration (`821aee2`) replaced the V2 operational machinery with a
+narrower change gate and a pre-commit installer. The 2026-09-01 CI update (`9d46f22`)
+removed permit, operational governance and privacy checks. Proof replay remained,
+but publication authorization was absent from the proved gate's input vocabulary.
+Historical GitHub protection settings have not been established.
+
+`publication/migration-inventory.json` records each recovered requirement and its
+current status. Pending requirements are not deemed equivalent or grandfathered in.
+The existing private denylist audit found 18 matches in the current tracked tree;
+these need classification. The hashed register remains private. Do not publish it,
+waive findings, or rewrite public history as part of an installation shortcut.
+
+## New protocol
+
+`lean/Vjs/Publication.lean` defines the executable admission function and proves that
+missing permits and invalid signatures deny admission and that an admitted permit binds
+to the exact requested update. The TypeScript bridge obtains the verdict from Lean;
+there is no alternate TypeScript allow implementation.
+
+An Ed25519-signed permit binds:
+
+- repository identity and complete destination ref;
+- expected old commit, proposed commit and proposed tree;
+- policy-content digest and installed-verifier digest;
+- issuance/expiry times and a random, one-use permit ID;
+- a separately signed court receipt for an already verified ruling;
+- a separately signed receipt covering TypeScript, tests, Lean, proof replay,
+  governance, privacy boundary and enforcement checks.
+
+Court, checks and permit issuer use distinct keys and roles. Candidate-supplied JSON,
+raw model approval and a GitHub check with a matching display name are insufficient.
+The trusted receipt producers must observe verification themselves. The receipt schema
+is an attestation interface; it does not magically make an untrusted signer trustworthy.
+
+The protected policy pins public keys, roles, refs, repository and maximum lifetime.
+Its digest is recomputed on issuance and admission. The installation digest covers the
+executing publication modules, Node version, Lean source, compiled publication proof,
+Lake configuration, dependency manifest and toolchain pin. The supervisor still must
+protect the installation, runtime dependencies, clock, state and private keys. Hashing
+mutable code is not a substitute for that operating-system boundary.
+
+## Receive enforcement
+
+`src/publication/receive.ts` is a server-side pre-receive entry point. It reads the old
+and new object IDs from Git, resolves the tree from received objects, confirms the current
+ref and fast-forward relation, and invokes the trusted installed Lean checker. It never
+loads candidate configuration, executes candidate code or obtains authority from a file
+inside the incoming tree. Git quarantine variables remain available to Git but are
+removed before Lake runs.
+
+Canonical creation/deletion and multi-ref publication are denied by this protocol.
+They require a separate controlled initialization/migration procedure. An accepted permit
+is durably consumed before Git updates the ref. If the receive subsequently fails, the
+permit is burned; an automated issuer must supply a fresh one. Revoked or used IDs deny
+admission. Concurrent/abandoned authorization locks fail closed; a trusted supervisor may
+recover a lock only after confirming that no receiver is active. Git enforces the final
+compare-and-swap against the old ref, protecting the interval after verification.
+
+The hook accepts a base64url JSON envelope via `git push -o vjs-permit=...`. Client-side
+`--no-verify` cannot bypass a server-side hook. The end-to-end tests use real Git push,
+a disposable bare remote, signed fixture receipts and the actual Lean decision function.
+They cover both valid admission and rejection, not only command exit codes on a mock.
+
+## Tools and deployment
+
+Build with `npm run build` and `(cd lean && lake build && lake env leanchecker Vjs)`.
+The privileged tools are separate from ordinary court calls:
+
+```sh
+node dist/publication/cli.js fingerprint /protected/policy.json
+node dist/publication/cli.js issue /protected/policy.json update.json court.json checks.json \
+  --key-id issuer --private-key /protected/issuer.pem
+node dist/publication/cli.js verify /protected/policy.json update.json permit.json
+node dist/publication/cli.js revoke /protected/policy.json PERMIT_ID
+```
+
+`verify` is diagnostic and never authorizes a push: its request comes from a caller.
+Only the receiver derives Git facts and consumes authorization. Install a pre-receive
+hook that invokes an absolute, protected Node executable and the installed
+`dist/publication/receive.js /protected/policy.json`. Enable Git's push-options support
+on that server. Keep the state directory outside the candidate repository and back it up.
+
+GitHub.com does not expose custom repository pre-receive hooks. Therefore these tests do
+**not** establish that GitHub is running the new verifier. GitHub remains frozen. To
+commission autonomous GitHub publication, an isolated publisher must own the only bypass
+identity (a dedicated GitHub App), verify the same protocol, and perform an atomic guarded
+ref update. Candidate jobs must have no access to its credentials or trusted receipts.
+Do not enable a generic Actions, administrator or all-deploy-keys bypass. Retain independent
+no-deletion/no-force-push rules without bypass. The GitHub publisher integration and its
+live successful-admission test remain deployment work, not completed functionality.
+
+The available Balmoral SSH account is currently an unprivileged `cell` context without
+service administration. No protected publisher or live signing key was provisioned there.
+A protected service account or GitHub App is required before commissioning can proceed.
+No human adjudication/approval step is introduced; operational credentials and host isolation
+are deployment prerequisites, not court decisions.
+
+## Activation criteria
+
+Keep containment until the isolated publisher, trusted receipt producers and GitHub
+integration are deployed; the migration inventory's unresolved requirements are settled;
+the boundary audit is resolved; and real remote tests demonstrate all negative cases plus
+one exact authorized update. Verify that a candidate editing its tests, policy, checker or
+workflow cannot supply its own clearance. Verify missing tools, credentials and unavailable
+services deny publication. Record the protected versions and evidence before enabling the
+sole publisher identity. No green CI badge or local merge substitutes for these checks.

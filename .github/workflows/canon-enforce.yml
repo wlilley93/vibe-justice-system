@@ -1,4 +1,4 @@
-# VJS v3 verification: TypeScript court plus Lean statute book
+# Candidate verification only. This workflow cannot authorize canonical publication.
 name: verify
 
 on:
@@ -13,19 +13,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: actions/setup-node@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Build the TypeScript court
         run: npm run build
-      - name: Run the court tests
-        run: npm test
       - name: Build the Lean statute book
-        uses: leanprover/lean-action@v1
+        uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
         with:
           lake-package-directory: lean
       - name: Replay the Lean proof terms
         working-directory: lean
         run: lake env leanchecker Vjs
+      - name: Court and publication enforcement tests (Lean required)
+        run: npm test
+        env:
+          VJS_REQUIRE_PUBLICATION_TESTS: '1'
+      - name: Change gate against the exact event base
+        run: node scripts/ci-change-gate.mjs
+        env:
+          VJS_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

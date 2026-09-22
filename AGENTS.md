@@ -42,3 +42,11 @@ completion; `scripts/preci.sh` runs the current local checks.
 The authority hierarchy remains the enacted VPS book and VJS court hierarchy:
 first instance, appeals court, supreme court. Jev adds no rank. Earlier V2 documents are
 historical; see `VJS.md` for the implemented V3 protocol.
+
+## Publication containment
+
+A change-gate `ALLOW`, successful proof replay, user request to merge, or green candidate
+CI does not constitute a publication permit. Canonical GitHub refs are frozen. Follow
+`PUBLICATION.md` and the migration inventory; do not remove containment or grant bypass
+merely to publish a repair. A protected automated publisher and end-to-end remote tests
+must be commissioned before canonical publication resumes. Local merging does not publish.

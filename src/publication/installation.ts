@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { digestOf } from './permit.js';
+
+/** Pin the installed verifier and its compiled proof artifact, not a mutable alias.
+ * The service account/host must protect this installation and the policy file. */
+export function installationDigest(leanDirectory:string):string {
+  const here=path.dirname(fileURLToPath(import.meta.url));
+  const sourceMode=import.meta.url.endsWith('.ts');
+  const files=['permit','kernel','installation','receive','state','cli'].map(n=>[n,fs.readFileSync(path.join(here,n+(sourceMode?'.ts':'.js'))).toString('base64')]);
+  for(const f of ['Vjs/Publication.lean','.lake/build/lib/lean/Vjs/Publication.olean','lakefile.toml','lake-manifest.json','lean-toolchain'])
+    files.push([f,fs.readFileSync(path.join(leanDirectory,f)).toString('base64')]);
+  return digestOf({files,node:process.versions.node});
+}
