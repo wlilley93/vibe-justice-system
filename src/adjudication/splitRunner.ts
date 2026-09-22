@@ -7,13 +7,13 @@ import {atomicJson,recoverFilings} from '../court/transaction.js';
 import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
 import {CasePacketSchema,DecisionTraceSchema,ProcedureSchema,PolicySchema,hash,type Procedure,type Policy} from './types.js';
 import {type DecisionClient} from './jev.js';
-import {type ReferenceCase} from './corpus.js';
-import {validateReferenceFrame} from './referenceFrame.js';
+import {sentinelCases,type ReferenceCase} from './corpus.js';
+import {validateReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
 import {validateProcedure} from './procedures.js';
 import {suspend} from './registry.js';
 import {EvaluationJournal} from './evaluationJournal.js';
 import {evaluateDecision,benchmarkCase} from './evaluation.js';
-import {evaluationRuntimeDigest} from './evaluationRun.js';
+import {evaluationRuntimeDigest,previouslyExposedBases} from './evaluationRun.js';
 import {EvaluationRowSchema} from './qualification.js';
 import {SplitPlanSchema,AccuracyRowSchema,AccuracyReportSchema,LatencyReportSchema,validateSplitPlan,latencySample,assessSplitEvidence,type SplitPlan} from './splitEvaluation.js';
 
@@ -26,7 +26,7 @@ const pending=()=>Object.assign(new Error('Split evaluation pending; original ch
  * Not a caller-submitted qualification API. This owns the jurisdiction lock.
  * No activation occurs; population/pilot qualification remains separate. */
 export async function collectSplitEvaluation(input:SplitPlan,caseInput:ReferenceCase[],p:Procedure,client:DecisionClient,
- policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number;frame?:unknown}={}){
+ policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number;frame?:unknown;startOnly?:boolean}={}){
  return withLock('split evaluation',async()=>{
   recoverFilings();
   const runtime=evaluationRuntimeDigest(),prepared=SplitPlanSchema.parse(input);
@@ -44,6 +44,12 @@ export async function collectSplitEvaluation(input:SplitPlan,caseInput:Reference
   }
   const directory=R('.court','evaluations','split',id),manifestFile=path.join(directory,'manifest.json');
   const configHash=hash(cfg),manifest={version:1,kind:'split-evaluation',plan,procedure:p,policy,cases,configHash,...(frame?{frame}:{})};
+  if(options.startOnly){
+   if(!frame)throw new Error('New split evaluations require a reference frame');
+   if(fs.existsSync(manifestFile))throw new Error('Split evaluation already exists; use resume-split');
+   const excluded=new Set(plan.excludedBases);
+   if(previouslyExposedBases().some(base=>!excluded.has(base)))throw new Error('Split plan omits prior exposure exclusions');
+  }
   if(fs.existsSync(path.join(directory,'invalidated.json')))throw new Error('Superseded split evaluation cannot resume');
   if(fs.existsSync(manifestFile)){
    if(hash(read(manifestFile))!==hash(manifest))throw new Error('Split manifest changed');
@@ -127,4 +133,17 @@ export async function resumeSplitEvaluation(id:string,client:DecisionClient,prov
  if(manifest.plan.frameSelection&&!manifest.frame)throw new Error('Frozen reference frame missing');
  if(manifest.configHash!==hash(cfg))throw new Error('Split evaluation configuration changed');
  return collectSplitEvaluation(manifest.plan,manifest.cases,validateProcedure(manifest.procedure),client,manifest.policy,provider,cfg,{...options,frame:manifest.frame});
+}
+
+/** Start only a frame-backed plan; reconstruct packets and labels internally.
+ * Exposure checks and reservation happen together under the collector's lock.
+ * A passing measured assessment still does not authorize activation. */
+export async function startSplitEvaluation(input:unknown,frameInput:unknown,p:Procedure,client:DecisionClient,
+ provider:LLMProvider,cfg:Config,options:{waitMs?:number}={}){
+ const plan=SplitPlanSchema.parse(input),frame=validateReferenceFrame(frameInput);
+ if(!plan.frameSelection)throw new Error('New split evaluations require a reference frame');
+ if(!cfg.jev)throw new Error('Configure jev before evaluation');
+ const selected=selectReferenceFrame(frame,plan.frameSelection.count,plan.frameSelection.seed,plan.excludedBases);
+ const cases=[...sentinelCases(p.family),...selected.cases];
+ return collectSplitEvaluation(plan,cases,validateProcedure(p),client,cfg.jev.policy,provider,cfg,{...options,frame,startOnly:true});
 }

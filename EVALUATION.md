@@ -22,8 +22,15 @@ the frame so recovery does not depend on a mutable external file. Older unbound
 split plans remain measurable development artifacts, not frame-backed evidence.
 Neither report format is accepted by the current activation registry.
 
-Starting a new split qualification through the CLI, pilot sizing, deployment
-scope and automatic activation integration remain outstanding.
+`procedures start-split <id> --version <n> --plan <plan.json> --frame <frame.json>`
+starts a frozen frame-backed collection. It reconstructs packets internally,
+checks all prior exposure exclusions under the same lock as reservation, and
+rejects an existing run rather than restarting it. Use `resume-split` after an
+interruption. Both commands preserve private checkpoints and report measured
+gates only; neither activates a procedure.
+
+Automatic plan preparation, pilot sizing, deployment scope and automatic
+activation integration remain outstanding.
 
 ## Separate the evidence
 

@@ -12,7 +12,7 @@ import {SplitPlanSchema,latencySample} from '../src/adjudication/splitEvaluation
 import {loadConfig} from '../src/llm/provider.js';
 import {evaluateDecision,benchmarkCase} from '../src/adjudication/evaluation.js';
 import {evaluationRuntimeDigest,previouslyExposedBases} from '../src/adjudication/evaluationRun.js';
-import {collectSplitEvaluation,resumeSplitEvaluation} from '../src/adjudication/splitRunner.js';
+import {collectSplitEvaluation,resumeSplitEvaluation,startSplitEvaluation} from '../src/adjudication/splitRunner.js';
 vi.mock('../src/adjudication/evaluation.js',()=>({evaluateDecision:vi.fn(),benchmarkCase:vi.fn()}));
 vi.mock('../src/adjudication/evaluationRun.js',async original=>({...await original<typeof import('../src/adjudication/evaluationRun.js')>(),evaluationRuntimeDigest:vi.fn(()=> '1'.repeat(64))}));
 let dir:string,old:string;
@@ -137,4 +137,39 @@ it('snapshots a validated reference frame and resumes after the original frame f
  const manifestFile=path.join(result.directory,'manifest.json'),m=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
  expect(m.frame).toEqual(frame);delete m.frame;fs.writeFileSync(manifestFile,JSON.stringify(m));
  await expect(resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg)).rejects.toThrow('Frozen reference frame missing');
+});
+
+async function startFixture(){
+ const f=fixture();
+ const {createReferenceFrame,selectReferenceFrame}=await import('../src/adjudication/referenceFrame.js');
+ const frame=createReferenceFrame('scope',30,hash('start-frame'),[],'2026-09-21T00:00:00.000Z');
+ const selected=selectReferenceFrame(frame,6,hash('start-selection'));
+ f.cases.splice(0,f.cases.length,...sentinelCases('scope'),...selected.cases);
+ f.plan.population=frame.population;
+ f.plan.frameSelection={method:selected.method,frameHash:selected.frameHash,frameSize:selected.frameSize,availableSize:selected.availableSize,count:6,seed:selected.selectionSeed};
+ f.plan.cases=f.cases.map(c=>({baseId:c.baseId,packetHash:hash(c.packet),expected:c.expected,split:c.split as 'holdout'|'sentinel',exactHit:false,mechanical:false}));
+ return {...f,frame,start:()=>startSplitEvaluation(f.plan,frame,f.p,f.client,f.provider,f.cfg)};
+}
+it('starts a frame-backed plan under one lock and requires resume for existing runs',async()=>{
+ const f=await startFixture(),result=await f.start(),calls=f.client.ask.mock.calls.length;
+ expect(result.id).toBe(hash(f.plan));expect(benchmarkCase).toHaveBeenCalledTimes(2);
+ await expect(f.start()).rejects.toThrow('already exists');
+ await resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg);
+ expect(f.client.ask).toHaveBeenCalledTimes(calls);
+});
+it('rejects omitted exposure history before a new run reserves cases or calls models',async()=>{
+ const f=await startFixture();
+ const file=path.join(dir,'.court/evaluations/diagnostics/prior.json');
+ fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify({rows:[{baseId:'previous-development-case'}]}));
+ await expect(f.start()).rejects.toThrow('prior exposure');
+ expect(f.client.ask).not.toHaveBeenCalled();expect(benchmarkCase).not.toHaveBeenCalled();
+ expect(fs.existsSync(path.join(dir,'.court/evaluations/split',hash(f.plan),'manifest.json'))).toBe(false);
+});
+it('does not accept unbound plans or caller-edited reference labels at launch',async()=>{
+ const f=await startFixture();
+ f.plan.cases[6].expected='refer';
+ await expect(f.start()).rejects.toThrow('reference labels');
+ delete f.plan.frameSelection;
+ await expect(f.start()).rejects.toThrow('require a reference frame');
+ expect(f.client.ask).not.toHaveBeenCalled();expect(benchmarkCase).not.toHaveBeenCalled();
 });

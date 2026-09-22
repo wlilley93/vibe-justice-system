@@ -214,6 +214,23 @@ procedures.command('resume <evaluation>').action(mutating('procedures resume',as
   const result=await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
   finish('procedures resume',{result});
 }));
+procedures.command('start-split <id>').description('Collect a frozen frame-backed split plan; does not activate procedures')
+ .option('--version <n>','candidate version','1').requiredOption('--plan <file>','frozen split plan')
+ .requiredOption('--frame <file>','reference frame bound by the plan')
+ .action(async(id:string,o:any)=>{
+  try{
+   const {readProcedure}=await import('./adjudication/registry.js');
+   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+   if(!cfg.jev)throw new Error('Configure jev before evaluation');
+   const {jevClient}=await import('./adjudication/jev.js');
+   const {startSplitEvaluation}=await import('./adjudication/splitRunner.js');
+   const plan=JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.plan),'utf8'));
+   const frame=JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.frame),'utf8'));
+   const result=await startSplitEvaluation(plan,frame,readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),await getProvider(cfg),cfg,
+    {waitMs:Number(program.opts().wait??0)*1000});
+   say('Split evidence collected; no activation');finish('procedures start-split',{result});
+  }catch(e){die(e);}
+ });
 procedures.command('resume-split <evaluation>').description('Resume existing frozen split evidence; does not activate procedures')
  .action(async(id:string)=>{
   try{
