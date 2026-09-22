@@ -60,10 +60,11 @@ export async function prepareSplitEvaluation(input:Procedure,provider:LLMProvide
   if(priorBaseline&&hash(priorBaseline)!==hash(baseline))throw new Error('Timing pilot baseline drift');
   if(evaluationRuntimeDigest()!==runtime||hash(cfg)!==hash(loadConfig()))throw new Error('Evaluation inputs changed during preparation');
   const excludedBases=previouslyExposedBases(),random=()=>crypto.randomBytes(32).toString('hex');
-  const frame=createReferenceFrame(p.family,Math.min(10000,Math.max(count+1,count*2)),random(),excludedBases);
+  const frame=createReferenceFrame(p.family,Math.min(10000,count+Math.max(64,Math.ceil(count*.1))),random(),excludedBases);
   const selected=selectReferenceFrame(frame,count,random(),excludedBases),cases=[...sentinelCases(p.family),...selected.cases];
   const plan=SplitPlanSchema.parse({version:1,kind:'split-evaluation-plan',binding:binding(p,jev.policy,jev.model),procedureHash:hash(p),model:jev.model,runtime,
    population:frame.population,baseline,frozenAt:new Date().toISOString(),excludedBases,
+   ...(options.pilot?{pilotEvidence:{id:options.pilot,evidenceHash:pilotDigest}}:{}),
    frameSelection:{method:selected.method,frameHash:selected.frameHash,frameSize:selected.frameSize,availableSize:selected.availableSize,count,seed:selected.selectionSeed},
    cases:cases.map(c=>({baseId:c.baseId,packetHash:hash(c.packet),expected:c.expected,split:c.split,exactHit:false,mechanical:false})),
    latency:{seed:random(),count:latencyCount,pilotDigest,rationale}});

@@ -1,3 +1,4 @@
+import {splitReportFor,fixtureRuntime} from './helpers/splitQualification.js';
 import { describe,it,expect,beforeEach,afterEach,vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +12,7 @@ import { adjudicate,identify } from '../src/adjudication/coordinator.js';
 import { fileRuling,lookup } from '../src/court/store.js';
 import { loadConfig } from '../src/llm/provider.js';
 import { assessReport,upperErrorBound,type EvaluationReport } from '../src/adjudication/qualification.js';
-import { activate,activeProcedure,saveCandidate,suspend } from '../src/adjudication/registry.js';
+import { activate as activateLegacy,activateSplit,activeProcedure,saveCandidate,suspend } from '../src/adjudication/registry.js';
 import { sentinelCases,sentinelIds } from '../src/adjudication/corpus.js';
 
 import {outcomeAtThreshold} from '../src/adjudication/development.js';
@@ -248,20 +249,26 @@ describe('qualification and registry',()=>{
     const p=seed('completion'),r=reportFor(p);r.rows=r.rows.filter((_,i)=>i<20||i>=600);
     expect(assessReport(r,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
   });
+  it('retains legacy reports as development evidence without granting activation',()=>{
+    const p=seed('completion');expect(activateLegacy(p,DEFAULT_POLICY,'jev-1.13.0',reportFor(p)).qualified).toBe(false);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+  });
   it('automatically activates a qualifying version and suspends on a sentinel failure',()=>{
-    const p=seed('completion');expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',reportFor(p)).qualified).toBe(true);
+    const p=seed('completion');expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','different-baseline')).toBeNull();
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-latest','fixture-baseline-1')).toBeNull();
     suspend('completion','unrelated candidate failure','different-binding');
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')?.version).toBe(p.version);
     suspend('completion','sentinel failure');expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(false);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
   });
   it('invalidates activation when the measured fallback prompt changes or disappears',()=>{
     const prompt=path.join(root,'prompts','judge-first-instance.md');
     fs.mkdirSync(path.dirname(prompt));fs.writeFileSync(prompt,'Original measured fallback prompt');
     const p=seed('completion'),report=reportFor(p);
-    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
     fs.writeFileSync(prompt,'Different fallback instructions');
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
@@ -271,7 +278,7 @@ describe('qualification and registry',()=>{
   });
   it('invalidates activation when fallback execution settings change',()=>{
     const p=seed('completion'),report=reportFor(p),file=path.join(root,'vjs.config.json');
-    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
     const cfg=JSON.parse(fs.readFileSync(file,'utf8'));
     fs.writeFileSync(file,JSON.stringify({...cfg,maxJsonRepairs:2}));
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
@@ -279,7 +286,7 @@ describe('qualification and registry',()=>{
   });
   it('invalidates activation when an explicit baseline fallback policy is added or changed',()=>{
     const p=seed('completion'),report=reportFor(p),file=path.join(root,'vjs.config.json');
-    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
     const cfg=JSON.parse(fs.readFileSync(file,'utf8'));
     fs.writeFileSync(file,JSON.stringify({...cfg,provider:'cli',traditionalFallbackModel:'claude-opus-4-8'}));
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
@@ -290,7 +297,7 @@ describe('qualification and registry',()=>{
   });
   it('requires fresh qualification for shared-state referral encoding',()=>{
     const p=seed('completion'),report=reportFor(p);
-    expect(activate(p,DEFAULT_POLICY,'jev-1.13.0',report).qualified).toBe(true);
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
     const compactPolicy={...DEFAULT_POLICY,referralTraceEncoding:'shared-state-v1' as const};
     expect(activeProcedure('completion',compactPolicy,'jev-1.13.0','fixture-baseline-1')).toBeNull();
     expect(assessReport(report,p,compactPolicy,'jev-1.13.0').qualified).toBe(false);

@@ -10,7 +10,8 @@ import {type DecisionClient} from './jev.js';
 import {sentinelCases,type ReferenceCase} from './corpus.js';
 import {validateReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
 import {validateProcedure} from './procedures.js';
-import {suspend} from './registry.js';
+import {suspend,activateSplit} from './registry.js';
+import {SplitSnapshotSchema,SplitQualificationSchema,qualificationScope,qualificationEvidenceHash,assessSplitQualification,type SplitQualification} from './splitQualification.js';
 import {EvaluationJournal} from './evaluationJournal.js';
 import {evaluateDecision,benchmarkCase} from './evaluation.js';
 import {evaluationRuntimeDigest,previouslyExposedBases} from './evaluationRun.js';
@@ -24,7 +25,7 @@ const pending=()=>Object.assign(new Error('Split evaluation pending; original ch
 
 /** Internal collector: reference cases must come from the court's evaluator.
  * Not a caller-submitted qualification API. This owns the jurisdiction lock.
- * No activation occurs; population/pilot qualification remains separate. */
+ * Only pilot-backed qualification plans can activate through the registry. */
 export async function collectSplitEvaluation(input:SplitPlan,caseInput:ReferenceCase[],p:Procedure,client:DecisionClient,
  policy:Policy,provider:LLMProvider,cfg:Config,options:{waitMs?:number;frame?:unknown;startOnly?:boolean}={}){
  return withLock('split evaluation',async()=>{
@@ -115,9 +116,44 @@ export async function collectSplitEvaluation(input:SplitPlan,caseInput:Reference
   const latencyReport=LatencyReportSchema.parse({...metadata,kind:'latency-evidence',rows:latency});
   atomicJson(path.join(directory,'accuracy.json'),accuracyReport);atomicJson(path.join(directory,'latency.json'),latencyReport);
   const assessment=assessSplitEvidence(plan,accuracyReport,latencyReport,p,policy,client.model,runtime,frame);
+  let qualification:ReturnType<typeof assessSplitQualification>|undefined;
+  if(plan.pilotEvidence)qualification={...assessment,qualified:false,scope:qualificationScope(p)};
+  if(plan.pilotEvidence&&assessment.passesMeasuredGates&&!fs.existsSync(path.join(directory,'invalidated.json'))){
+   const pilotDirectory=R('.court','evaluations','split',plan.pilotEvidence.id);
+   if(fs.existsSync(path.join(pilotDirectory,'invalidated.json')))throw new Error('Qualification pilot was invalidated');
+   const pilotManifest=read(path.join(pilotDirectory,'manifest.json'));
+   const pilot=SplitSnapshotSchema.parse({plan:pilotManifest.plan,frame:pilotManifest.frame,
+    accuracy:read(path.join(pilotDirectory,'accuracy.json')),latency:read(path.join(pilotDirectory,'latency.json'))});
+   ensureFrozen();
+   const evidence:SplitQualification={version:3,kind:'split-qualification',scope:qualificationScope(p),
+    evaluation:{plan,frame,accuracy:accuracyReport,latency:latencyReport},pilot,verification:[]};
+   const evidenceHash=qualificationEvidenceHash(evidence),evidenceFile=path.join(directory,'serving-evidence.json');
+   atomicJson(evidenceFile,evidence);
+   // Serving revalidates the full evidence. Charge that work to every paired
+   // Jev timing rather than treating registry validation as free. Recovery
+   // preserves completed measurements instead of retrying for faster samples.
+   for(const row of latencyReport.rows){
+    const file=path.join(directory,'verification',hash(row.baseId)+'.json');
+    let timing;
+    if(fs.existsSync(file))timing=read(file);
+    else{
+     const start=performance.now();
+     const snapshot=SplitQualificationSchema.parse(read(evidenceFile));
+     if(qualificationEvidenceHash(snapshot)!==evidenceHash)throw new Error('Serving evidence changed');
+     assessSplitQualification(snapshot,p,policy,client.model,runtime);
+     timing={baseId:row.baseId,evidenceHash,ms:performance.now()-start};
+     atomicJson(file,timing);
+    }
+    const verified=SplitQualificationSchema.shape.verification.element.parse(timing);
+    if(verified.baseId!==row.baseId||verified.evidenceHash!==evidenceHash)throw new Error('Serving timing changed');
+    evidence.verification.push(verified);ensureFrozen();
+   }
+   qualification=activateSplit(p,policy,client.model,evidence,runtime);
+   atomicJson(path.join(directory,'qualification.json'),qualification);
+  }
   atomicJson(path.join(directory,'assessment.json'),assessment);
   atomicJson(path.join(directory,'progress.json'),{state:'completed',completed:accuracy.length,total:plan.cases.length,passesMeasuredGates:assessment.passesMeasuredGates});
-  return {id,directory,assessment};
+  return {id,directory,assessment,...(qualification?{qualification}:{})};
  },{waitMs:options.waitMs});
 }
 
@@ -137,7 +173,7 @@ export async function resumeSplitEvaluation(id:string,client:DecisionClient,prov
 
 /** Start only a frame-backed plan; reconstruct packets and labels internally.
  * Exposure checks and reservation happen together under the collector's lock.
- * A passing measured assessment still does not authorize activation. */
+ * Pilot evidence is required for qualification and automatic activation. */
 export async function startSplitEvaluation(input:unknown,frameInput:unknown,p:Procedure,client:DecisionClient,
  provider:LLMProvider,cfg:Config,options:{waitMs?:number}={}){
  const plan=SplitPlanSchema.parse(input),frame=validateReferenceFrame(frameInput);

@@ -173,3 +173,32 @@ it('does not accept unbound plans or caller-edited reference labels at launch',a
  await expect(f.start()).rejects.toThrow('require a reference frame');
  expect(f.client.ask).not.toHaveBeenCalled();expect(benchmarkCase).not.toHaveBeenCalled();
 });
+
+it('collects serving verification checkpoints and invokes automatic activation only for pilot-backed runs',async()=>{
+ // Component test: statistical rejection cases are covered separately by the
+ // real split-qualification suite. Here isolate collection/recovery/activation.
+ const evidenceModule=await import('../src/adjudication/splitEvaluation.js');
+ const qualificationModule=await import('../src/adjudication/splitQualification.js');
+ const measured={passesMeasuredGates:true,reasons:[],coverage:1,perOutcome:[],jevP95:20,traditionalP95:100};
+ const evidenceSpy=vi.spyOn(evidenceModule,'assessSplitEvidence').mockReturnValue(measured);
+ const qualificationSpy=vi.spyOn(qualificationModule,'assessSplitQualification').mockImplementation((input:any)=>
+  ({...measured,qualified:input.verification.length===2,scope:input.scope}));
+ try{
+  const f=await startFixture(),pilotPlan=structuredClone(f.plan),pilotId=hash(pilotPlan);
+  const pilotDir=path.join(dir,'.court/evaluations/split',pilotId);fs.mkdirSync(pilotDir,{recursive:true});
+  const metadata={version:1,planHash:pilotId,startedAt:pilotPlan.frozenAt,completedAt:pilotPlan.frozenAt};
+  fs.writeFileSync(pilotDir+'/manifest.json',JSON.stringify({plan:pilotPlan,frame:f.frame}));
+  fs.writeFileSync(pilotDir+'/accuracy.json',JSON.stringify({...metadata,kind:'accuracy-evidence',rows:pilotPlan.cases.map(c=>({...c,actual:c.expected,binding:pilotPlan.binding}))}));
+  fs.writeFileSync(pilotDir+'/latency.json',JSON.stringify({...metadata,kind:'latency-evidence',rows:latencySample(pilotPlan).map(c=>({...c,actual:c.expected,binding:pilotPlan.binding,baseline:pilotPlan.baseline,verifiedFiling:true,jevTotalMs:20,traditionalTotalMs:100}))}));
+  f.plan.pilotEvidence={id:pilotId,evidenceHash:hash('scripted-pilot')};
+  const result=await collectSplitEvaluation(f.plan,f.cases,f.p,f.client,DEFAULT_POLICY,f.provider,f.cfg,{frame:f.frame});
+  expect(result.qualification?.qualified).toBe(true);
+  const active=JSON.parse(fs.readFileSync(path.join(dir,'.court/procedures/scope-active.json'),'utf8'));
+  const report=JSON.parse(fs.readFileSync(path.join(dir,'.court/procedures/reports',active.report+'.json'),'utf8'));
+  expect(report.verification).toHaveLength(2);expect(report.verification.every((v:any)=>v.ms>=0)).toBe(true);
+  const before=qualificationSpy.mock.calls.length;
+  await resumeSplitEvaluation(result.id,f.client,f.provider,f.cfg);
+  expect(qualificationSpy.mock.calls.length-before).toBe(1); // activation recheck, no timing resampling
+  expect(benchmarkCase).toHaveBeenCalledTimes(2);
+ }finally{evidenceSpy.mockRestore();qualificationSpy.mockRestore();}
+});

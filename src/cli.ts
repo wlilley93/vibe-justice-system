@@ -228,7 +228,7 @@ procedures.command('prepare-split <id>').description('Freeze a timing pilot, or 
    say(`Plan: ${result.planFile}`);say(`Frame: ${result.frameFile}`);finish('procedures prepare-split',{result});
   }catch(e){die(e);}
  });
-procedures.command('start-split <id>').description('Collect a frozen frame-backed split plan; does not activate procedures')
+procedures.command('start-split <id>').description('Collect a frozen split plan and automatically activate passing pilot-backed qualification')
  .option('--version <n>','candidate version','1').requiredOption('--plan <file>','frozen split plan')
  .requiredOption('--frame <file>','reference frame bound by the plan')
  .action(async(id:string,o:any)=>{
@@ -242,10 +242,10 @@ procedures.command('start-split <id>').description('Collect a frozen frame-backe
    const frame=JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.frame),'utf8'));
    const result=await startSplitEvaluation(plan,frame,readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),await getProvider(cfg),cfg,
     {waitMs:Number(program.opts().wait??0)*1000});
-   say('Split evidence collected; no activation');finish('procedures start-split',{result});
+   say(result.qualification?.qualified?'QUALIFIED — activated automatically':result.qualification?'UNQUALIFIED — existing authority unchanged':'Timing/development evidence collected; no activation');finish('procedures start-split',{result});
   }catch(e){die(e);}
  });
-procedures.command('resume-split <evaluation>').description('Resume existing frozen split evidence; does not activate procedures')
+procedures.command('resume-split <evaluation>').description('Resume frozen split evidence and complete automatic qualification')
  .action(async(id:string)=>{
   try{
    if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid split evaluation ID');
@@ -254,7 +254,7 @@ procedures.command('resume-split <evaluation>').description('Resume existing fro
    const {jevClient}=await import('./adjudication/jev.js');
    const {resumeSplitEvaluation}=await import('./adjudication/splitRunner.js');
    const result=await resumeSplitEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,{waitMs:Number(program.opts().wait??0)*1000});
-   say('Split evidence collected; no activation');finish('procedures resume-split',{result});
+   say(result.qualification?.qualified?'QUALIFIED — activated automatically':result.qualification?'UNQUALIFIED — existing authority unchanged':'Timing/development evidence collected; no activation');finish('procedures resume-split',{result});
   }catch(e){die(e);}
  });
 procedures.command('refine-diagnostic <id>').description('Propose an inactive revision from validated development diagnostics')

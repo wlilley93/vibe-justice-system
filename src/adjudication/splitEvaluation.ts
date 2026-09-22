@@ -18,6 +18,7 @@ export const SplitPlanSchema=z.object({
  binding:digest,procedureHash:digest,model:z.string(),runtime:digest,population:z.string().min(1),
  baseline:BaselineIdentitySchema,frozenAt:z.string().datetime(),excludedBases:z.array(z.string()),
  cases:z.array(CaseIdentity).nonempty(),
+ pilotEvidence:z.object({id:digest,evidenceHash:digest}).strict().optional(),
  frameSelection:z.object({method:z.literal('uniform-frame-v1'),frameHash:digest,frameSize:z.number().int().positive(),availableSize:z.number().int().positive(),count:z.number().int().positive(),seed:digest}).strict().optional(),
  latency:z.object({seed:z.string().min(1),count:z.number().int().positive(),pilotDigest:digest,rationale:z.string().min(1)}).strict(),
 }).strict();

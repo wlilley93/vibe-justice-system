@@ -3,7 +3,8 @@ import { R } from '../paths.js';
 import { atomicJson } from '../court/transaction.js';
 import { type Family, type Procedure, type Policy, hash, Id } from './types.js';
 import { seed, validateProcedure, validateRefinement } from './procedures.js';
-import { type EvaluationReport, assessReport, ReportSchema } from './qualification.js';
+import { type EvaluationReport, assessReport } from './qualification.js';
+import {SplitQualificationSchema,assessSplitQualification,type SplitQualification} from './splitQualification.js';
 import { binding } from './engine.js';
 
 const dir=()=>R('.court','procedures');
@@ -16,11 +17,21 @@ export function saveCandidate(value:unknown,original?:Procedure):Procedure {
 export function readProcedure(id:string,version:number):Procedure{return validateProcedure(JSON.parse(fs.readFileSync(filename(id,version),'utf8')));}
 export function initialiseProcedures():Procedure[]{return (['completion','scope','conditions'] as Family[]).map(f=>saveCandidate(seed(f)));}
 export function activate(p:Procedure,policy:Policy,model:string,report:EvaluationReport){
-  const assessment=assessReport(report,p,policy,model);
+  const measured=assessReport(report,p,policy,model);
+  const assessment={...measured,qualified:false,reasons:[...measured.reasons,'Legacy coupled reports require fresh split qualification']};
+  const digest=hash(report);atomicJson(R('.court','procedures','reports',digest+'.json'),report);
+  return assessment;
+}
+export function activateSplit(p:Procedure,policy:Policy,model:string,input:SplitQualification,runtime:string){
+  const report=SplitQualificationSchema.parse(input),assessment=assessSplitQualification(report,p,policy,model,runtime);
   const digest=hash(report);atomicJson(R('.court','procedures','reports',digest+'.json'),report);
   if(assessment.qualified){
+    const activeFile=R('.court','procedures',p.family+'-active.json');
+    const previous=fs.existsSync(activeFile)?JSON.parse(fs.readFileSync(activeFile,'utf8')):null;
+    if(previous?.suspended&&previous.report===digest)return {...assessment,qualified:false,reasons:['Suspended qualification requires fresh evidence']};
+    if(previous?.id===p.id&&previous.version>p.version)return {...assessment,qualified:false,reasons:['A newer procedure version is already active']};
     saveCandidate(p);
-    atomicJson(R('.court','procedures',p.family+'-active.json'),{id:p.id,version:p.version,binding:binding(p,policy,model),model,report:digest,suspended:false});
+    atomicJson(activeFile,{id:p.id,version:p.version,binding:binding(p,policy,model),model,report:digest,suspended:false});
   }
   return assessment;
 }
@@ -30,9 +41,9 @@ export function activeProcedure(family:Family,policy:Policy,model:string,baselin
     const active=JSON.parse(fs.readFileSync(file,'utf8'));if(active.suspended||active.model!==model)return null;
     const p=readProcedure(active.id,active.version);if(p.family!==family||active.binding!==binding(p,policy,model))return null;
     if(!/^[a-f0-9]{64}$/.test(active.report))return null;
-    const report=ReportSchema.parse(JSON.parse(fs.readFileSync(R('.court','procedures','reports',active.report+'.json'),'utf8')));
-    if(report.baseline.requestedModel!==baselineModel)return null;
-    if(hash(report)!==active.report||!assessReport(report,p,policy,model).qualified)return null;
+    const report=SplitQualificationSchema.parse(JSON.parse(fs.readFileSync(R('.court','procedures','reports',active.report+'.json'),'utf8')));
+    if(report.evaluation.plan.baseline.requestedModel!==baselineModel)return null;
+    if(hash(report)!==active.report||!assessSplitQualification(report,p,policy,model).qualified)return null;
     return p;
   }catch{return null;}
 }

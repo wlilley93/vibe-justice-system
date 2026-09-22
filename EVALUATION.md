@@ -3,8 +3,9 @@
 Status: implementation work remains. The coupled Engine 6 numerical run was
 stopped incomplete; its rows, provider outputs and filing checkpoints are retained
 privately. It is not deployment qualification. The current `procedures evaluate`
-command still uses that older coupled design and must not be presented as the
-redesigned workflow below.
+command still uses that older coupled design and now retains its reports as
+development evidence only. It cannot activate procedures. Use the split workflow
+below for new qualification.
 
 The split plan, accuracy and latency schemas validate frozen case identities,
 exposure exclusions, mandatory sentinels and a latency subset selected before
@@ -20,14 +21,16 @@ reconstructs its uniform selection and oracle labels, checks exclusions and case
 order, and chooses the finite-population error bound. The run manifest snapshots
 the frame so recovery does not depend on a mutable external file. Older unbound
 split plans remain measurable development artifacts, not frame-backed evidence.
-Neither report format is accepted by the current activation registry.
+A measured report alone cannot activate a procedure. The registry requires the
+complete version 3 qualification certificate described below.
 
 `procedures start-split <id> --version <n> --plan <plan.json> --frame <frame.json>`
 starts a frozen frame-backed collection. It reconstructs packets internally,
 checks all prior exposure exclusions under the same lock as reservation, and
 rejects an existing run rather than restarting it. Use `resume-split` after an
-interruption. Both commands preserve private checkpoints and report measured
-gates only; neither activates a procedure.
+interruption. Both commands preserve private checkpoints. Pilot and development plans report
+measured gates only. A pilot-backed qualification plan automatically activates
+only after the registry validates its full certificate.
 
 `procedures prepare-split <id> --version <n>` creates an initial 64-case
 paired timing pilot, including the mandatory sentinels in its accuracy evidence.
@@ -55,8 +58,19 @@ unseen tails. It implements the resampling principle illustrated in
 The method, pilot evidence digest and sizing trials are bound into the frozen
 plan; no holdout results influence sizing.
 
-Deployment scope, provider/sampling assumptions and automatic activation
-integration remain outstanding.
+Version 3 qualification certificates bind both the completed pilot and untouched
+holdout, their frames, exact model and execution bindings, the family contract
+and the declared reference population. Pilot sizing is recomputed at activation;
+missing or altered pilot evidence, leakage and changed timing samples fail.
+Successful qualification activates automatically. A failed candidate leaves the
+existing qualified version unchanged. Resuming an old report cannot undo a
+sentinel suspension or replace a newer active version with an older one.
+
+Serving currently revalidates the certificate. The collector measures that work
+once for each paired timing case after the reports exist, preserves those
+measurements across recovery, and adds them to the corresponding Jev total
+before applying the P95 gate. The speed gate therefore includes evidence
+verification rather than assuming that registry checks are free.
 
 ## Separate the evidence
 
@@ -74,7 +88,7 @@ integration remain outstanding.
    filing. Jev-only timings cannot satisfy this gate.
 
 All four are necessary. Passing development diagnostics does not activate a
-procedure. The registry must require the accuracy and latency reports together,
+procedure. The registry requires the accuracy and latency reports together,
 with matching procedure, contract, prompts, execution policy, model and authority
 bindings, plus the mandatory adversarial suite.
 
@@ -108,8 +122,14 @@ not itself prove that the submitted natural-language evidence is mechanically
 decidable; the production input and mechanical evaluator determine that.
 
 The finite scenario corpus is a challenge set, not representative sampling.
-Broader population generation and an explicit account of deployment applicability
-remain prerequisites for authoritative rollout. Shadow mode remains in force.
+Qualification uses the broader generated frame described below. Its statistical
+claim is about the declared rule-derived reference population, under stable
+responses from the pinned provider version. Deployment remains limited to the
+existing family contract and its mandatory applicability/evidence findings;
+interpretation, disputed facts and uncovered questions go to traditional first
+instance. Passing this benchmark does not prove a below-1% error rate for
+arbitrary future court traffic. The deployed configuration remains in shadow
+mode until live qualification has passed.
 
 ## Candidate broader population
 
@@ -125,12 +145,9 @@ fails rather than inventing independence if a stratum is exhausted.
 The declared candidate profile draws reference outcomes at 40% positive, 40%
 negative, 10% missing evidence and 10% referral, then selects previously unseen
 worlds in the requested stratum. This is a finite, rejection-sampled profile,
-not a claim about deployment traffic or an IID sampling proof. Its sampling
-properties, outcome weighting and deployment applicability must be resolved
-before connecting it to statistical activation. Generating distinct case IDs
-is necessary for the current independence checks but is not sufficient evidence
-for the confidence claim. No qualification or live model run uses this population
-by default yet.
+not a claim about deployment traffic or an IID sampling proof. Raw generator draws are not used as IID qualification observations. The workflow
+first freezes a concrete frame, then samples it uniformly, as described below.
+Generating distinct case IDs alone does not establish the confidence claim.
 
 ## Uniform reference frames and finite-population bounds
 
@@ -149,11 +166,15 @@ for a conservative upper bound. With no errors this becomes
 Exact small-population hypergeometric calculations test its coverage.
 
 This does not validate the generator's weighted rejection stream as IID. Inference
-from a uniform reference-frame sample concerns that fixed frame. Before activation,
-the remaining workflow must establish per-outcome sampling assumptions and
-provider stability, and state the deployment scope the frame supports. Frame
-membership and frozen selection are now verified by the measured-gate assessor. These primitives do not assert that arbitrary court traffic has
-the frame's distribution; the current activation registry does not consume them.
+from a uniform reference-frame sample concerns that fixed frame. Conditional on stable case outcomes from the pinned provider and the number of
+accepted cases for an outcome, its accepted cases form a uniform sample from
+that outcome's frame subset. This is the per-outcome sampling assumption behind
+the bound, not a proof of provider determinism or distribution-free transfer to
+new traffic. Frame membership, frozen selection and the family scope are checked
+by the qualification assessor and bound into the registry certificate. Runtime
+model mismatches refer; mandatory sentinel failures suspend. Provider behaviour
+and applicability remain empirical assumptions, and diagnostic evidence must
+not be described as a universal reliability guarantee.
 
 ## Refining from development diagnostics
 
