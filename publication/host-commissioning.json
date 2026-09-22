@@ -1,21 +1,22 @@
 {
   "version": 1,
-  "date": "2026-09-22",
+  "date": "2026-09-23",
   "publicationEnabled": false,
-  "releaseCommit": "74b3bfca01fb92e48a2729561f0ba34c5bc3b99f",
-  "archiveSha256": "319560e33fa897c43fa7d6c88fcd91551af528a045cfb3f2c2ac38e6c25494cb",
-  "installedVerifier": "216d44d4fbdd2d19c194d7791e4bd703d2095f70aa6bf3e384d4edffc3f1d4d3",
+  "releaseCommit": "5240dab3f7ab0d6806bb51b2f82b093d9e7e630b",
+  "archiveSha256": "de15b6aa73fcb48376707f220fb6419a7fa6fea3fc2e45e25c0739f4461eaf90",
+  "installedVerifier": "517c60966d353e76f2697b60fa066b03c68df50f8fb67673e3e6e29902ef4eba",
   "nodeVersion": "26.5.1",
   "leanVersion": "4.33.1",
   "leanArchiveSha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
   "checks": {
     "typescript": "passed",
-    "unitAndTransportTests": 181,
+    "unitAndTransportTests": 378,
     "leanBuildAndProofReplay": "passed",
     "serviceInstallationWrites": "denied for all four roles",
     "crossRoleDirectoryAccess": "denied for all four roles",
     "dockerSocketAccess": "denied for all four roles",
-    "readOnlyInstalledKernel": "missing permit denied by Lean"
+    "readOnlyInstalledKernel": "missing permit denied by Lean",
+    "testFiles": 35
   },
   "credentialsProvisioned": false,
   "servicesEnabled": {
@@ -51,5 +52,6 @@
     "protectedSettingsPresent": false,
     "launcherEnabled": false,
     "sudoRulePresent": false
-  }
+  },
+  "deploymentStatus": "Reviewed release installed read-only; existing checker remains pinned to isolatedRuntime.releaseCommit. No court, issuer or publisher service activated."
 }

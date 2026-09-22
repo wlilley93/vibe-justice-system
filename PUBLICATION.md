@@ -223,6 +223,15 @@ See `publication/host-commissioning.json` for the installed version and measured
 No human adjudication/approval step is introduced; operational credentials and host isolation
 are deployment prerequisites, not court decisions.
 
+The latest read-only release is `5240dab3f7ab0d6806bb51b2f82b093d9e7e630b`,
+installed on 2026-09-23. Its host checks passed TypeScript, all 378 tests across
+35 files, Lean build/proof replay, role isolation and missing-permit denial.
+The archive and installed verifier digests are recorded in
+`publication/host-commissioning.json`. This installation did not repoint the
+existing checker worker, which remains on `61e85c4`, or activate the court,
+issuer or publisher. The publisher settings, launcher and sudo rule remain
+absent. Earlier release results above are historical commissioning checkpoints.
+
 ## Adopted competence and remaining deployment
 
 Verified ruling **[2026] VJS 11** sets identity-preservation conditions and declined
