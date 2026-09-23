@@ -15,3 +15,5 @@
 | [2026] VJS 17 | first-instance | publication-recovery-historical-legal-role-v1 | judgments/first-instance/017-publication-recovery-historical-legal-role-v1.md |
 | [2026] VJS 18 | first-instance | publication-recovery-seven-draft-roles-v1 | judgments/first-instance/018-publication-recovery-seven-draft-roles-v1.md |
 | [2026] VJS 19 | first-instance | publication-recovery-assent-provenance-roles-v1 | judgments/first-instance/019-publication-recovery-assent-provenance-roles-v1.md |
+| [2026] VJS 20 | first-instance | publication-recovery-invariant-roles-first-v1 | judgments/first-instance/020-publication-recovery-invariant-roles-first-v1.md |
+| [2026] VJS 21 | first-instance | publication-recovery-invariant-roles-second-v1 | judgments/first-instance/021-publication-recovery-invariant-roles-second-v1.md |

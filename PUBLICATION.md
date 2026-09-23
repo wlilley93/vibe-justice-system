@@ -535,6 +535,15 @@ certification of their assent events or enactment validity. Altered and omitted
 archive entries fail verification (record/0139.md). Protected checker integration
 and the remaining VJS 19 tracing duties are still outstanding.
 
+Verified **[2026] VJS 20–21** classify the nineteen unresolved invariant records
+as implementations of their supplied operative authority, without separate force
+claims on the reviewed bytes. The rulings rely on substantive comparison with
+complete basis records, not loader membership or absent declarations. Their private
+manifests bind each invariant and basis file to the source and verified disposition.
+An invariant later shown to exceed its basis remains subject to VJS 15. Other
+record classes and protected substantive-checker integration remain unresolved;
+these rulings grant no publication permission.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
