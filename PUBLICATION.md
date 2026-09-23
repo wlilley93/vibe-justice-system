@@ -544,6 +544,15 @@ An invariant later shown to exceed its basis remains subject to VJS 15. Other
 record classes and protected substantive-checker integration remain unresolved;
 these rulings grant no publication permission.
 
+Verified **[2026] VJS 22–23** classify nine decision records and five non-draft
+specifications as implementing choices or indexes within their supplied authority.
+Their exact source and basis records are bound privately to the rulings. An excess
+over the reviewed bases remains subject to VJS 15; no general validation of every
+referenced authority or publication permission follows. Together with the earlier
+cohorts, these dispositions cover the legal roles of 52 of the 58 initially
+unresolved records. Six records, separate provenance-verification duties and
+protected checker integration remain outstanding.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
