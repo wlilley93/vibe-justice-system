@@ -1,6 +1,5 @@
 import {outcomeAtThreshold} from './development.js';
-import {referralTrace} from './traceContext.js';
-import {referralContext} from './referralContext.js';
+import {benchReferralContext} from './referralContext.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -80,9 +79,9 @@ export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:Decisi
   const journal=new EvaluationJournal(path.join(directory,'checkpoint.json'),hash({test,p,policy,model:client.model,baseline,cfg}));
   const traditionalProvider=pinnedBaseline(provider,baseline);
   const prepare=()=>{const id=identify(test.packet);return {id,key:'evaluation:'+id.packetHash};};
-  const fullBench=async(key:string,trace?:DecisionTrace)=>{
+  const fullBench=async(key:string,decision?:z.infer<typeof DecisionSchema>)=>{
     const ctx=authorityContext(test.packet);
-    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},JSON.stringify(referralContext({authority:ctx,trace:referralTrace(trace,policy)},policy)));
+    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},benchReferralContext(ctx,decision?.reason??'Jev is not configured',decision?.trace,policy));
     return {question:test.packet.question,facts:'Synthetic evaluation record.',...out} as FileRulingInput;
   };
   let actual='refer';
@@ -111,7 +110,7 @@ export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:Decisi
       }
       const opinion=await journal.step(`${kind}-opinion`,kind,async()=>
         decision?.trace?.outcome.startsWith('@decide:')?
-          renderFastRuling(test.packet,p,decision.trace,prepared.id.packetHash):await fullBench(prepared.key,decision?.trace),v=>OpinionSchema.parse(v));
+          renderFastRuling(test.packet,p,decision.trace,prepared.id.packetHash):await fullBench(prepared.key,decision),v=>OpinionSchema.parse(v));
       // Referrals include traditional resolution. Evidence requests conservatively
       // include the no-new-evidence fallback; external waiting is not measured.
       await journal.step(`${kind}-filing`,kind,async()=>{

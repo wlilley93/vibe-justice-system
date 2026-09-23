@@ -9,10 +9,11 @@ import {seed} from '../src/adjudication/procedures.js';
 import {DEFAULT_POLICY} from '../src/adjudication/types.js';
 import {loadConfig} from '../src/llm/provider.js';
 import type {DecisionClient} from '../src/adjudication/jev.js';
+import {firstInstance} from '../src/court/bench.js';
 import {fileRuling} from '../src/court/store.js';
 vi.mock('../src/kernel/bridge.js',()=>({kernelAllocator:async()=>({})}));
 vi.mock('../src/court/store.js',async importOriginal=>({...await importOriginal<typeof import('../src/court/store.js')>(),fileRuling:vi.fn()}));
-vi.mock('../src/court/bench.js',()=>({firstInstance:async(provider:any)=>JSON.parse(await provider.complete({promptName:'fixture',caseId:'fixture',system:'fixture',user:'fixture'}))}));
+vi.mock('../src/court/bench.js',()=>({firstInstance:vi.fn(async(provider:any)=>JSON.parse(await provider.complete({promptName:'fixture',caseId:'fixture',system:'fixture',user:'fixture'})))}));
 
 it('resumes a failed filing with the original Jev decision and traditional opinion',async()=>{
  const original=root(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-benchmark-recovery-'));
@@ -56,5 +57,10 @@ it('resumes a failed filing with the original Jev decision and traditional opini
   ask.mockClear();complete.mockClear();
   const recovered=await benchmarkCase(test,p,client,DEFAULT_POLICY,provider,cfg,baseline,interrupted);
   expect(recovered.actual).toBe('refer');expect(ask).not.toHaveBeenCalled();expect(complete).toHaveBeenCalledTimes(2);
+  const contexts=vi.mocked(firstInstance).mock.calls.map(call=>JSON.parse(call[4]));
+  const referred=contexts.find(context=>context.jev?.referral==='Interrupted decision; no repeated Jev sampling');
+  expect(referred).toMatchObject({authority:{spec:'Apply supplied express conditions.'},jev:{referral:'Interrupted decision; no repeated Jev sampling'}});
+  expect(contexts.every(context=>context.jev&& !Object.hasOwn(context,'trace'))).toBe(true);
+
  }finally{setRoot(original);fs.rmSync(dir,{recursive:true,force:true});vi.restoreAllMocks();}
 });

@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {referralContext,expandReferralContext} from '../src/adjudication/referralContext.js';
+import {referralContext,expandReferralContext,benchReferralContext} from '../src/adjudication/referralContext.js';
 import {compactTrace,expandTrace,referralTrace} from '../src/adjudication/traceContext.js';
 import {DEFAULT_POLICY,DecisionTraceSchema,hash} from '../src/adjudication/types.js';
 const policy={...DEFAULT_POLICY,referralTraceEncoding:'shared-authority-v2' as const};
@@ -43,4 +43,13 @@ it('preserves legacy inputs and avoids enlarging small contexts',()=>{
  expect(referralContext(f.context,{...DEFAULT_POLICY,referralTraceEncoding:'shared-state-v1'})).toBe(f.context);
  const small={authority:{spec:'Short law'}};
  expect(referralContext(small,policy)).toBe(small);
+});
+
+it('uses the production envelope for complete benchmark traces and referral reasons',()=>{
+ const f=fixture();
+ const serialized=benchReferralContext(f.authority,'uncertain',f.trace,policy);
+ expect(serialized).toBe(JSON.stringify(referralContext(f.context,policy),null,2));
+ const restored=expandReferralContext(JSON.parse(serialized));
+ expect((restored.jev as any).referral).toBe('uncertain');
+ expect(expandTrace((restored.jev as any).trace)).toEqual(f.trace);
 });

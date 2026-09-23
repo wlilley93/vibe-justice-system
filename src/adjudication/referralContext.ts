@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {hash,type Policy} from './types.js';
+import {hash,type Policy,type DecisionTrace} from './types.js';
+import {referralTrace} from './traceContext.js';
 
 const Spec='[Shared governing text: authorityText]';
 const Fact='[Court-supplied authority: context.authority]';
@@ -61,4 +62,9 @@ export function referralContext(input:Record<string,unknown>,policy?:Policy):Rec
  const encoded={encoding:'shared-authority-v2' as const,reconstruction:Reconstruction,authorityText,specPaths,authorityFactPaths,context,contextHash:hash(original)};
  expandReferralContext(encoded); // fail closed if exact reconstruction is impossible
  return JSON.stringify(encoded).length<JSON.stringify(original).length?encoded:input;
+}
+
+/** One bench envelope for production referrals and measured qualification legs. */
+export function benchReferralContext(authority:unknown,referral:string,trace:DecisionTrace|undefined,policy?:Policy):string {
+ return JSON.stringify(referralContext({authority,jev:{referral,trace:referralTrace(trace,policy)}},policy),null,2);
 }
