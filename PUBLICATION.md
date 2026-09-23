@@ -88,6 +88,22 @@ These are migration components, not a migrated court:
 complete projected document validation, Lean replay and protected service integration
 remain unfinished.
 
+## Candidate verification and archived media
+
+An isolated candidate from `ed357f9` passed the actual tracked-text scanner,
+TypeScript, 532 tests, its own Lean build and independent proof replay. Five
+historical raw runtime files were retained privately and excluded from its Git index.
+The live jurisdiction and canonical refs remain unchanged.
+
+Extracted text and metadata from all 31 archived PDFs (569 pages) exposed registered
+identifiers in six PDFs, including historical citations and operative text. There
+were no extraction failures or empty text pages. Eleven embedded images and five
+PNGs still require review. These findings block privacy clearance despite the clean
+tracked-text scan. The proposed treatment is byte-exact private custody with
+supplementary public notices, not rewritten historical law. The VJS request
+`publication-recovery-private-archived-media-v1` is pending after GLM judgment
+word-limit repair exhaustion; its unfiled draft grants no authority.
+
 ## New protocol
 
 `lean/Vjs/Publication.lean` defines the executable admission function and proves that

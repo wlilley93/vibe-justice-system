@@ -38,9 +38,9 @@
       "id": "private-public-boundary",
       "v2": "hash denylist plus secret/path scanner",
       "v3_before": "scanner disconnected; register archived privately",
-      "now": "boundary receipt mandatory; scanner read-error and diagnostic-redaction defects fixed; 16 existing identifier findings across 11 files remain",
+      "now": "Isolated identifier projection passes tracked-text scanning and court/proof checks; live tree remains unchanged. PDF extraction found registered identifiers in six archived PDFs; media clearance remains withheld.",
       "status": "review-required",
-      "evidence": "two identifier groups: one bound to standing lookup keys, one in archived references; no finding waived"
+      "evidence": "record/0079.md; private PDF extraction audit covers 31 PDFs / 569 pages; eleven embedded images and five PNGs need review; no finding waived"
     },
     {
       "id": "authority-and-citations",
