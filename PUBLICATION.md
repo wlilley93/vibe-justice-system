@@ -44,8 +44,16 @@ injective map against both the source-key inventory and every public label befor
 resolving a lookup. Repeated historical keys share one identity; case and Unicode
 distinctions are preserved. The map contains original private keys and belongs only
 in protected storage. Missing preimages, collisions and incomplete domains fail closed.
-This is an identity plan, not a migrated court: original-byte custody, complete projected
-document validation, Lean replay and protected service integration remain unfinished.
+
+`src/publication/projectionArchive.ts` preserves supplied original bytes with a
+separate source inventory and whole-archive digest. Under the jurisdiction lock it
+publishes complete, synced archives into private storage without overwriting existing
+archives. Reads verify byte digests, inventory completeness and private read-only
+permissions. Actor and custodian metadata identify claims, not authority.
+
+These are migration components, not a migrated court: trusted source acquisition,
+complete projected document validation, Lean replay and protected service integration
+remain unfinished.
 
 ## New protocol
 
