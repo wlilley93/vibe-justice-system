@@ -439,7 +439,7 @@ Only the signed envelope arrives through stdin. The installer does not create ke
 change repository rules or waive any commissioning requirement. It has not been run
 on the production host.
 
-Release `74b3bfc` is now installed read-only on Balmoral, including recoverable Jev
+Historical checkpoint: release `74b3bfc` was installed read-only on Balmoral, including recoverable Jev
 qualification, the GitHub App broker, publisher entry point and launcher installer.
 Installation passed TypeScript, all 181 tests, Lean build and proof replay. All four
 roles passed installation-write, cross-role directory and Docker-socket checks;
@@ -447,3 +447,11 @@ the installed verifier denied a missing permit. Protected publisher settings,
 `publish-one` and its sudo rule are absent. The checker worker still points to its
 previous `61e85c4` release; the new archive does not silently replace that worker or
 its independent-check evidence. No publisher or GitHub bypass has been enabled.
+
+The selected checker is now reviewed release `b6a3f9c`, with a pinned private
+preservation bundle. It passed 604 host tests, TypeScript, Lean build and proof
+replay. Five invalid installer inputs left live state unchanged; the valid input
+installed successfully. All four service roles were denied direct bundle access.
+The isolated container using the selected settings passed preservation and still
+denied complete governance clearance. Court, issuer and publisher settings and the
+publisher launcher remain absent. These checks do not authorize publication.
