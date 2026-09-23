@@ -498,3 +498,19 @@ Git blobs; `.gitignore` does not exclude already tracked files from `git archive
 The guard supplements independent review and does not grant publication authority.
 This release is available read-only, with 649 host tests and isolation checks
 passed. It has not replaced the selected checker or enabled the publisher.
+
+## Refreshed candidate protected checks
+
+Candidate `a2d18f4` on canonical base `9d46f22` now passes the independent
+boundary, TypeScript, Lean, proof replay, enforcement and regression checks using
+reviewed release `fe8a7da`. All 649 tests passed in the isolated sandbox. The first
+test attempt timed out at 180 seconds; the retained retry completed in 196 seconds
+under a 600-second commissioning-only ceiling. Live checker settings are unchanged;
+the result does not claim the current 180-second production ceiling is sufficient.
+
+Protected preservation accepts its pinned bundle and rejects wrong-pin and
+missing-marker variants. The private source remains inaccessible to all four
+service roles. These are preservation and technical-check results, not substantive
+governance clearance: that check still rejects the candidate. No publication permit
+has issued, no publisher was enabled, and canonical refs remain frozen. See
+record/0129.md; exact reports and the failed attempt remain in private custody.
