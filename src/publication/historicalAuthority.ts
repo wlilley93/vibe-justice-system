@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {validateOpinionDisposition,type OpinionDisposition} from './opinionCustody.js';
 import {validateOriginalArchive,type OriginalInventory} from './projectionArchive.js';
 
 const PREFIX='archive/v2/lawpack/';
@@ -18,9 +19,10 @@ const ANCHORS=[
  */
 export function verifyHistoricalAuthorityPreservation(
  input:unknown,inventory:OriginalInventory,archiveDigest:string,
- candidate:ReadonlyMap<string,Uint8Array>,
+ candidate:ReadonlyMap<string,Uint8Array>,disposition?:OpinionDisposition,
 ){
  const archive=validateOriginalArchive(input,inventory,archiveDigest);
+ const withheld=disposition?validateOpinionDisposition(disposition,archive,inventory,archiveDigest,candidate):new Set<string>();
  const originals=new Map(archive.files.filter(f=>f.path.startsWith(PREFIX)).map(f=>[f.path,f]));
  for(const anchor of ANCHORS)if(!originals.has(anchor))throw new Error('Historical authority source lacks required anchor');
  for(const [name,bytes] of candidate){
@@ -30,7 +32,7 @@ export function verifyHistoricalAuthorityPreservation(
   const digest=crypto.createHash('sha256').update(bytes).digest('hex');
   if(digest!==original.sha256)throw new Error('Historical authority record changed');
  }
- for(const name of originals.keys())if(!candidate.has(name))throw new Error('Historical authority record omitted');
+ for(const name of originals.keys())if(!candidate.has(name)&&!withheld.has(name))throw new Error('Historical authority record omitted');
  return {kind:'historical-authority-preservation' as const,sourceCommit:archive.sourceCommit,
-  archiveDigest,files:originals.size,assentCertified:false as const};
+  archiveDigest,files:originals.size,withheld:withheld.size,assentCertified:false as const};
 }
