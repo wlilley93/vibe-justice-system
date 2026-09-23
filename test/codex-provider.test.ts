@@ -7,6 +7,7 @@ import {PassThrough} from 'node:stream';
 import {EventEmitter} from 'node:events';
 import type {ChildProcessWithoutNullStreams} from 'node:child_process';
 import {codexServerProvider,resolveCodexConfig,type Connect} from '../src/llm/codexServer.js';
+import {root,setRoot} from '../src/paths.js';
 import {baselineIdentity,pinnedBaseline} from '../src/adjudication/baseline.js';
 import {getProvider,type Config} from '../src/llm/provider.js';
 
@@ -109,6 +110,17 @@ describe('Codex attach-only bench',()=>{
  it('does not require private pins until a model completion is actually requested',async()=>{
   const p=await getProvider({provider:'codex',model:'model-1',codex:{modelProvider:'local',instructionPinsFile:'/missing-vjs-private-pins.json'}} as Config);
   await expect(p.complete(req)).rejects.toThrow('pins unavailable');
+ });
+ it('anchors relative private pins before benchmark jurisdictions change',async()=>{
+  const original=root(),dir=mkdtempSync(path.join(tmpdir(),'vjs-pin-root-')),file=path.join(dir,'AGENTS.md');
+  try{
+   writeFileSync(file,'Trusted machine context');
+   const sha256=createHash('sha256').update('Trusted machine context').digest('hex');
+   writeFileSync(path.join(dir,'pins.json'),JSON.stringify([{path:file,sha256}]));setRoot(dir);
+   const p=codexServerProvider('model-1',{modelProvider:'local',instructionPinsFile:'pins.json'},fixture('instructions',file).connect);
+   setRoot(path.join(dir,'different-jurisdiction'));
+   await expect(p.complete(req)).resolves.toBe('{"ok":true}');
+  }finally{setRoot(original);rmSync(dir,{recursive:true,force:true});}
  });
  it('never falls back to Claude on invalid Codex config',async()=>{
   await expect(getProvider({provider:'codex',model:'model-1',codex:{modelProvider:'local'},traditionalFallbackModel:'claude-opus-5'} as Config)).rejects.toThrow('fallback');

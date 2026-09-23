@@ -51,6 +51,7 @@ function websocketConnection(endpoint:string):ChildProcessWithoutNullStreams {
 /** New ephemeral thread per completion, including repairs. No shared chat history. */
 export function codexServerProvider(model:string,options:CodexConfig,connect?:Connect):LLMProvider {
   const configured=CodexConfigSchema.parse(options);
+  if(configured.instructionPinsFile&&!path.isAbsolute(configured.instructionPinsFile))configured.instructionPinsFile=R(configured.instructionPinsFile);
   if(!model.trim())throw new Error('Codex requires an explicit model');
   const identity:ProviderIdentity={provider:'codex',requestedModel:model,observedModels:[]};
   return {identity,async complete(req){
