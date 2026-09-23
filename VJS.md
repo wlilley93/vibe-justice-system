@@ -51,6 +51,9 @@ In auto mode, a confidently identified known family can request mechanically abs
 inputs before its procedure qualifies. Model-derived evidence requests still require a
 qualified procedure. Shadow mode retains traditional referral. An unchanged retry returns
 the same request; one evidence resubmission is allowed before automatic referral.
+A resubmission with no substantive changes goes directly to the traditional bench
+with the saved trace, without another Jev sample. Missing or changed saved traces
+leave it pending; genuinely new evidence can take the normal decision path.
 
 New opinions obey SPEC-LAW's 150-word limit across the ruling and reasoning
 together. Submitted evidence, the question and citation metadata remain complete.

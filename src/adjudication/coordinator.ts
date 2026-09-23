@@ -9,7 +9,7 @@ import { courtKeyAliases, lookup, readIndex, readJudgment, fileRuling, type Ruli
 import { atomicJson } from '../court/transaction.js';
 import { firstInstance } from '../court/bench.js';
 import { getProvider, loadConfig, type Config } from '../llm/provider.js';
-import { type CasePacket, type DecisionTrace, type Procedure, type AdjudicationResult, CasePacketSchema, substantive, hash, Families } from './types.js';
+import { type CasePacket, type DecisionTrace, type Procedure, type AdjudicationResult, DecisionTraceSchema, CasePacketSchema, substantive, hash, Families } from './types.js';
 import { jevClient, type DecisionClient, validateAnswer, abortable } from './jev.js';
 import { execute, branchAnswer } from './engine.js';
 import { seed, INTAKE, missingEvidence, CONTRACTS, mandatoryReferral } from './procedures.js';
@@ -79,18 +79,31 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   let referral=mandatoryReferral(packet)??'Jev is not configured';
   const issue=hash({jurisdiction:identity.authority.jurisdiction,question:packet.question,relief:packet.relief,matter:packet.matter});
   const requestFile=R('.court','requests',issue+'.json');
+  let unchangedResubmission=false, requestedFamily:Procedure['family']|undefined;
   if(packet.resubmissionOf){
     const previous=fs.existsSync(requestFile)?JSON.parse(fs.readFileSync(requestFile,'utf8')):null;
     if(!previous||previous.requestId!==packet.resubmissionOf)throw new Error('Unknown evidence request for this issue');
+    unchangedResubmission=previous.packetHash===identity.packetHash;
+    if(unchangedResubmission){
+      const family=Families.safeParse(previous.family);if(family.success)requestedFamily=family.data;
+      referral='Evidence resubmitted without substantive changes; first-instance referral';
+      if(previous.trace){
+        try{
+          if(typeof previous.trace!=='string'||!/^[a-f0-9]{64}$/.test(previous.trace))throw new Error('Invalid trace reference');
+          trace=DecisionTraceSchema.parse(JSON.parse(fs.readFileSync(R('.court','traces',previous.trace+'.json'),'utf8')));
+          if(trace.id!==previous.trace||trace.outcome!=='@evidence'||(previous.traceHash&&previous.traceHash!==hash(trace)))throw new Error('Changed trace');
+        }catch{return {status:'pending',key,method:'traditional',verified:false,reason:'Original evidence-request trace is unavailable or changed'};}
+      }
+    }
   }
   const requestEvidence=(missing:string[],method:'mechanical'|'jev'):AdjudicationResult|null=>{
     const previous=fs.existsSync(requestFile)?JSON.parse(fs.readFileSync(requestFile,'utf8')):null;
     if(previous&&(packet.resubmissionOf||previous.packetHash!==identity.packetHash))return null;
     const requestId=previous?.requestId??hash({issue,packetHash:identity.packetHash,missing});
-    atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing,method,trace:trace?.id});
+    atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing,method,family:procedure?.family,trace:trace?.id,traceHash:trace?hash(trace):undefined});
     return {status:'needs_evidence',key,requestId,missing,verified:false,method,trace:trace?.id};
   };
-  if(cfg.jev&&!mandatoryReferral(packet)){
+  if(cfg.jev&&!mandatoryReferral(packet)&&!unchangedResubmission){
     const client=deps.client??jevClient(cfg.jev.model), intakeStart=performance.now();
     try{
       const signal=AbortSignal.timeout(cfg.jev.policy.deadlineMs);
@@ -135,11 +148,11 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
       const out=await traditional(packet,key,context);
       opinion={question:packet.question,facts:legacy?packet.facts.join('\n'):`Structured record ${identity.packetHash}; source evidence is retained privately.`,...out,
         execution:{packetHash:legacy?undefined:identity.packetHash,trace:trace?.id,method:'traditional',verified:true}};
-      atomicJson(R('.court','referrals',identity.packetHash+'.json'),{family:procedure?.family,reason:referral,packetHash:identity.packetHash,trace:trace?.id});
+      atomicJson(R('.court','referrals',identity.packetHash+'.json'),{family:procedure?.family??requestedFamily,reason:referral,packetHash:identity.packetHash,trace:trace?.id});
     }
     const file=deps.file??(async(k,p,o)=>fileRuling(await kernelAllocator(),'first-instance',k,p.matter,o));
     const ruling=await file(key,packet,opinion);
-    try {atomicJson(R('.court','timings',identity.packetHash+'.json'),{method:fast?'jev':'traditional',totalMs:performance.now()-started,jevMs:trace?.elapsedMs??0});} catch { /* the ruling is already committed */ }
+    try {atomicJson(R('.court','timings',identity.packetHash+'.json'),{method:fast?'jev':'traditional',totalMs:performance.now()-started,jevMs:unchangedResubmission?0:trace?.elapsedMs??0});} catch { /* the ruling is already committed */ }
     return {status:'resolved',method:fast?'jev':'traditional',verified:true,key,ruling,trace:trace?.id};
   }catch(error){return {status:'pending',key,verified:false,method:fast?'jev':'traditional',trace:trace?.id,reason:error instanceof Error?error.message:'Court unavailable'};}
 }

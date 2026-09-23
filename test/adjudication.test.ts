@@ -315,6 +315,41 @@ describe('court coordinator',()=>{
     expect(result).toMatchObject({status:'resolved',method:'traditional'});
     expect(traditional).toHaveBeenCalledTimes(1);
   });
+  it('refers an unchanged evidence resubmission without new Jev sampling and preserves its trace',async()=>{
+    const c=client({result:'unknown'});const ask=vi.spyOn(c,'ask');
+    const deps={config:jevConfig(),client:c,traditional,file:stubFile,active:()=>seed('completion')};
+    const first=await adjudicate(packet(),undefined,deps);
+    if(first.status!=='needs_evidence'||!first.trace)throw new Error('Expected traced evidence request');
+    const calls=ask.mock.calls.length;
+    const saved=JSON.parse(fs.readFileSync(path.join(root,'.court/traces',first.trace+'.json'),'utf8'));
+    const second=await adjudicate({...packet(),resubmissionOf:first.requestId},undefined,deps);
+    expect(second).toMatchObject({status:'resolved',method:'traditional',trace:first.trace});
+    expect(ask).toHaveBeenCalledTimes(calls);expect(traditional).toHaveBeenCalledTimes(1);
+    const referral=JSON.parse(fs.readFileSync(path.join(root,'.court/referrals',identify(packet()).packetHash+'.json'),'utf8'));
+    expect(referral.family).toBe('completion');
+    expect(JSON.parse(traditional.mock.calls[0][2]).jev).toEqual({referral:'Evidence resubmitted without substantive changes; first-instance referral',trace:saved});
+  });
+  it.each(['missing','changed'])('keeps an unchanged resubmission pending with a %s original trace',async mode=>{
+    const c=client({result:'unknown'});const ask=vi.spyOn(c,'ask');
+    const deps={config:jevConfig(),client:c,traditional,file:stubFile,active:()=>seed('completion')};
+    const first=await adjudicate(packet(),undefined,deps);
+    if(first.status!=='needs_evidence'||!first.trace)throw new Error('Expected traced evidence request');
+    const calls=ask.mock.calls.length,file=path.join(root,'.court/traces',first.trace+'.json');
+    if(mode==='missing')fs.rmSync(file);
+    else{const trace=JSON.parse(fs.readFileSync(file,'utf8'));trace.reason='changed';fs.writeFileSync(file,JSON.stringify(trace));}
+    const result=await adjudicate({...packet(),resubmissionOf:first.requestId},undefined,deps);
+    expect(result).toMatchObject({status:'pending',verified:false});
+    expect(ask).toHaveBeenCalledTimes(calls);expect(traditional).not.toHaveBeenCalled();
+  });
+  it('evaluates genuinely new evidence on resubmission',async()=>{
+    const c=client({result:'unknown'});const deps={config:jevConfig(),client:c,traditional,file:stubFile,active:()=>seed('completion')};
+    const first=await adjudicate(packet(),undefined,deps);
+    if(first.status!=='needs_evidence')throw new Error('Expected evidence request');
+    const supplied=packet();supplied.evidence.push({id:'receipt',kind:'tool-result',source:'fixture',content:'Additional dispatch receipt.'});supplied.resubmissionOf=first.requestId;
+    const next=client();const ask=vi.spyOn(next,'ask');
+    const result=await adjudicate(supplied,undefined,{...deps,client:next});
+    expect(result).toMatchObject({status:'resolved',method:'jev'});expect(ask).toHaveBeenCalled();expect(traditional).not.toHaveBeenCalled();
+  });
   it('allows one evidence resubmission then opens first instance',async()=>{
     const p=packet();p.evidence=[];
     const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')};
