@@ -606,3 +606,15 @@ service roles. These are preservation and technical-check results, not substanti
 governance clearance: that check still rejects the candidate. No publication permit
 has issued, no publisher was enabled, and canonical refs remain frozen. See
 record/0129.md; exact reports and the failed attempt remain in private custody.
+
+## Branch consolidation
+
+The intended branch set is `main`, `v1`, `v2`, and `vjs-canonical` (V3).
+The local checkout now uses that set; ongoing V3 work is on `vjs-canonical`.
+Remote obsolete branches were retained under `archive/branches/2026-09-23/*`
+tags before their names were removed. The protected remote `canon` is the one
+remaining extra branch. It contains eight commits absent from the current V3
+checkout, including overlapping VJS 11–15 citations, and must be reconciled or
+explicitly disposed of through the protected path before deletion. Its tip is
+also archived. The remote `vjs-canonical` remains at its earlier commit: renaming
+the local work branch did not publish V3 or confer a publication permit.
