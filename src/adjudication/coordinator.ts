@@ -1,5 +1,6 @@
 import {referralTrace} from './traceContext.js';
 import {referralContext} from './referralContext.js';
+import {assertOpinionLength} from '../court/opinion.js';
 import fs from 'node:fs';
 import { R, justice } from '../paths.js';
 import { readBook, genesisDigest } from '../kernel/book.js';
@@ -35,10 +36,12 @@ export function renderFastRuling(packet:CasePacket,p:Procedure,trace:DecisionTra
   const outcome=trace.outcome.slice(8);
   const texts:Record<string,string>={supported:'The record supports the completion claim.',contradicted:'The record affirmatively contradicts the completion claim.',within_scope:`The proposed operation by ${packet.actor} is within the supplied grant.`,outside_scope:`The proposed operation by ${packet.actor} is outside the supplied grant.`,satisfied:'The stated conditions are satisfied.',unsatisfied:'The stated condition rule is affirmatively not satisfied.'};
   if(!texts[outcome]||!(CONTRACTS[p.family].outcomes as readonly string[]).includes(outcome))throw new Error('Unrenderable disposition');
-  const findings=trace.entries.filter(e=>e.active).map(e=>`${e.node}=${branchAnswer(e.answer,p.threshold)}`).join('; ');
-  return {question:packet.question,facts:`Structured record ${packetHash}. Evidence and submissions retained in the private court record.`,ruling:texts[outcome],
-    reasoning:`Procedure ${p.id} version ${p.version} applies the recorded findings: ${findings}. Only the active path and mandatory contract findings support this disposition. These are model judgments about the supplied evidence, not mechanically proved facts.`.split(/\s+/).slice(0,150).join(' '),
+  const required=CONTRACTS[p.family].required as readonly string[];
+  const findings=trace.entries.filter(e=>e.active&&required.includes(e.node)).map(e=>`${e.node}=${branchAnswer(e.answer,p.threshold)}`).join('; ');
+  const opinion:FileRulingInput={question:packet.question,facts:`Structured record ${packetHash}. Evidence and submissions retained in the private court record.`,ruling:texts[outcome],
+    reasoning:`Procedure ${p.id} version ${p.version} applies this rule: ${CONTRACTS[p.family].description} Active mandatory findings: ${findings}. The full active path, supplemental findings and original evidence are retained in trace ${trace.id}. These are model findings about supplied evidence, not mechanically proved facts.`,
     lawApplied:['SPEC-LAW',...packet.authorityRefs.filter(r=>r!=='SPEC-LAW')],execution:{packetHash,trace:trace.id,method:'jev',procedure:`${p.id}@${p.version}`,model:trace.model,verified:true}};
+  assertOpinionLength(opinion);return opinion;
 }
 export interface CoordinatorDeps {
   config?:Config; client?:DecisionClient;

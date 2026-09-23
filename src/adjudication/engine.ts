@@ -7,7 +7,7 @@ import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from '.
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 9;
+export const ENGINE_VERSION = 10;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   const file=promptsFile('judge-first-instance');
   const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;

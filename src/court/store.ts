@@ -5,6 +5,7 @@ import path from "node:path";
 import { justice } from "../paths.js";
 import { assertRecordReadable, filingTransaction } from './transaction.js';
 import type {Update} from '../publication/permit.js';
+import {assertOpinionLength} from './opinion.js';
 
 export interface Ruling {
   citation: string; court: string; questionKey: string; caseId: string;
@@ -101,6 +102,7 @@ export async function fileRuling(
 ): Promise<Ruling> {
   if (!questionKey || /[\r\n|"\\]/.test(questionKey)) throw new Error('Question key contains record delimiters');
   if (/[\r\n]/.test(caseId)) throw new Error('Invalid matter identifier');
+  assertOpinionLength(input);
   const payload = Buffer.from(JSON.stringify(input)).toString('base64');
   return filingTransaction(async () => {
   const citation = await alloc.allocate(court, questionKey, caseId);

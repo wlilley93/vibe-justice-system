@@ -48,6 +48,13 @@ Replay verifies those bindings; historical hash-only entries remain readable.
 Evidence requests and pending results report their decision method and a trace
 reference when one exists. These metadata fields imply no verified ruling.
 
+New opinions obey SPEC-LAW's 150-word limit across the ruling and reasoning
+together. Submitted evidence, the question and citation metadata remain complete.
+Overlong model output gets bounded repairs; it is never silently truncated.
+Filing checks the limit before citation allocation, and unrepaired output leaves
+the case pending. The same bound covers appeal opinions and final syntheses.
+Historical rulings are preserved unchanged.
+
 ## Qualification and refinement
 
 `procedures init` saves inactive seeds: `completion-evidence-v2`,

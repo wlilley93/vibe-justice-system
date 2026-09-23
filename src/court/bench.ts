@@ -5,8 +5,10 @@ import type { Config, LLMProvider } from "../llm/provider.js";
 import { completeJson } from "../llm/json.js";
 import { renderPrompt } from "../prompts.js";
 import { justice } from "../paths.js";
+import {OPINION_WORD_LIMIT,OpinionLimitMessage,opinionWordCount,wordCount} from './opinion.js';
 
-const FIRuling = z.object({ ruling: z.string(), reasoning: z.string(), lawApplied: z.array(z.string()) });
+const FIRuling = z.object({ ruling: z.string(), reasoning: z.string(), lawApplied: z.array(z.string()) })
+  .refine(v=>opinionWordCount(v)<=OPINION_WORD_LIMIT,OpinionLimitMessage);
 export type FIRulingT = z.infer<typeof FIRuling>;
 
 export async function firstInstance(
@@ -23,7 +25,8 @@ export async function firstInstance(
   }, cfg.maxJsonRepairs);
 }
 
-const AppealOut = z.object({ upheld: z.boolean(), ruling: z.string(), reasoning: z.string() });
+const AppealOut = z.object({ upheld: z.boolean(), ruling: z.string(), reasoning: z.string() })
+  .refine(v=>opinionWordCount(v)<=OPINION_WORD_LIMIT,OpinionLimitMessage);
 export type AppealOutT = z.infer<typeof AppealOut>;
 
 export async function appeal(
@@ -37,8 +40,13 @@ export async function appeal(
       persona, citation: original.citation, question: original.question,
       ruling: original.ruling, challenge: grounds, opinions: "", record: JSON.stringify(original)
     });
-    const text = await provider.complete({ promptName: `judge-appeal.${persona}`, caseId, system, user });
-    opinions.push(`### ${persona}\n${text}`);
+    let accepted=false;
+    for(let attempt=0;attempt<=cfg.maxJsonRepairs;attempt++){
+      const text=await provider.complete({promptName:`judge-appeal.${persona}`+(attempt?`.repair${attempt}`:''),caseId,system,
+        user:attempt?user+`\nYour previous opinion exceeded ${OPINION_WORD_LIMIT} words. Write a complete shorter opinion, preserving the disposition and decisive reasons.`:user});
+      if(wordCount(text)<=OPINION_WORD_LIMIT){opinions.push(`### ${persona}\n${text}`);accepted=true;break;}
+    }
+    if(!accepted)throw Object.assign(new Error(`Appeal opinion exceeded ${OPINION_WORD_LIMIT} words after bounded repairs`),{code:5});
   }
   const { system, user } = renderPrompt("judge-appeal", {
     persona: "synthesis", citation: original.citation, question: original.question,
