@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {promptsFile,configFile} from '../paths.js';
+import {codexPolicyBinding} from '../llm/codexServer.js';
 import {loadConfig} from '../llm/provider.js';
 import { type CasePacket, type Procedure, type Policy, type Question, type Answer, type DecisionTrace, DEFAULT_POLICY, PolicySchema, hash, DecisionTraceSchema } from './types.js';
 import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from './jev.js';
@@ -12,7 +13,8 @@ export function binding(p: Procedure, policy: Policy, model: string): string {
   const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
   const cfg=fs.existsSync(configFile())?loadConfig():null;
   const fallbackPolicy=cfg?{provider:cfg.provider,model:cfg.model,traditionalFallbackModel:cfg.traditionalFallbackModel??null,maxJsonRepairs:cfg.maxJsonRepairs,
-    maxProofRepairs:cfg.maxProofRepairs,leanTimeoutMs:cfg.leanTimeoutMs,prover:cfg.prover}:null;
+    maxProofRepairs:cfg.maxProofRepairs,leanTimeoutMs:cfg.leanTimeoutMs,prover:cfg.prover,
+    ...(cfg.provider==='codex'?{codex:codexPolicyBinding(cfg.codex!)}:{})}:null;
   // Total-resolution qualification includes fallback, so its measured prompt is
   // part of the binding even when an individual case resolves through Jev.
   return hash({ engine:ENGINE_VERSION, reference:REFERENCE_VERSION, fallbackPrompt, fallbackPolicy, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });

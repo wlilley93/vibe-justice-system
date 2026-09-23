@@ -32,6 +32,14 @@ export function resolveCodexConfig(options:CodexConfig){
   return cfg;
 }
 
+/** Serving qualification must notice changes even when no bench call is needed. */
+export function codexPolicyBinding(options:CodexConfig){
+  const cfg=resolveCodexConfig(options);
+  for(const pin of cfg.instructionPins){
+    if(createHash('sha256').update(readFileSync(pin.path)).digest('hex')!==pin.sha256)throw new Error('Codex trusted instruction changed');
+  }
+  return cfg;
+}
 type Message={id?:number|string;method?:string;params?:any;result?:any;error?:unknown};
 export type Connect=(executable:string,args:string[])=>ChildProcessWithoutNullStreams;
 

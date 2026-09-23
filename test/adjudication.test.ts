@@ -1,6 +1,7 @@
 import {splitReportFor,fixtureRuntime} from './helpers/splitQualification.js';
 import { describe,it,expect,beforeEach,afterEach,vi } from 'vitest';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { setRoot } from '../src/paths.js';
@@ -321,6 +322,25 @@ describe('qualification and registry',()=>{
     const changed=reportFor(p);
     fs.writeFileSync(file,JSON.stringify({...cfg,provider:'cli',traditionalFallbackModel:'claude-sonnet-4-8'}));
     expect(assessReport(changed,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
+  });
+  it('invalidates qualification when Codex transport, effort or trusted context changes',()=>{
+    const file=path.join(root,'vjs.config.json'),source=path.join(root,'trusted-instructions.md');
+    fs.writeFileSync(source,'Reviewed context');
+    const pin={path:source,sha256:crypto.createHash('sha256').update('Reviewed context').digest('hex')};
+    const cfg={...JSON.parse(fs.readFileSync(file,'utf8')),provider:'codex',codex:{modelProvider:'local',effort:'medium',instructionPins:[pin]}};
+    delete cfg.traditionalFallbackModel;
+    fs.writeFileSync(file,JSON.stringify(cfg));
+    const p=seed('completion');
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
+    for(const change of [{effort:'low'},{endpoint:'ws://127.0.0.1:10500'},{modelProvider:'different'},{timeoutMs:1000}]){
+      fs.writeFileSync(file,JSON.stringify({...cfg,codex:{...cfg.codex,...change}}));
+      expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    }
+    fs.writeFileSync(file,JSON.stringify(cfg));fs.writeFileSync(source,'Changed context');
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    fs.writeFileSync(file,JSON.stringify({...cfg,codex:{...cfg.codex,instructionPins:[{...pin,sha256:crypto.createHash('sha256').update('Changed context').digest('hex')}]}}));
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
   });
   it('requires fresh qualification for shared-state referral encoding',()=>{
     const p=seed('completion'),report=reportFor(p);
