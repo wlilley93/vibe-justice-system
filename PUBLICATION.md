@@ -74,6 +74,10 @@ not privacy clearance: filenames and other record text are still unchanged.
 and original archive. All public labels need preimages before any lookup. Missing
 or changed custody fails closed. Original and opaque keys share filing identities;
 structured adjudication also checks reservations stored under either spelling.
+Authority hashing restores mapped presentation metadata through the verified private
+artifact, preserving the identity of unchanged structured submissions. Operative
+rules, holdings, status and dates remain current, so real authority changes still
+change case identity.
 The live jurisdiction has no projection marker: this remains tested integration,
 not an installed migration. Provisioning must preserve historical reservations.
 

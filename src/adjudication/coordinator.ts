@@ -1,3 +1,4 @@
+import {canonicalProjectionAuthority} from '../publication/projectionRuntime.js';
 import {referralTrace} from './traceContext.js';
 import {referralContext} from './referralContext.js';
 import {assertOpinionLength} from '../court/opinion.js';
@@ -26,7 +27,7 @@ export function authorityContext(packet:CasePacket) {
     const row=readIndex().find(r=>r.citation===citation), ruling=row?readJudgment(row.file):null;
     return {citation,entry,ruling};
   });
-  return {jurisdiction:{genesis:genesisDigest(),code:loadConfig().citationCourtCode},spec,authorities};
+  return canonicalProjectionAuthority({jurisdiction:{genesis:genesisDigest(),code:loadConfig().citationCourtCode},spec,authorities},readIndex().map(r=>r.questionKey));
 }
 export function identify(packet:CasePacket){
   const authority=authorityContext(packet), packetHash=hash({packet:substantive(packet),authority});

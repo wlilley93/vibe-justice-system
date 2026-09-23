@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import {createPresentation} from '../src/publication/projectionPresentation.js';
+import {projectCourtPresentation} from '../src/publication/projectionDocuments.js';
 import {adjudicate,identify} from '../src/adjudication/coordinator.js';
 import {CasePacketSchema,hash} from '../src/adjudication/types.js';
 import {it,expect,beforeEach,afterEach} from 'vitest';
@@ -47,4 +50,23 @@ it('checks historical original-key reservations even when the caller uses the op
  expect((await adjudicate(packet,label)).status).toBe('resolved');
  await expect(adjudicate({...packet,question:'Different substantive question'},label)).rejects.toThrow('different structured record');
  await expect(adjudicate({...packet,question:'Different substantive question'},'private:original')).rejects.toThrow('different structured record');
+});
+
+it.each(['keys','presentation'])('preserves structured authority hashes through %s projection and detects real law changes',async mode=>{
+ const source:Record<string,string>=projectionDocumentsFixture();
+ source['.justice/book.json']=JSON.stringify([{year:2026,ordinal:2,slug:'ruling2',kind:'ruling',rule:{type:'free'},entrenched:false,supersedes:null,authority:{type:'sovereign'},title:'Ruling on private:original',summary:'Filed from ConfidentialMatter'}]);
+ for(const name of Object.keys(source))source[name]=source[name].replaceAll('caseId: matter','caseId: ConfidentialMatter');
+ fs.unlinkSync(path.join(directory,'.justice/projection.json'));
+ for(const [name,text]of Object.entries(source))fs.writeFileSync(path.join(directory,name),text);
+ const packet=CasePacketSchema.parse({schemaVersion:1,question:'A structured question',authorityRefs:['[2026] TST 2']});
+ const original=identify(packet),identity=createProjectionIdentity(courtFromDocuments(source).rulings.map(r=>r.questionKey));
+ const registeredHashes=[crypto.createHash('sha256').update('confidentialmatter').digest('hex')],presentation=mode==='presentation'?{plan:createPresentation(['ConfidentialMatter'],registeredHashes),registeredHashes}:undefined;
+ const candidate=presentation?projectCourtPresentation(source,identity,presentation):projectCourtDocumentKeys(source,identity);
+ await provisionProjection(directory,source,candidate,identity,presentation);
+ expect(identify(packet)).toEqual(original);
+ const dir=path.join(directory,'.court/case-keys');fs.mkdirSync(dir);fs.writeFileSync(path.join(dir,hash('private:original')+'.json'),JSON.stringify({version:1,key:'private:original',packetHash:original.packetHash}));
+ expect((await adjudicate(packet,identity.entries[0].label)).method).toBe('precedent');
+ const book=JSON.parse(candidate['.justice/book.json']);book[0].rule={type:'pathForbidden',scope:'new-operative-rule'};fs.writeFileSync(path.join(directory,'.justice/book.json'),JSON.stringify(book));
+ expect(identify(packet).packetHash).not.toBe(original.packetHash);
+ await expect(adjudicate(packet,identity.entries[0].label)).rejects.toThrow('different structured record');
 });
