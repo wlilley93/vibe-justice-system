@@ -1,0 +1,28 @@
+---
+citation: "[2026] VJS 25"
+court: first-instance
+questionKey: "publication-recovery-gazette-roles-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBnYXpldHRlLTEgYW5kIGdhemV0dGUtMiBhbmQgdGhlIHN1cHBsaWVkIEdhemV0dGUgYXV0aG9yaXR5LCBkb2VzIGVpdGhlciByZWNvcmQgY2xhaW0gYmluZGluZyBWMiBmb3JjZSByZXF1aXJpbmcgaXRzIG93biBhc3NlbnQgcmVzb2x1dGlvbiwgb3IgYXJlIHRoZXkgcHJlc2VudGF0aW9uIG9yIGFyY2hpdmFsIGV2aWRlbmNlIG9mIGluZGVwZW5kZW50bHkgb3BlcmF0aXZlIGF1dGhvcml0eT8gSWRlbnRpZnkgZWFjaCBleGhpYml0IGFuZCBwcmVzZXJ2ZSBhbnkgdW5yZXNvbHZlZCBmaW5kaW5nLiIsImZhY3RzIjoiU3RydWN0dXJlZCByZWNvcmQgYTgyNGNmNWMyOTQ3OWM0NTMzY2ExYTNjOGU5NDEyY2MzNGQ5ZTk2NTZkYThkOTYwNTFiZjA0MjlhYWVmMWI1Yjsgc291cmNlIGV2aWRlbmNlIGlzIHJldGFpbmVkIHByaXZhdGVseS4iLCJydWxpbmciOiJOZWl0aGVyIGdhemV0dGUtMSBub3IgZ2F6ZXR0ZS0yIGNsYWltcyBiaW5kaW5nIFYyIGZvcmNlIHJlcXVpcmluZyBpdHMgb3duIGFzc2VudCByZXNvbHV0aW9uLiBHYXpldHRlLTEgKGVkaXRvcmlhbC55YW1sKSBpcyBwcmVzZW50YXRpb24gb25seSwgZGVjbGFyaW5nIGl0c2VsZiBubyBzb3VyY2Ugb2YgZm9yY2U7IGl0IGV2aWRlbmNlcyB0aGUgVjIgQ3VycmVudCBlc3RhdGUuIEdhemV0dGUtMiAodjEtZXN0YXRlLnlhbWwpIGlzIGFuIGFyY2hpdmFsIGluZGV4IG9mIFYxIHJlY29yZHMg4oCUIGFyY2hpdmUgYW5kIG1pZ3JhdGlvbiBldmlkZW5jZSBvZiBpbmRlcGVuZGVudGx5IG9wZXJhdGl2ZSBWMSBhdXRob3JpdHkgKFJFQUxNIHMuNywgcy4xNjsgUkVHLUdBWkVUVEUtQ09OVElOVUlUWS0wMDEpLCBpdHMgY2l0YXRpb25zIHNvdXJjZSBlZGdlcywgbm90IGF1dGhvcml0eSBlZGdlcy4iLCJyZWFzb25pbmciOiJDaG9pY2UgdGFrZW46IGdhemV0dGUtMidzIGdvb2QtbGF3L2Fzc2VudGVkIGxhYmVscyBhcmUgc3RhdHVzIGxhYmVscywgd2hpY2ggVkpTIDE2IGJhcnMgZnJvbSBjcmVhdGluZyBmb3JjZTsgdGhlIGluZGV4IGl0c2VsZiBwcm9tdWxnYXRlcyBub3RoaW5nIHVuZGVyIFZKUyAxNydzIHNvdXJjZS1vZi1mb3JjZSB0ZXN0LiBQcmVzZXJ2ZWQgZmluZGluZzogd2hldGhlciBlYWNoIGluZGV4ZWQgVjEgaW5zdHJ1bWVudCdzIG93biBhc3NlbnQgcmVzb2x2ZXMgcmVtYWlucyBvcGVuLCBhIFZKUyAxNSBkdXR5IG9uIHRoZSB1bmRlcmx5aW5nIGluc3RydW1lbnRzLCBub3QgdGhpcyBjbGFzc2lmaWNhdGlvbi4gTm8gY2VydGlmaWNhdGlvbjsgbm8gcGVybWl0LiIsImxhd0FwcGxpZWQiOlsiWzIwMjZdIFZKUyAxNyAoc291cmNlLW9mLWZvcmNlIHRlc3QpIiwiWzIwMjZdIFZKUyAxNSIsIlsyMDI2XSBWSlMgMTYiLCJSRUFMTSBzLjcsIHMuMTEsIHMuMTYsIHMuMjMiLCJSRUctR0FaRVRURS1DT05USU5VSVRZLTAwMSIsIkxhdyBvZiB0aGlzIGNvdXJ0IHJyLjUsIDYsIDEyIl0sImV4ZWN1dGlvbiI6eyJwYWNrZXRIYXNoIjoiYTgyNGNmNWMyOTQ3OWM0NTMzY2ExYTNjOGU5NDEyY2MzNGQ5ZTk2NTZkYThkOTYwNTFiZjA0MjlhYWVmMWI1YiIsIm1ldGhvZCI6InRyYWRpdGlvbmFsIiwidmVyaWZpZWQiOnRydWV9fQ==
+---
+## Question
+Applying VJS 17 to gazette-1 and gazette-2 and the supplied Gazette authority, does either record claim binding V2 force requiring its own assent resolution, or are they presentation or archival evidence of independently operative authority? Identify each exhibit and preserve any unresolved finding.
+
+## Facts
+Structured record a824cf5c29479c4533ca1a3c8e9412cc34d9e9656da8d96051bf0429aaef1b5b; source evidence is retained privately.
+
+## Ruling
+Neither gazette-1 nor gazette-2 claims binding V2 force requiring its own assent resolution. Gazette-1 (editorial.yaml) is presentation only, declaring itself no source of force; it evidences the V2 Current estate. Gazette-2 (v1-estate.yaml) is an archival index of V1 records — archive and migration evidence of independently operative V1 authority (REALM s.7, s.16; REG-GAZETTE-CONTINUITY-001), its citations source edges, not authority edges.
+
+## Reasoning
+Choice taken: gazette-2's good-law/assented labels are status labels, which VJS 16 bars from creating force; the index itself promulgates nothing under VJS 17's source-of-force test. Preserved finding: whether each indexed V1 instrument's own assent resolves remains open, a VJS 15 duty on the underlying instruments, not this classification. No certification; no permit.
+
+## Law applied
+- [2026] VJS 17 (source-of-force test)
+- [2026] VJS 15
+- [2026] VJS 16
+- REALM s.7, s.11, s.16, s.23
+- REG-GAZETTE-CONTINUITY-001
+- Law of this court rr.5, 6, 12

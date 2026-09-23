@@ -19,3 +19,5 @@
 | [2026] VJS 21 | first-instance | publication-recovery-invariant-roles-second-v1 | judgments/first-instance/021-publication-recovery-invariant-roles-second-v1.md |
 | [2026] VJS 22 | first-instance | publication-recovery-decision-roles-v1 | judgments/first-instance/022-publication-recovery-decision-roles-v1.md |
 | [2026] VJS 23 | first-instance | publication-recovery-spec-roles-v1 | judgments/first-instance/023-publication-recovery-spec-roles-v1.md |
+| [2026] VJS 24 | first-instance | publication-recovery-federation-role-v1 | judgments/first-instance/024-publication-recovery-federation-role-v1.md |
+| [2026] VJS 25 | first-instance | publication-recovery-gazette-roles-v1 | judgments/first-instance/025-publication-recovery-gazette-roles-v1.md |

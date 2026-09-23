@@ -553,6 +553,15 @@ cohorts, these dispositions cover the legal roles of 52 of the 58 initially
 unresolved records. Six records, separate provenance-verification duties and
 protected checker integration remain outstanding.
 
+Verified **[2026] VJS 24–25** classify the subscriber registry as implementing
+system data and both Gazette files as presentation or archival evidence. The
+private disposition pins the three complete exhibits and their supplied bases.
+VJS 25 expressly leaves the underlying indexed instruments' assent-resolution
+duties open. These rulings bring legal-role coverage to 55 of the original 58
+entries; two commencement records and one licence provenance record remain.
+They do not certify those records' assertions, qualify Jev, commission the
+protected checker or authorize publication.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the

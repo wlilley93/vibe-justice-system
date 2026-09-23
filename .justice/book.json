@@ -1,6 +1,46 @@
 [
   {
     "year": 2026,
+    "ordinal": 25,
+    "slug": "ruling2026N25",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-gazette-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 24,
+    "slug": "ruling2026N24",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-federation-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
     "ordinal": 23,
     "slug": "ruling2026N23",
     "kind": "ruling",
