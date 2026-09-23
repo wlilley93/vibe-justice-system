@@ -486,6 +486,15 @@ enactment: historical record status and constitutive validity still need assessm
 This audit is not wired into the protected governance worker and does not remove
 its commissioning guard or the canonical publication freeze.
 
+A subsequent native-loader inventory under the pinned Rust 1.95.0 toolchain
+classifies the 58 unresolved entries more precisely: 56 have no assent declaration,
+two explicitly declare pending assent, and seven have draft status. Of those 58,
+34 are loaded by the historical kernel and 24 are not. These overlapping counts
+describe records, not validity decisions. In particular, neither missing assent
+fields nor exclusion from the loader alone establishes an exemption or invalidity.
+The standing verification-duty interpretation still needs to be applied to these
+record classes before substantive clearance (record/0132.md).
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
