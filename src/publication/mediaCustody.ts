@@ -41,6 +41,7 @@ export function renderMediaNotice(manifestInput:MediaCustody,id:string):string{
  * The archived Gazette JSON and JavaScript retain their original legal metadata. */
 export function mediaCustodyAssets(manifestInput:MediaCustody,sourceHtml:string):Record<string,string>{
  const manifest=MediaCustodySchema.parse(manifestInput);
+ if(sourceHtml.includes('custody-data.js')||sourceHtml.includes('VJS_MEDIA_CUSTODY')||sourceHtml.includes('expectedCustody'))throw new Error('Gazette already has a custody overlay; use the preserved original template');
  const script='<script src="gazette-data.js"></script>',anchor="  // a record with a PDF reads as its PDF, under the Gazette's chrome; court";
  if(sourceHtml.split(script).length!==2||sourceHtml.split(anchor).length!==2)throw new Error('Unrecognized Gazette navigation template');
  const guard=`  const expectedCustody = ${JSON.stringify(manifest.entries)}.find(entry => entry.id === d.id);
