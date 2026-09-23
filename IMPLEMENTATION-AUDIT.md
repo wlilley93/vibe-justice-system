@@ -7,6 +7,13 @@ candidate is `a2d18f4`, not this worktree's HEAD. Its technical verification pas
 649 tests in 52 files, TypeScript, Lean build, proof replay, boundary and enforcement
 checks (record/0129.md). The initial regression timeout remains recorded.
 
+Subsequent changes: VJS 16–17 establish loader-membership and legal-role standards
+for historical governance review. Record/0136.md changes the intake prompt to
+distinguish defining verification standards from applying existing conditions.
+That runtime change requires fresh qualification and is not part of the protected
+candidate or release identified above. Per-record governance application remains
+outstanding.
+
 ## Implementation evidence
 
 The following behaviors have implementation and regression evidence. This does not

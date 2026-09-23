@@ -502,6 +502,14 @@ was decided and no publication permission issued. The earlier compound
 classification submission remains pending after bounded opinion-length failures;
 its drafts are not authority. The substantive checker remains uncommissioned.
 
+Verified **[2026] VJS 17** supplies the legal-role classification standard. The
+checker must affirmatively establish from original records and applicable authority
+whether a record claims binding force. Genuine unpromulgated drafts and evidential
+supporting/provenance documents may be retained without their own assent resolution;
+force-claiming records remain subject to VJS 15. Missing declarations alone settle
+neither direction. This standard does not classify any individual historical record
+or grant a permit; per-record application remains outstanding.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
