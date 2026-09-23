@@ -19,7 +19,7 @@
   "codex": {
     "modelProvider": "openai",
     "endpoint": "ws://127.0.0.1:10500",
-    "effort": "medium",
+    "effort": "low",
     "timeoutMs": 120000,
     "instructionPinsFile": ".court/runtime/codex-instruction-pins.json"
   }

@@ -11,7 +11,7 @@ import {root,setRoot} from '../src/paths.js';
 import {baselineIdentity,pinnedBaseline} from '../src/adjudication/baseline.js';
 import {getProvider,type Config} from '../src/llm/provider.js';
 
-type Scenario='ok'|'legacy-phase'|'drift'|'unsafe'|'instructions'|'tool'|'request'|'timeout'|'disconnect'|'malformed'|'failed'|'rerouted'|'empty'|'rpc-error';
+type Scenario='ok'|'legacy-phase'|'drift'|'unsafe'|'instructions'|'tool'|'request'|'timeout'|'disconnect'|'malformed'|'failed'|'rerouted'|'empty'|'rpc-error'|'unsupported-effort'|'missing-model'|'catalog-cycle';
 function fixture(scenario:Scenario='ok',source='/secret/AGENTS.md'){
  const requests:any[]=[],children:any[]=[];
  const connect:Connect=(exe,args)=>{
@@ -23,6 +23,7 @@ function fixture(scenario:Scenario='ok',source='/secret/AGENTS.md'){
    while((n=buffer.indexOf('\n'))>=0){
     const r=JSON.parse(buffer.slice(0,n));buffer=buffer.slice(n+1);requests.push(r);
     if(r.method==='initialize')emit({id:r.id,result:{userAgent:'codex/1.2.3'}});
+    if(r.method==='model/list')emit({id:r.id,result:{data:['missing-model','catalog-cycle'].includes(scenario)?[]:[{model:'model-1',supportedReasoningEfforts:(scenario==='unsupported-effort'?['low','high']:['low','medium','high']).map(reasoningEffort=>({reasoningEffort}))}],nextCursor:scenario==='catalog-cycle'?'repeated':null}});
     if(r.method==='config/read')emit({id:r.id,result:{config:{mcp_servers:{private_tools:{enabled:true}}}}});
     if(r.method==='thread/start')emit({id:r.id,result:{thread:{id:'court'},model:scenario==='drift'?'other':'model-1',modelProvider:'local',approvalPolicy:'never',sandbox:{type:scenario==='unsafe'?'dangerFullAccess':'readOnly',networkAccess:false},instructionSources:scenario==='instructions'?[source]:[]}});
     if(r.method==='turn/start'){
@@ -69,13 +70,14 @@ describe('Codex attach-only bench',()=>{
   expect(f.children).toHaveLength(2);
   expect(f.requests.filter(r=>r.method==='thread/start')[1].params.cwd).not.toBe(start.cwd);
  });
- for(const scenario of ['drift','unsafe','instructions','tool','request','timeout','disconnect','malformed','failed','rerouted','empty','rpc-error'] as Scenario[])
+ for(const scenario of ['drift','unsafe','instructions','tool','request','timeout','disconnect','malformed','failed','rerouted','empty','rpc-error','unsupported-effort','missing-model','catalog-cycle'] as Scenario[])
   it(`fails closed on ${scenario}`,async()=>{
    const f=fixture(scenario),p=codexServerProvider('model-1',{modelProvider:'local',timeoutMs:100},f.connect);
    await expect(p.complete(req)).rejects.toThrow();
    expect(p.identity?.observedModels).toEqual([]);
    expect(p.timing).toBeUndefined();
    if(['drift','unsafe','instructions'].includes(scenario))expect(f.requests.some(r=>r.method==='turn/start')).toBe(false);
+   if(['unsupported-effort','missing-model','catalog-cycle'].includes(scenario))expect(f.requests.some(r=>r.method==='thread/start')).toBe(false);
   });
  it('accepts a single completed unphased final from older servers',async()=>{
   const p=codexServerProvider('model-1',{modelProvider:'local'},fixture('legacy-phase').connect);

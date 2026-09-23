@@ -117,6 +117,25 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
       const init=await rpc('initialize',{clientInfo:{name:'vjs_court',version:'3.0.0'},capabilities:{experimentalApi:true}});
       if(typeof init?.userAgent!=='string'||!init.userAgent)throw new Error('Codex server identity unavailable');
       send({method:'initialized'});
+      // Do not let a proxy silently clamp an unsupported requested effort. The
+      // declared setting is part of qualification, so check the live catalog.
+      let cursor:string|undefined,matched=false;
+      const cursors=new Set<string>();
+      for(let page=0;page<50;page++){
+        const catalog=await rpc('model/list',{limit:100,includeHidden:true,...(cursor?{cursor}:{})});
+        if(!Array.isArray(catalog?.data))throw new Error('Codex model capabilities unavailable');
+        const entry=catalog.data.find((item:any)=>item?.model===model);
+        if(entry){
+          if(!Array.isArray(entry.supportedReasoningEfforts)||!entry.supportedReasoningEfforts.some((item:any)=>item?.reasoningEffort===cfg.effort))
+            throw new Error('Codex model does not support the configured reasoning effort');
+          matched=true;break;
+        }
+        const nextCursor=catalog.nextCursor;
+        if(nextCursor==null)break;
+        if(typeof nextCursor!=='string'||!nextCursor||cursors.has(nextCursor))throw new Error('Invalid Codex model catalog pagination');
+        cursor=nextCursor;cursors.add(nextCursor);
+      }
+      if(!matched)throw new Error('Configured Codex model absent from live catalog');
       // Disable each inherited MCP entry explicitly: an empty table may merge.
       const config=await rpc('config/read',{cwd,includeLayers:false});
       const overrides:Record<string,unknown>={
