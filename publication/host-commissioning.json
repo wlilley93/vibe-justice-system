@@ -113,16 +113,33 @@
     }
   ],
   "availableRelease": {
-    "revision": "11329383ff2c5f5847cb82eb2539cb9a2123c4ca",
-    "archiveSha256": "b4a0bf568bf150901da6c44eafbcb07ff3fb8789e20a0d95c715bfb23479d0e8",
+    "revision": "fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a",
+    "archiveSha256": "f10c5136281b9155d31cd8ff1234dcb9e0d150b0c80efa4c5f42f2beef0d30cb",
     "privateRuntimeExcluded": true,
-    "tests": 636,
-    "testFiles": 51,
+    "gitBlobs": 805,
+    "tests": 649,
+    "testFiles": 52,
     "typescript": "passed",
     "leanBuildAndProofReplay": "passed",
     "roleIsolation": "passed",
     "missingPermit": "denied by Lean",
+    "installedArchiveGuard": "rejects quarantined private archive before staging; release directory unchanged",
     "selected": false,
     "publicationAuthorized": false
-  }
+  },
+  "availableReleaseHistory": [
+    {
+      "revision": "11329383ff2c5f5847cb82eb2539cb9a2123c4ca",
+      "archiveSha256": "b4a0bf568bf150901da6c44eafbcb07ff3fb8789e20a0d95c715bfb23479d0e8",
+      "privateRuntimeExcluded": true,
+      "tests": 636,
+      "testFiles": 51,
+      "typescript": "passed",
+      "leanBuildAndProofReplay": "passed",
+      "roleIsolation": "passed",
+      "missingPermit": "denied by Lean",
+      "selected": false,
+      "publicationAuthorized": false
+    }
+  ]
 }

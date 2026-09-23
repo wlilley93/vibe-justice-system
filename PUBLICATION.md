@@ -485,3 +485,16 @@ declarations. These counts do not classify every unresolved item as an invalid
 enactment: historical record status and constitutive validity still need assessment.
 This audit is not wired into the protected governance worker and does not remove
 its commissioning guard or the canonical publication freeze.
+
+## Reviewed archive installation guard
+
+Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
+guarded `scripts/publication/install-reviewed-release.sh` and its adjacent
+`check-release-archive.py`. Use that installed pair for subsequent reviewed
+releases, rather than historical unguarded installers. It rejects private runtime,
+Git metadata and unsafe archive structure before staging. Preparing an archive
+must explicitly exclude tracked `.court` and `.codex` files and verify retained
+Git blobs; `.gitignore` does not exclude already tracked files from `git archive`.
+The guard supplements independent review and does not grant publication authority.
+This release is available read-only, with 649 host tests and isolation checks
+passed. It has not replaced the selected checker or enabled the publisher.
