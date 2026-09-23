@@ -61,6 +61,9 @@ describe('Codex attach-only bench',()=>{
   expect(start.config['features.hooks']).toBe(false);
   expect(start.config['features.shell_tool']).toBe(false);
   expect(p.identity).toMatchObject({provider:'codex',observedModels:['model-1'],codex:{server:'codex/1.2.3',modelProvider:'local',effort:'medium'}});
+  expect(Object.keys(p.timing!).sort()).toEqual(['cleanupMs','protocolSetupMs','totalMs','turnMs']);
+  expect(Object.values(p.timing!).every(v=>Number.isFinite(v)&&v>=0)).toBe(true);
+  expect(p.timing!.protocolSetupMs+p.timing!.turnMs+p.timing!.cleanupMs).toBeCloseTo(p.timing!.totalMs,6);
   const baseline=baselineIdentity(p,'model-1');
   await expect(pinnedBaseline(p,baseline).complete(req)).resolves.toBe('{"ok":true}');
   expect(f.children).toHaveLength(2);
@@ -71,6 +74,7 @@ describe('Codex attach-only bench',()=>{
    const f=fixture(scenario),p=codexServerProvider('model-1',{modelProvider:'local',timeoutMs:100},f.connect);
    await expect(p.complete(req)).rejects.toThrow();
    expect(p.identity?.observedModels).toEqual([]);
+   expect(p.timing).toBeUndefined();
    if(['drift','unsafe','instructions'].includes(scenario))expect(f.requests.some(r=>r.method==='turn/start')).toBe(false);
   });
  it('accepts a single completed unphased final from older servers',async()=>{
@@ -90,10 +94,12 @@ describe('Codex attach-only bench',()=>{
    const sha256=createHash('sha256').update('Trusted machine context').digest('hex');
    const p=codexServerProvider('model-1',{modelProvider:'local',instructionPins:[{path:file,sha256}]},fixture('instructions',file).connect);
    await expect(p.complete(req)).resolves.toBe('{"ok":true}');
+   expect(p.timing).toBeDefined();
    expect(baselineIdentity(p,'model-1').codex?.instructionDigests).toEqual([sha256]);
    writeFileSync(file,'Changed context');
    await expect(p.complete(req)).rejects.toThrow('instruction changed');
    expect(p.identity?.observedModels).toEqual([]);
+   expect(p.timing).toBeUndefined();
   }finally{rmSync(dir,{recursive:true,force:true});}
  });
  it('loads private instruction pins and rejects missing or ambiguous pin configuration',()=>{

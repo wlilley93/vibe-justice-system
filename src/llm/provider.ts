@@ -12,6 +12,8 @@ export interface CompleteReq {
 export interface LLMProvider {
   complete(req: CompleteReq): Promise<string>;
   readonly identity?: ProviderIdentity;
+  /** Operational measurements only; never part of model identity or authority. */
+  readonly timing?: { protocolSetupMs:number; turnMs:number; cleanupMs:number; totalMs:number };
 }
 
 export interface Config {
@@ -41,14 +43,14 @@ export function loadConfig(): Config {
   return cfg;
 }
 
-function logCall(caseId: string, promptName: string, provider: string, ms: number, chars: number, identity?:LLMProvider['identity']) {
+function logCall(caseId: string, promptName: string, provider: string, ms: number, chars: number, identity?:LLMProvider['identity'], timing?:LLMProvider['timing']) {
   try {
     // One log for the jurisdiction. A court has matters, not cases, and a matter may
     // outlive any one of them, so the log is keyed by matter in the line rather than
     // by directory.
     fs.mkdirSync(R(".court", "runtime"), { recursive: true });
     const f = R(".court", "runtime", "bench.log.jsonl");
-    fs.appendFileSync(f, JSON.stringify({ matter: caseId, promptName, provider, identity, ms, chars, at: new Date().toISOString() }) + "\n");
+    fs.appendFileSync(f, JSON.stringify({ matter: caseId, promptName, provider, identity, timing, ms, chars, at: new Date().toISOString() }) + "\n");
   } catch { /* case dir may not exist in unit tests */ }
 }
 
@@ -79,10 +81,11 @@ function recordCompletion(caseId: string, promptName: string, provider: string, 
 export function withLogging(p: LLMProvider, name: string): LLMProvider {
   return {
     get identity(){return p.identity;},
+    get timing(){return p.timing;},
     async complete(req) {
       const t0 = Date.now();
       const out = await p.complete(req);
-      logCall(req.caseId, req.promptName, name, Date.now() - t0, out.length,p.identity);
+      logCall(req.caseId, req.promptName, name, Date.now() - t0, out.length,p.identity,p.timing);
       // Mock runs already have their content on disk under fixtures/; re-recording it would
       // duplicate the corpus without adding a fact.
       if (name !== "mock") recordCompletion(req.caseId, req.promptName, name, out,p.identity);

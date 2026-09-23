@@ -62,7 +62,10 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
   if(configured.instructionPinsFile&&!path.isAbsolute(configured.instructionPinsFile))configured.instructionPinsFile=R(configured.instructionPinsFile);
   if(!model.trim())throw new Error('Codex requires an explicit model');
   const identity:ProviderIdentity={provider:'codex',requestedModel:model,observedModels:[]};
-  return {identity,async complete(req){
+  let timing:LLMProvider['timing'];
+  return {identity,get timing(){return timing;},async complete(req){
+    timing=undefined;
+    const began=performance.now();let turnBegan:number|undefined;
   const verifyInstructions=()=>{for(const pin of cfg.instructionPins){if(createHash('sha256').update(readFileSync(pin.path)).digest('hex')!==pin.sha256)throw new Error('Codex trusted instruction changed');}};
     identity.observedModels=[];delete identity.finalModel;delete identity.codex;
     const cfg=resolveCodexConfig(configured);
@@ -143,6 +146,7 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
         !Array.isArray(started.instructionSources)||started.instructionSources.length!==cfg.instructionPins.length||new Set(started.instructionSources).size!==started.instructionSources.length||
         started.instructionSources.some((source:string)=>!cfg.instructionPins.some(pin=>pin.path===source)))throw new Error(`Codex court isolation not established (approval=${started.approvalPolicy}, sandbox=${started.sandbox?.type}, network=${started.sandbox?.networkAccess}, instructionSources=${Array.isArray(started.instructionSources)?started.instructionSources.length:'unreported'})`);
       verifyInstructions();
+      turnBegan=performance.now();
       const turn=await rpc('turn/start',{threadId,model,effort:cfg.effort,environments:[],input:[{type:'text',text:req.user,text_elements:[]}]});
       turnId=turn?.turn?.id;if(typeof turnId!=='string'||!turnId)throw new Error('Missing Codex turn identity');
       const finals=new Map<string,string>();
@@ -168,12 +172,14 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
         }
       }
     }finally{
+      const cleanupBegan=performance.now();
       // Cancellation targets only this ephemeral court thread, never the daemon.
       if(threadId&&turnId&&!completed)send({id:next++,method:'turn/interrupt',params:{threadId,turnId}});
       if(threadId)send({id:next++,method:'thread/unsubscribe',params:{threadId}});
       closed=true;if(timer)clearTimeout(timer);
       child?.stdin.end();child?.kill();
       rmSync(cwd,{recursive:true,force:true});
+      if(completed&&turnBegan!==undefined){const ended=performance.now();timing={protocolSetupMs:turnBegan-began,turnMs:cleanupBegan-turnBegan,cleanupMs:ended-cleanupBegan,totalMs:ended-began};}
     }
   }};
 }
