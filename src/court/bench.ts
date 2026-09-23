@@ -31,7 +31,7 @@ export type AppealOutT = z.infer<typeof AppealOut>;
 
 export async function appeal(
   provider: LLMProvider, cfg: Config, caseId: string,
-  original: { citation: string; question: string; ruling: string; facts?: string; reasoning?: string; lawApplied?: string[]; trace?: string }, grounds: string
+  original: { citation: string; question: string; ruling: string; facts?: string; reasoning?: string; lawApplied?: string[]; trace?: string; intake?: string }, grounds: string
 ): Promise<AppealOutT> {
   const personas = ["textualist", "purposivist", "pragmatist"];
   const opinions: string[] = [];

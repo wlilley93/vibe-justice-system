@@ -14,7 +14,7 @@ export interface Ruling {
   question?: string; facts?: string; ruling?: string; reasoning?: string;
   /** Written by fileRuling; recovered by precedent/search.ts, which is the only reader. */
   lawApplied?: string[];
-  execution?: { packetHash?: string; trace?: string; method?: string; procedure?: string; model?: string; verified?: boolean;
+  execution?: { packetHash?: string; trace?: string; intake?: string; method?: string; procedure?: string; model?: string; verified?: boolean;
     publication?: {update:Update;decision:'permit'|'deny'} };
 }
 

@@ -1,3 +1,4 @@
+import type {IntakeRecord} from './intakeRecord.js';
 import {z} from 'zod';
 import {hash,type Policy,type DecisionTrace} from './types.js';
 import {referralTrace} from './traceContext.js';
@@ -65,6 +66,6 @@ export function referralContext(input:Record<string,unknown>,policy?:Policy):Rec
 }
 
 /** One bench envelope for production referrals and measured qualification legs. */
-export function benchReferralContext(authority:unknown,referral:string,trace:DecisionTrace|undefined,policy?:Policy):string {
- return JSON.stringify(referralContext({authority,jev:{referral,trace:referralTrace(trace,policy)}},policy),null,2);
+export function benchReferralContext(authority:unknown,referral:string,trace:DecisionTrace|undefined,policy?:Policy,intake?:IntakeRecord):string {
+ return JSON.stringify(referralContext({authority,jev:{referral,trace:referralTrace(trace,policy),...(intake?{intake}:{})}},policy),null,2);
 }

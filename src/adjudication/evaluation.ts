@@ -1,3 +1,4 @@
+import {IntakeRecordSchema,type IntakeRecord} from './intakeRecord.js';
 import {outcomeAtThreshold} from './development.js';
 import {benchReferralContext} from './referralContext.js';
 import fs from 'node:fs';
@@ -24,23 +25,26 @@ import { kernelAllocator } from '../kernel/bridge.js';
 import { fileRuling,type FileRulingInput } from '../court/store.js';
 import { atomicJson } from '../court/transaction.js';
 
-export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<{actual:string;trace?:DecisionTrace;model:string;reason:string}>{
+export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<{actual:string;trace?:DecisionTrace;intake?:IntakeRecord;model:string;reason:string}>{
   const start=performance.now(),context=authorityContext(test.packet);
+  let intake:IntakeRecord|undefined;
   const referral=mandatoryReferral(test.packet);
   if(referral)return {actual:'refer',model:client.model,reason:referral};
   try{
     const signal=AbortSignal.timeout(policy.deadlineMs);
     const response=await abortable(client.ask({record:test.packet,authority:context},{intake:INTAKE},signal),signal);
     if(response.model!==client.model)throw new Error('Jev model version mismatch');
-    const family=branchAnswer(validateAnswer(INTAKE,response.answers.intake),.9);
-    if(family!==p.family)return {actual:'refer',model:response.model,reason:family===null?'Uncertain intake':'Intake selected '+family};
-    if(missingEvidence(test.packet,p.family).length)return {actual:'needs_evidence',model:response.model,reason:'Required evidence missing'};
+    const answer=validateAnswer(INTAKE,response.answers.intake);
+    intake=IntakeRecordSchema.parse({question:INTAKE,state:{record:test.packet,authority:context},answer,model:response.model,ms:response.ms});
+    const family=branchAnswer(answer,.9);
+    if(family!==p.family)return {actual:'refer',intake,model:response.model,reason:family===null?'Uncertain intake':'Intake selected '+family};
+    if(missingEvidence(test.packet,p.family).length)return {actual:'needs_evidence',intake,model:response.model,reason:'Required evidence missing'};
     const remaining=policy.deadlineMs-(performance.now()-start);
-    if(remaining<=0)return {actual:'refer',model:response.model,reason:'Intake exhausted the Jev deadline'};
+    if(remaining<=0)return {actual:'refer',intake,model:response.model,reason:'Intake exhausted the Jev deadline'};
     const packet={...test.packet,facts:[...test.packet.facts,'APPLICABLE AUTHORITY (court supplied): '+JSON.stringify(context)]};
     const trace=await execute(packet,p,client,policy,remaining,1);
-    return {actual:trace.outcome.startsWith('@decide:')?trace.outcome.slice(8):trace.outcome==='@evidence'?'needs_evidence':'refer',trace,model:trace.model,reason:trace.reason||'Procedure selected '+trace.outcome};
-  }catch{return {actual:'refer',model:client.model,reason:'Decision provider or validated response unavailable'};}
+    return {actual:trace.outcome.startsWith('@decide:')?trace.outcome.slice(8):trace.outcome==='@evidence'?'needs_evidence':'refer',trace,intake,model:trace.model,reason:trace.reason||'Procedure selected '+trace.outcome};
+  }catch{return {actual:'refer',intake,model:client.model,reason:'Decision provider or validated response unavailable'};}
 }
 
 // Isolate ALL benchmark enactments from the real court. Reuse copies of build
@@ -69,7 +73,7 @@ async function isolated<T>(run:()=>Promise<T>,evidenceDirectory?:string):Promise
   }
 }
 
-const DecisionSchema=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),model:z.string(),reason:z.string()}).strict();
+const DecisionSchema=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),intake:IntakeRecordSchema.optional(),model:z.string(),reason:z.string()}).strict();
 const OpinionSchema=z.object({question:z.string(),facts:z.string(),ruling:z.string(),reasoning:z.string(),lawApplied:z.array(z.string()),
   execution:z.object({packetHash:z.string().optional(),trace:z.string().optional(),method:z.string().optional(),procedure:z.string().optional(),model:z.string().optional(),verified:z.boolean().optional()}).strict().optional(),
 }).strict();
@@ -81,7 +85,7 @@ export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:Decisi
   const prepare=()=>{const id=identify(test.packet);return {id,key:'evaluation:'+id.packetHash};};
   const fullBench=async(key:string,decision?:z.infer<typeof DecisionSchema>)=>{
     const ctx=authorityContext(test.packet);
-    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},benchReferralContext(ctx,decision?.reason??'Jev is not configured',decision?.trace,policy));
+    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},benchReferralContext(ctx,decision?.reason??'Jev is not configured',decision?.trace,policy,decision?.intake));
     return {question:test.packet.question,facts:'Synthetic evaluation record.',...out} as FileRulingInput;
   };
   let actual='refer';

@@ -1,3 +1,4 @@
+import {readIntakeRecord} from './adjudication/intakeRecord.js';
 // §11.5 appeal: three personas + synthesis; if not upheld, supersede via the kernel.
 import fs from "node:fs";
 import { readIndex, readJudgment, fileRuling, markOverturned } from "./court/store.js";
@@ -20,10 +21,11 @@ export async function runAppeal(citation: string, grounds: string): Promise<{cit
   if(j.execution?.packetHash&&(!privateRecord||!fs.existsSync(privateRecord)))throw Object.assign(new Error('Original case evidence is unavailable; appeal remains pending'),{code:8});
   if(traceId&&(!traceFile||!fs.existsSync(traceFile)))throw Object.assign(new Error('Original decision trace is unavailable; appeal remains pending'),{code:8});
   try {
+  const intake=j.execution?.intake?readIntakeRecord(j.execution.intake):undefined;
   const provider = await getProvider(cfg);
   const out = await appeal(provider, cfg, j.caseId || "appeal", {
     citation, question: j.question ?? "", ruling: j.ruling ?? "", facts:privateRecord&&fs.existsSync(privateRecord)?fs.readFileSync(privateRecord,'utf8'):j.facts,
-    reasoning:j.reasoning,lawApplied:j.lawApplied,trace:traceFile&&fs.existsSync(traceFile)?fs.readFileSync(traceFile,'utf8'):undefined,
+    reasoning:j.reasoning,lawApplied:j.lawApplied,intake:intake?JSON.stringify(intake):undefined,trace:traceFile&&fs.existsSync(traceFile)?fs.readFileSync(traceFile,'utf8'):undefined,
   }, grounds);
   if (out.upheld) { say("UPHELD — the original ruling stands.\n" + out.reasoning); return {citation,upheld:true}; }
   return await filingTransaction(async()=>{

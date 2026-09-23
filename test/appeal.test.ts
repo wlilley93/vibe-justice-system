@@ -1,3 +1,6 @@
+import {saveIntakeRecord} from '../src/adjudication/intakeRecord.js';
+import {CasePacketSchema} from '../src/adjudication/types.js';
+import {INTAKE} from '../src/adjudication/procedures.js';
 import {describe,it,expect,beforeEach,afterEach,vi} from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +26,24 @@ beforeEach(async()=>{
  vi.mocked(enactOverturn).mockImplementation(async()=>{atomicJson(path.join(dir,'.justice/book.json'),['supersession']);return '[2026] TST 2';});
 });
 afterEach(()=>{fs.rmSync(dir,{recursive:true,force:true});vi.clearAllMocks();});
+async function fileIntakeRuling(){
+ const intake=saveIntakeRecord({question:INTAKE,state:{record:CasePacketSchema.parse({schemaVersion:1,question:'Original intake question'}),authority:{spec:'original authority'}},answer:{type:'choice',choice:'other',confidence:1,probabilities:{completion:0,scope:0,conditions:0,other:1}},model:'jev-1.13.0',ms:3});
+ await fileRuling({allocate:async()=>'[2026] TST 3'},'first-instance','intake-case','matter',{question:'Original intake question',facts:'source',ruling:'original',reasoning:'original reasons',lawApplied:[],execution:{intake,verified:true,method:'traditional'}});
+ return intake;
+}
 describe('appeal continuity',()=>{
+ it('supplies the hash-bound intake record even when no procedure graph ran',async()=>{
+  await fileIntakeRuling();vi.mocked(appeal).mockResolvedValue({upheld:true,ruling:'original',reasoning:'upheld'});
+  await runAppeal('[2026] TST 3','challenge intake');
+  expect(JSON.parse(vi.mocked(appeal).mock.calls[0][3].intake!)).toMatchObject({model:'jev-1.13.0',state:{record:{question:'Original intake question'},authority:{spec:'original authority'}},answer:{choice:'other'}});
+ });
+ it.each(['missing','changed'])('leaves the appeal pending if its intake is %s',async mode=>{
+  const id=await fileIntakeRuling(),file=path.join(dir,'.court/intake/records',id+'.json');
+  if(mode==='missing')fs.rmSync(file);else{const record=JSON.parse(fs.readFileSync(file,'utf8'));record.ms++;fs.writeFileSync(file,JSON.stringify(record));}
+  await expect(runAppeal('[2026] TST 3','challenge')).rejects.toMatchObject({code:8});
+  expect(appeal).not.toHaveBeenCalled();expect(enactOverturn).not.toHaveBeenCalled();
+ });
+
  it('provides original evidence and trace and retains an upheld record',async()=>{
   vi.mocked(appeal).mockResolvedValue({upheld:true,ruling:'original',reasoning:'upheld'});
   expect((await runAppeal('[2026] TST 1','challenge')).upheld).toBe(true);

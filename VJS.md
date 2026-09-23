@@ -45,6 +45,10 @@ only validated data; references and cycles are checked and no generated code is 
 New trace entries retain the exact rendered typed question, including its focused
 evidence IDs and fallible prior findings, alongside state, answer and input hashes.
 Replay verifies those bindings; historical hash-only entries remain readable.
+Validated intake answers retain their full distributions, question, inputs, model and
+timing in private hash-bound records. Fallback receives them as fallible routing
+findings, and rulings link them for automated appeals even when no procedure graph
+ran. Missing or changed linked intake records leave an appeal pending.
 Evidence requests and pending results report their decision method and a trace
 reference when one exists. These metadata fields imply no verified ruling.
 In auto mode, a confidently identified known family can request mechanically absent

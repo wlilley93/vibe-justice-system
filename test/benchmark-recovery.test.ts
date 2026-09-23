@@ -47,6 +47,8 @@ it('resumes a failed filing with the original Jev decision and traditional opini
   expect(result.actual).toBe('within_scope');expect(result.verifiedFiling).toBe(true);
   expect(ask).toHaveBeenCalledTimes(calls);expect(complete).toHaveBeenCalledTimes(1);
   expect(fs.existsSync(path.join(checkpoint,'checkpoint.json'))).toBe(true);
+  const originalDecision=JSON.parse(fs.readFileSync(path.join(checkpoint,'checkpoint.json'),'utf8')).results['jev-decision'];
+  expect(originalDecision.intake).toMatchObject({model:'jev-1.13.0',state:{record:test.packet},answer:{choice:'scope'}});
   expect(fs.readdirSync(path.join(checkpoint,'attempts')).length).toBeGreaterThan(0);
   for(const name of fs.readdirSync(path.join(checkpoint,'attempts')))
    expect(fs.statSync(path.join(checkpoint,'attempts',name)).mode&0o077).toBe(0);

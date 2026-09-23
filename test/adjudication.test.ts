@@ -261,6 +261,16 @@ describe('court coordinator',()=>{
     const fast=await adjudicate(packet(),'fast',{config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')});
     expect((fast as any).method).toBe('jev');expect(traditional).toHaveBeenCalledTimes(1);
   });
+  it('retains intake-only routing findings for fallback and the filed record',async()=>{
+    const p=packet();const result=await adjudicate(p,'intake-only',{config:jevConfig(),client:client({intake:'other'}),traditional,file:stubFile,active:()=>null});
+    expect(result).toMatchObject({status:'resolved',method:'traditional'});
+    const context=JSON.parse(traditional.mock.calls[0][2]);
+    expect(context.jev.intake).toMatchObject({state:{record:p},model:'jev-1.13.0',answer:{choice:'other'}});
+    expect(context.jev.intake.question.criteria.other).toBeDefined();
+    const ruling=lookup('intake-only')!;expect(ruling.execution?.intake).toMatch(/^[a-f0-9]{64}$/);
+    const {readIntakeRecord}=await import('../src/adjudication/intakeRecord.js');
+    expect(readIntakeRecord(ruling.execution!.intake!)).toEqual(context.jev.intake);
+  });
   it('a Jev failure opens traditional first instance exactly once',async()=>{
     const c=client();c.ask=async()=>{throw new Error('offline');};
     const result=await adjudicate(packet(),'fallback',{config:jevConfig(),client:c,traditional,file:stubFile});
@@ -327,7 +337,7 @@ describe('court coordinator',()=>{
     expect(ask).toHaveBeenCalledTimes(calls);expect(traditional).toHaveBeenCalledTimes(1);
     const referral=JSON.parse(fs.readFileSync(path.join(root,'.court/referrals',identify(packet()).packetHash+'.json'),'utf8'));
     expect(referral.family).toBe('completion');
-    expect(JSON.parse(traditional.mock.calls[0][2]).jev).toEqual({referral:'Evidence resubmitted without substantive changes; first-instance referral',trace:saved});
+    expect(JSON.parse(traditional.mock.calls[0][2]).jev).toMatchObject({referral:'Evidence resubmitted without substantive changes; first-instance referral',trace:saved});
   });
   it.each(['missing','changed'])('keeps an unchanged resubmission pending with a %s original trace',async mode=>{
     const c=client({result:'unknown'});const ask=vi.spyOn(c,'ask');

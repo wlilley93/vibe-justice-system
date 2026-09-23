@@ -1,3 +1,4 @@
+import {saveIntakeRecord,readIntakeRecord,type IntakeRecord} from './intakeRecord.js';
 import {canonicalProjectionAuthority} from '../publication/projectionRuntime.js';
 import {benchReferralContext} from './referralContext.js';
 import {assertOpinionLength} from '../court/opinion.js';
@@ -75,6 +76,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   const cfg=deps.config??loadConfig();
   if(reservationFile&&!legacy&&!hasReservation)atomicJson(reservationFile,{version:1,key,packetHash:identity.packetHash});
   atomicJson(R('.court','cases',identity.packetHash+'.json'),{packet,authority:identity.authority});
+  let intake:IntakeRecord|undefined,intakeId:string|undefined;
   let trace:DecisionTrace|undefined, procedure:Procedure|undefined, fast:FileRulingInput|undefined;
   let referral=mandatoryReferral(packet)??'Jev is not configured';
   const issue=hash({jurisdiction:identity.authority.jurisdiction,question:packet.question,relief:packet.relief,matter:packet.matter});
@@ -87,6 +89,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
     if(unchangedResubmission){
       const family=Families.safeParse(previous.family);if(family.success)requestedFamily=family.data;
       referral='Evidence resubmitted without substantive changes; first-instance referral';
+      if(previous.intake){try{intake=readIntakeRecord(previous.intake);intakeId=previous.intake;}catch{return {status:'pending',key,method:'traditional',verified:false,reason:'Original intake record is unavailable or changed'};}}
       if(previous.trace){
         try{
           if(typeof previous.trace!=='string'||!/^[a-f0-9]{64}$/.test(previous.trace))throw new Error('Invalid trace reference');
@@ -100,7 +103,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
     const previous=fs.existsSync(requestFile)?JSON.parse(fs.readFileSync(requestFile,'utf8')):null;
     if(previous&&(packet.resubmissionOf||previous.packetHash!==identity.packetHash))return null;
     const requestId=previous?.requestId??hash({issue,packetHash:identity.packetHash,missing});
-    atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing,method,family:procedure?.family,trace:trace?.id,traceHash:trace?hash(trace):undefined});
+    atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing,method,family:procedure?.family,intake:intakeId,trace:trace?.id,traceHash:trace?hash(trace):undefined});
     return {status:'needs_evidence',key,requestId,missing,verified:false,method,trace:trace?.id};
   };
   if(cfg.jev&&!mandatoryReferral(packet)&&!unchangedResubmission){
@@ -110,9 +113,11 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
       const response=await abortable(client.ask({record:packet,authority:identity.authority}, {intake:INTAKE},signal),signal);
       if(response.model!==cfg.jev.model)throw new Error('Jev intake model version mismatch');
       const answer=validateAnswer(INTAKE,response.answers.intake);
+      intake={question:INTAKE,state:{record:packet,authority:identity.authority},answer,model:response.model,ms:response.ms};
+      intakeId=saveIntakeRecord(intake);
       const category=branchAnswer(answer,.9);
       const parsed=Families.safeParse(category);
-      atomicJson(R('.court','intake',identity.packetHash+'.json'),{answer,model:response.model,ms:response.ms,authority:identity.authority});
+      atomicJson(R('.court','intake',identity.packetHash+'.json'),{answer,model:response.model,ms:response.ms,authority:identity.authority,recordId:intakeId});
       if(parsed.success){
         const family=parsed.data;
         const active=deps.active?deps.active(family):activeProcedure(family,cfg.jev.policy,cfg.jev.model,cfg.model);
@@ -143,13 +148,14 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   try{
     let opinion=fast;
     if(!opinion){
-      const context=benchReferralContext(identity.authority,referral,trace,cfg.jev?.policy);
+      const context=benchReferralContext(identity.authority,referral,trace,cfg.jev?.policy,intake);
       const traditional=deps.traditional??(async(p:CasePacket,k:string,c:string)=>firstInstance(await getProvider(cfg),cfg,p.matter,{key:k,text:p.question,facts:legacy?p.facts.join('\n'):JSON.stringify(p)},c));
       const out=await traditional(packet,key,context);
       opinion={question:packet.question,facts:legacy?packet.facts.join('\n'):`Structured record ${identity.packetHash}; source evidence is retained privately.`,...out,
         execution:{packetHash:legacy?undefined:identity.packetHash,trace:trace?.id,method:'traditional',verified:true}};
       atomicJson(R('.court','referrals',identity.packetHash+'.json'),{family:procedure?.family??requestedFamily,reason:referral,packetHash:identity.packetHash,trace:trace?.id});
     }
+    if(intake){if(!intakeId)return {status:'pending',key,method:'traditional',verified:false,reason:'Intake record could not be retained'};opinion.execution={...opinion.execution,intake:intakeId};}
     const file=deps.file??(async(k,p,o)=>fileRuling(await kernelAllocator(),'first-instance',k,p.matter,o));
     const ruling=await file(key,packet,opinion);
     try {atomicJson(R('.court','timings',identity.packetHash+'.json'),{method:fast?'jev':'traditional',totalMs:performance.now()-started,jevMs:unchangedResubmission?0:trace?.elapsedMs??0});} catch { /* the ruling is already committed */ }
