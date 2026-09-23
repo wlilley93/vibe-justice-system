@@ -1,0 +1,28 @@
+---
+citation: "[2026] VJS 18"
+court: first-instance
+questionKey: "publication-recovery-seven-draft-roles-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBlYWNoIG9yaWdpbmFsIGV4aGliaXQgZHJhZnQtMSB0aHJvdWdoIGRyYWZ0LTcsIHdoaWNoIGFyZSBhZmZpcm1hdGl2ZWx5IGVzdGFibGlzaGVkIGFzIHVucHJvbXVsZ2F0ZWQgZHJhZnRzIG9yIHN1cHBvcnRpbmcgZXZpZGVuY2UgY2xhaW1pbmcgbm8gYmluZGluZyBWMiBmb3JjZSwgYW5kIHdoaWNoIGluc3RlYWQgcmVxdWlyZSBhc3NlbnQgcmVzb2x1dGlvbiBvciBmdXJ0aGVyIGV2aWRlbmNlPyBJZGVudGlmeSBlYWNoIGV4aGliaXQgaW4gdGhlIGRpc3Bvc2l0aW9uLiIsImZhY3RzIjoiU3RydWN0dXJlZCByZWNvcmQgNjE1NzdhYzRlMzQzMmVhZDg3OTNkOGE3MWU0NjQwYjZmZThjYmZmYzY4MjNiMDg3Mjk1MzgwMDg1MjYzMDM0ZTsgc291cmNlIGV2aWRlbmNlIGlzIHJldGFpbmVkIHByaXZhdGVseS4iLCJydWxpbmciOiJBcHBseWluZyBWSlMgMTcsIGFsbCBzZXZlbiBleGhpYml0cyBhcmUgYWZmaXJtYXRpdmVseSBlc3RhYmxpc2hlZCBhcyB1bnByb211bGdhdGVkIGRyYWZ0cyBjbGFpbWluZyBubyBjdXJyZW50IGJpbmRpbmcgVjIgZm9yY2U7IG5vbmUgdHJpZ2dlcnMgdGhlIFZKUyAxNSBhc3NlbnQtcmVzb2x1dGlvbiBkdXR5LiBkcmFmdC0xOiBzZWxmLWRlY2xhcmVkICdWT0lEIEZJUlNUIERSQUZUIC0gTk8gTEVHQUwgRk9SQ0UnLiBkcmFmdC0zOiAnRU5HUk9TU0VEIEZPUiBBU1NFTlQ7IE5PVCBNQURFJy4gZHJhZnQtNzogJ05PVCBiaW5kaW5n4oCmIE5vIGZvcmNlLiBObyBhdXRob3JpdHkuIE5vIGFzc2VudCcuIGRyYWZ0LTIsIGRyYWZ0LTQsIGRyYWZ0LTUsIGRyYWZ0LTY6IENvbW1pc3Npb24tcHJlcGFyZWQgb3Igc3VjY2Vzc29yLXdhcnJhbnQgaW5zdHJ1bWVudHMgb3BlcmF0aXZlIG9ubHkgb24gYXNzZW50IG9yIHRoZSBQcmluY2lwYWwncyBzaWduYXR1cmUsIG5laXRoZXIgcmVjb3JkZWQuIEVhY2ggaXMgaGVsZCBhcyBhcmNoaXZlIG9yIG1pZ3JhdGlvbiBldmlkZW5jZSAoUkVBTE0gcy43LCBzLjE2KS4gUHJvcG9zZWQgb3BlcmF0aXZlIGxhbmd1YWdlLCBjcm9zcy1yZWZlcmVuY2VzIGFuZCBwcmlvci1lbmFjdG1lbnQgcmVjaXRhbHMgY3JlYXRlIG5vIFYyIGZvcmNlLiBSZXRlbnRpb24gaXMgbm90IHB1YmxpY2F0aW9uIGF1dGhvcml6YXRpb24uIiwicmVhc29uaW5nIjoiVkpTIDE3J3MgdGVzdCBpcyB3aGV0aGVyIHRoZSByZWNvcmQgY2xhaW1zIHByb211bGdhdGlvbi4gRWFjaCBleGhpYml0IGRpc2NsYWltcyBjdXJyZW50IGZvcmNlIGluIGl0cyBvd24gdGVybXMg4oCUIGNvbmRpdGlvbmFsIGZ1dHVyaXR5ICgnY29tbWVuY2VzIG9uIGFzc2VudCcsICdPTkxZIG9uIHNpZ25hdHVyZScpIGlzIG5vdCBhIGZvcmNlIGNsYWltLCBzbyB0aGUgZmFpbC1jbG9zZWQgZHV0eSBpcyBub3QgcmVhY2hlZDsgdGhlIGRpc2NsYWltZXJzLCBub3QgbWlzc2luZyBhc3NlbnQsIGFyZSBkZWNpc2l2ZS4iLCJsYXdBcHBsaWVkIjpbIlsyMDI2XSBWSlMgMTUiLCJbMjAyNl0gVkpTIDE2IiwiWzIwMjZdIFZKUyAxNyIsIlJFQUxNIHMuNywgcy4xMSwgcy4xNiwgcy4yMyIsIkFDVC1BU1NFTlRFRC1SRUNPUkQtUFJPVEVDVElPTiBzLjIiLCJMYXcgb2YgdGhpcyBjb3VydCByci41LCA2LCAxMiJdLCJleGVjdXRpb24iOnsicGFja2V0SGFzaCI6IjYxNTc3YWM0ZTM0MzJlYWQ4NzkzZDhhNzFlNDY0MGI2ZmU4Y2JmZmM2ODIzYjA4NzI5NTM4MDA4NTI2MzAzNGUiLCJtZXRob2QiOiJ0cmFkaXRpb25hbCIsInZlcmlmaWVkIjp0cnVlfX0=
+---
+## Question
+Applying VJS 17 to each original exhibit draft-1 through draft-7, which are affirmatively established as unpromulgated drafts or supporting evidence claiming no binding V2 force, and which instead require assent resolution or further evidence? Identify each exhibit in the disposition.
+
+## Facts
+Structured record 61577ac4e3432ead8793d8a71e4640b6fe8cbffc6823b087295380085263034e; source evidence is retained privately.
+
+## Ruling
+Applying VJS 17, all seven exhibits are affirmatively established as unpromulgated drafts claiming no current binding V2 force; none triggers the VJS 15 assent-resolution duty. draft-1: self-declared 'VOID FIRST DRAFT - NO LEGAL FORCE'. draft-3: 'ENGROSSED FOR ASSENT; NOT MADE'. draft-7: 'NOT binding… No force. No authority. No assent'. draft-2, draft-4, draft-5, draft-6: Commission-prepared or successor-warrant instruments operative only on assent or the Principal's signature, neither recorded. Each is held as archive or migration evidence (REALM s.7, s.16). Proposed operative language, cross-references and prior-enactment recitals create no V2 force. Retention is not publication authorization.
+
+## Reasoning
+VJS 17's test is whether the record claims promulgation. Each exhibit disclaims current force in its own terms — conditional futurity ('commences on assent', 'ONLY on signature') is not a force claim, so the fail-closed duty is not reached; the disclaimers, not missing assent, are decisive.
+
+## Law applied
+- [2026] VJS 15
+- [2026] VJS 16
+- [2026] VJS 17
+- REALM s.7, s.11, s.16, s.23
+- ACT-ASSENTED-RECORD-PROTECTION s.2
+- Law of this court rr.5, 6, 12

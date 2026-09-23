@@ -1,6 +1,26 @@
 [
   {
     "year": 2026,
+    "ordinal": 18,
+    "slug": "ruling2026N18",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-seven-draft-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
     "ordinal": 17,
     "slug": "ruling2026N17",
     "kind": "ruling",

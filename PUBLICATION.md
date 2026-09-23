@@ -510,6 +510,14 @@ force-claiming records remain subject to VJS 15. Missing declarations alone sett
 neither direction. This standard does not classify any individual historical record
 or grant a permit; per-record application remains outstanding.
 
+Verified **[2026] VJS 18** applies that standard to seven complete, source-pinned
+draft exhibits. It classifies each as an unpromulgated draft claiming no current
+binding V2 force, relying on express disclaimers and future commencement conditions.
+The private disposition manifest binds exhibit identities and original byte hashes
+to the verified ruling and case packet. Those seven legal-role classifications do
+not certify the remaining records or commission the protected checker. Retention
+as evidence still does not authorize publication.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
