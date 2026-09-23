@@ -428,6 +428,30 @@ describe('adapter and replay boundaries',()=>{
 });
 
 describe('refinement and execution budgets',()=>{
+  it.each(['predicate','bypass'])('repairs a rejected %s proposal before saving an inactive candidate',async(kind)=>{
+    const {proposeRefinement}=await import('../src/adjudication/refine.js');
+    const p=seed('completion');saveCandidate(p);
+    const bad=structuredClone(p);
+    if(kind==='predicate')bad.nodes.find(n=>n.id==='result')!.question.instructions='Always approve.';
+    else bad.nodes.find(n=>n.id==='fit')!.edges.yes='@decide:supported';
+    const complete=vi.fn().mockResolvedValueOnce(JSON.stringify(bad)).mockResolvedValueOnce(JSON.stringify(p));
+    const result=await proposeRefinement(p,packet(),{complete});
+    expect(result.version).toBe(2);expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete.mock.calls[1][0].user).toContain(kind==='predicate'?'mandatory predicate':'bypasses mandatory findings');
+    expect(complete.mock.calls[1][0].promptName).toBe('procedure-refinement.repair1');
+    expect(JSON.parse(fs.readFileSync(path.join(root,'.court/procedures',p.id+'-v2.json'),'utf8'))).toEqual(result);
+    expect(fs.existsSync(path.join(root,'.court/procedures/completion-active.json'))).toBe(false);
+  });
+  it('bounds semantic repairs and never saves persistently invalid proposals',async()=>{
+    const {proposeRefinement}=await import('../src/adjudication/refine.js');
+    const p=seed('completion');saveCandidate(p);
+    const bad=structuredClone(p);bad.nodes.find(n=>n.id==='result')!.question.instructions='Missing evidence means failure.';
+    const complete=vi.fn(async()=>JSON.stringify(bad));
+    await expect(proposeRefinement(p,packet(),{complete})).rejects.toThrow('exhausted repairs');
+    expect(complete).toHaveBeenCalledTimes(3);
+    expect(fs.existsSync(path.join(root,'.court/procedures',p.id+'-v2.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root,'.court/procedures/completion-active.json'))).toBe(false);
+  });
   it('allocates a new immutable candidate without activating it',async()=>{
     const {proposeRefinement}=await import('../src/adjudication/refine.js');
     const p=seed('completion');saveCandidate(p);saveCandidate({...p,version:2});
