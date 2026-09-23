@@ -10,7 +10,7 @@ const Exhibit=z.object({...Source,id:z.string().min(1),path:z.string(),sha256:Di
 const Group=z.object({...Source,citation:z.string(),rulingHash:Digest,packetHash:Digest,
  exhibits:z.array(Exhibit).min(1),basisFiles:z.array(z.object({path:z.string(),sha256:Digest}).strict()).optional(),
 }).passthrough();
-const Bundle=z.object({version:z.literal(1),archive:z.unknown(),archiveDigest:Digest,
+export const HistoricalRoleEvidenceSchema=z.object({version:z.literal(1),archive:z.unknown(),archiveDigest:Digest,
  inventory:z.array(z.object({path:z.string(),sha256:Digest}).strict()).min(1),
  courtDocuments:z.record(z.string()),dispositions:z.array(z.object({digest:Digest,document:z.unknown()}).strict()).min(1),
 }).strict();
@@ -22,7 +22,7 @@ const Bundle=z.object({version:z.literal(1),archive:z.unknown(),archiveDigest:Di
 export function auditHistoricalRoleBindings(input:unknown,expectedDigest:string){
  Digest.parse(expectedDigest);
  if(hash(input)!==expectedDigest)throw new Error('Protected role evidence changed');
- const bundle=Bundle.parse(input);
+ const bundle=HistoricalRoleEvidenceSchema.parse(input);
  const archive=validateOriginalArchive(bundle.archive,bundle.inventory,bundle.archiveDigest);
  const assent=auditHistoricalAssentResolution(archive,bundle.inventory,bundle.archiveDigest);
  const unresolved=new Set(assent.records.filter(r=>!r.resolved).map(r=>r.path));

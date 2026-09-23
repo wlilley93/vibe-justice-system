@@ -9,10 +9,15 @@ import {validateProjectedCourt} from './projectionCourt.js';
 import {MediaSelectionSchema,validateMediaDisposition} from './mediaCustody.js';
 import {verifyHistoricalAuthorityPreservation} from './historicalAuthority.js';
 import type {OpinionSelection} from './opinionCustody.js';
+import {HistoricalRoleEvidenceSchema,auditHistoricalRoleBindings} from './historicalRoleBindings.js';
 const Digest=z.string().regex(/^[a-f0-9]{64}$/);
-export const PreservationEvidenceSchema=z.object({version:z.literal(2),authority:z.object({digest:Digest,adoption:z.unknown(),repository:UpdateSchema.shape.repository,refName:UpdateSchema.shape.refName}).strict(),archive:z.unknown(),archiveDigest:Digest,
+const LegacyPreservationEvidenceSchema=z.object({version:z.literal(2),authority:z.object({digest:Digest,adoption:z.unknown(),repository:UpdateSchema.shape.repository,refName:UpdateSchema.shape.refName}).strict(),archive:z.unknown(),archiveDigest:Digest,
  projection:ProjectionPrivateSchema,mediaSelection:MediaSelectionSchema,sourceHtml:z.string(),
  opinionSelection:z.unknown()}).strict();
+export const PreservationEvidenceSchema=z.discriminatedUnion('version',[
+ LegacyPreservationEvidenceSchema,
+ LegacyPreservationEvidenceSchema.extend({version:z.literal(3),historicalRoles:HistoricalRoleEvidenceSchema}),
+]);
 const decode=(b:Uint8Array)=>new TextDecoder('utf-8',{fatal:true}).decode(b);
 /** Run only from the protected installation. The evidence digest is supplied by
  * the supervisor, never the candidate. No candidate imports, scripts or claims
@@ -39,7 +44,25 @@ export function verifyPublicationPreservation(input:unknown,expectedDigest:strin
  grant:JSON.parse(publicGrant),adoption:evidence.authority.adoption,book:after.book,genesis:after.genesisDigest});
  validateMediaDisposition(JSON.parse(read('archive/v1/custody-inventory.json')),evidence.mediaSelection,archive,evidence.projection.inventory,evidence.archiveDigest,evidence.sourceHtml,files);
  const historical=verifyHistoricalAuthorityPreservation(archive,evidence.projection.inventory,evidence.archiveDigest,files,{
- selection:evidence.opinionSelection as OpinionSelection,manifest:JSON.parse(read('archive/v2/custody/inventory.json'))});
+  selection:evidence.opinionSelection as OpinionSelection,manifest:JSON.parse(read('archive/v2/custody/inventory.json'))});
+ let historicalRoles;
+ if(evidence.version===3){
+  // The protected outer pin selects this evidence, never candidate data. Bind
+  // its court and historical bytes to the SAME source used for preservation.
+  if(hash(evidence.historicalRoles.courtDocuments)!==hash(original))throw new Error('Role evidence uses a different court snapshot');
+  const roleArchive=validateOriginalArchive(evidence.historicalRoles.archive,evidence.historicalRoles.inventory,evidence.historicalRoles.archiveDigest);
+  const sourceLawpack=new Map(archive.files.filter(f=>f.path.startsWith('archive/v2/lawpack/')).map(f=>[f.path,f.sha256]));
+  if(roleArchive.files.length!==sourceLawpack.size)throw new Error('Role evidence uses a different historical inventory');
+  for(const f of roleArchive.files){
+   if(!f.path.startsWith('lawpack/v2/')||sourceLawpack.get('archive/v2/lawpack/'+f.path.slice('lawpack/v2/'.length))!==f.sha256)
+    throw new Error('Role evidence uses different historical bytes');
+  }
+  const audit=auditHistoricalRoleBindings(evidence.historicalRoles,hash(evidence.historicalRoles));
+  // Worker output contains references and counts, never private annotations.
+  historicalRoles={evidenceDigest:audit.evidenceDigest,covered:audit.covered,roleMeritsAssessed:false as const,
+   independentProofVerified:false as const,independentGovernanceVerified:false as const};
+ }
  return {kind:'publication-preservation-evidence' as const,evidenceDigest:expectedDigest,sourceCommit:archive.sourceCommit,
- courtRecords:before.rulings.length,adoptedAuthorityDigest:evidence.authority.digest,authorityScope:{repository:adopted.repository,refName:evidence.authority.refName},historical,assentCertified:false as const,publicationAuthorized:false as const};
+ courtRecords:before.rulings.length,adoptedAuthorityDigest:evidence.authority.digest,authorityScope:{repository:adopted.repository,refName:evidence.authority.refName},historical,
+ historicalRoles:historicalRoles??null,assentCertified:false as const,publicationAuthorized:false as const};
 }

@@ -627,3 +627,11 @@ The actual 58-record bundle passes. This is a binding audit, not a semantic revi
 of annotations or independent proof replay, and it grants no governance clearance.
 Its private bundle must be selected through protected commissioning before a worker
 can rely on it; the existing substantive-governance refusal remains in force.
+
+Version-three preservation bundles can now carry the historical role evidence
+inside the protected outer digest. The governance worker checks that the court
+snapshot and complete historical lawpack match the preservation source before
+running the binding audit. Its output contains counts and digest references only.
+Version-two bundles remain supported and report `historicalRoles: null`; they do
+not acquire a role-audit claim. Neither version clears substantive governance.
+The new path is implemented and tested locally, not yet selected on the host.
