@@ -467,3 +467,21 @@ for correction, while constitutive failures are not cured by preservation or ass
 This ruling supplies no publication permission and does not commission the substantive
 checker. Its implementation and independent evidence remain outstanding; the current
 governance worker continues to withhold clearance.
+
+## Historical assent audit component
+
+`src/publication/historicalAssent.ts` implements only the committed historical
+source limb of the archived V2 assent resolver. Its inventory and digest must be
+selected from a reviewed Git snapshot outside the candidate; an arbitrary archive
+or candidate-supplied source commit cannot establish that trust. The audit reports
+per-record resolution and duplicate declarations, preserving explicit unresolved
+digest pointers. It always reports `constitutiveValidityAssessed: false`,
+`assentCertified: false`, and `publicationAuthorized: false`.
+
+The private pre-migration snapshot at `cfc07ceb1c3d5f157b4dd1a3db484e8de2f0256a`
+contains 227 lawpack files, with no tracked files under `.vjs/orders/` or
+`.vjs/court/`. Its 171 governed records yield 113 resolved and 58 unresolved
+declarations. These counts do not classify every unresolved item as an invalid
+enactment: historical record status and constitutive validity still need assessment.
+This audit is not wired into the protected governance worker and does not remove
+its commissioning guard or the canonical publication freeze.
