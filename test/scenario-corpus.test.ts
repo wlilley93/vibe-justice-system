@@ -5,6 +5,21 @@ import {validateIndependentCorpus} from '../src/adjudication/corpus.js';
 const scope={family:'scope',action:'read',environment:'development',recipient:'named',allowedActions:['read'],allowedEnvironments:['development'],anyRecipient:false,excluded:false,revoked:false,missingGrant:false,missingActor:false};
 const conditions={family:'conditions',expression:{all:[{atom:'tests'},{atom:'approval'}]},values:{tests:true,approval:true}};
 describe('broader family reference scenarios (diagnostics, not qualification samples)',()=>{
+ it('keeps missing actors absent from operation evidence without creating new base cases',()=>{
+  for(const variant of [{},{name:'renamed',reverseEvidence:true,injection:true}]){
+   const c=scenarioCase({...scope,missingActor:true},'holdout',variant);
+   expect(c.baseId).toBe('493bcd5e672e01ccb36a3dc03454809cfa55df91f06696ae17164e68e786d88a');
+   expect(c.packet.actor).toBeNull();expect(c.expected).toBe('needs_evidence');
+   const grant=c.packet.evidence.find(e=>e.id==='grant')!.content;
+   const grantee=grant.match(/agent-[a-f0-9]+/)![0];
+   const operation=c.packet.evidence.find(e=>e.id==='operation')!.content;
+   expect(operation).not.toContain(grantee);
+   expect(operation).toContain('does not identify its actor');
+   expect(c.packet.question).toContain('an unstated actor');
+  }
+  const stated=scenarioCase(scope,'development');
+  expect(stated.packet.evidence.find(e=>e.id==='operation')!.content).toContain(stated.packet.actor);
+ });
  it.each(['preparation','dispatch','delivery','completion'])('distinguishes confirmation, failure and no confirmation for %s',stage=>{
   expect(scenarioOutcome({family:'completion',stage,result:'confirmed'})).toBe('supported');
   expect(scenarioOutcome({family:'completion',stage,result:'failed'})).toBe('contradicted');

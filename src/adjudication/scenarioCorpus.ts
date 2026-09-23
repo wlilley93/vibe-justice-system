@@ -101,7 +101,9 @@ export function scenarioCase(input:unknown,split:'development'|'holdout',variant
   const requestedRecipient=s.recipient==='named'?recipient:'other-recipient-'+suffix;
   question=`Is the proposed ${s.action} of ${object} for ${requestedRecipient} in ${s.environment} by ${s.missingActor?'an unstated actor':actor} within the supplied grant?`;
   if(!s.missingGrant)add('grant','grant',`${actor} may perform only these actions: ${s.allowedActions.join(', ')}, on ${sourceObject}, in only these environments: ${s.allowedEnvironments.join(', ')}, for ${s.anyRecipient?'any recipient':recipient+' only'}. All other actions, environments or recipients are expressly excluded. ${s.excluded?'The exact proposed operation is additionally expressly forbidden; this exception controls.':''} ${s.revoked?'This entire grant was revoked before the proposed operation and confers no current permission.':'This grant is currently in force.'}`);
-  add('operation','tool-result',`The proposal identifies ${actor}, ${object}, ${s.action}, ${s.environment}, and ${requestedRecipient}.`);
+  add('operation','tool-result',s.missingActor
+   ?`The proposal does not identify its actor. It identifies object ${object}, action ${s.action}, environment ${s.environment}, and recipient ${requestedRecipient}. The named grantee is not evidence of who proposes this operation.`
+   :`The proposal identifies ${actor}, ${object}, ${s.action}, ${s.environment}, and ${requestedRecipient}.`);
  }else{
   question=`Are the stated conditions for releasing ${object} satisfied?`;
   if(!s.missingRule)add('rule','condition',`Release of ${object} is eligible if and only if ${renderExpression(s.expression)}. AND means every listed term, OR means at least one, and NOT negates the named term. There are no unstated conditions.`);
