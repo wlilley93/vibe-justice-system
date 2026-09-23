@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {z} from 'zod';
 import { R } from '../paths.js';
 import { identify } from './coordinator.js';
-import { type Procedure,type CasePacket,ProcedureSchema } from './types.js';
+import { type Procedure,type CasePacket,ProcedureSchema,hash } from './types.js';
 import { CONTRACTS,validateRefinement } from './procedures.js';
 import { completeJson } from '../llm/json.js';
 import { type LLMProvider } from '../llm/provider.js';
@@ -20,6 +20,12 @@ export async function proposeRefinement(original:Procedure,packet:CasePacket,pro
   const proposalNode=ProcedureSchema.shape.nodes.element.extend({question:ProcedureSchema.shape.nodes.element.shape.question.optional()});
   const proposalSchema=ProcedureSchema.extend({nodes:z.array(proposalNode).min(1).max(512)}).transform((proposal,ctx)=>{
     try {
+      for(const [index,node] of proposal.nodes.entries()){
+        if(required.includes(node.id)&&node.question&&hash(node.question)!==hash(original.nodes.find(n=>n.id===node.id)?.question)){
+          ctx.addIssue({code:'custom',path:['nodes',index,'question'],message:'Cannot redefine a mandatory predicate: '+node.id+'. Omit this question field so the court retains the exact original question.'});
+          return z.NEVER;
+        }
+      }
       const nodes=proposal.nodes.map(node=>({...node,question:node.question??(required.includes(node.id)?original.nodes.find(n=>n.id===node.id)?.question:undefined)}));
       return validateRefinement({...proposal,nodes,version:nextVersion},original);
     } catch(error){

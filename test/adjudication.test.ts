@@ -510,6 +510,12 @@ describe('refinement and execution budgets',()=>{
     expect(result.version).toBe(2);expect(complete).toHaveBeenCalledTimes(2);
     expect(complete.mock.calls[1][0].user).toContain(kind==='predicate'?'mandatory predicate':'bypasses mandatory findings');
     expect(complete.mock.calls[1][0].promptName).toBe('procedure-refinement.repair1');
+    if(kind==='predicate'){
+      const repair=complete.mock.calls[1][0].user.split('Your previous output failed validation: ')[1];
+      expect(repair).toContain('nodes.'+p.nodes.findIndex(n=>n.id==='result')+'.question:');
+      expect(repair).toContain('mandatory predicate: result');expect(repair).toContain('Omit this question field');
+      expect(repair).not.toContain('"contractHash"');
+    }
     expect(JSON.parse(fs.readFileSync(path.join(root,'.court/procedures',p.id+'-v2.json'),'utf8'))).toEqual(result);
     expect(fs.existsSync(path.join(root,'.court/procedures/completion-active.json'))).toBe(false);
   });
