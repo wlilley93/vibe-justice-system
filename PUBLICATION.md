@@ -107,6 +107,15 @@ inventory, restricted-access navigation, explicitly non-authoritative notices,
 image/PNG review and independent checks. The Codex migration agent is the named
 custodian. No publication permit or waiver issues; the freeze remains.
 
+`src/publication/mediaCustody.ts` generates and validates digest-bound supplementary
+notices and a candidate Gazette navigation overlay. It rejects absent preimages,
+altered notices, public original paths and original bytes under other filenames.
+The isolated candidate now retains all six affected PDFs privately, exposes six
+clearly non-authoritative notices and discloses restricted access before PDF or
+derived-page navigation. Missing or altered custody data cannot restore PDF fallback.
+Original Gazette legal metadata remains unchanged. Image review and verification
+of the complete final candidate are still outstanding; this is not a live migration.
+
 ## New protocol
 
 `lean/Vjs/Publication.lean` defines the executable admission function and proves that
