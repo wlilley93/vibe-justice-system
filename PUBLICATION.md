@@ -455,3 +455,15 @@ installed successfully. All four service roles were denied direct bundle access.
 The isolated container using the selected settings passed preservation and still
 denied complete governance clearance. Court, issuer and publisher settings and the
 publisher launcher remain absent. These checks do not authorize publication.
+
+
+## Historical assent verification duty
+
+Verified first-instance ruling **[2026] VJS 15** establishes the verification-duty
+standard for retained historical V2 records. Each declared assent must resolve to
+recorded sovereign assent or a standing-bounded route; a declaration or byte-exact
+copy alone is insufficient. Correctable defects of validly assented records route
+for correction, while constitutive failures are not cured by preservation or assent.
+This ruling supplies no publication permission and does not commission the substantive
+checker. Its implementation and independent evidence remain outstanding; the current
+governance worker continues to withhold clearance.
