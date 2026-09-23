@@ -618,3 +618,12 @@ checkout, including overlapping VJS 11–15 citations, and must be reconciled or
 explicitly disposed of through the protected path before deletion. Its tip is
 also archived. The remote `vjs-canonical` remains at its earlier commit: renaming
 the local work branch did not publish V3 or confer a publication permit.
+
+`src/publication/historicalRoleBindings.ts` now validates the private legal-role
+bundle against an externally selected digest, deriving its coverage from the
+historical assent audit rather than trusting a supplied count. It checks complete
+source, basis, packet and standing-ruling bindings and retains conditions verbatim.
+The actual 58-record bundle passes. This is a binding audit, not a semantic review
+of annotations or independent proof replay, and it grants no governance clearance.
+Its private bundle must be selected through protected commissioning before a worker
+can rely on it; the existing substantive-governance refusal remains in force.
