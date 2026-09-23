@@ -38,9 +38,9 @@
       "id": "private-public-boundary",
       "v2": "hash denylist plus secret/path scanner",
       "v3_before": "scanner disconnected; register archived privately",
-      "now": "Isolated identifier projection passes tracked-text scanning and court/proof checks; live tree remains unchanged. PDF extraction found registered identifiers in six archived PDFs; media clearance remains withheld.",
+      "now": "Parent-bound public candidate a2d18f4 passes tracked-text boundary scanning, custody and authority-preservation checks, 649 tests, TypeScript and Lean proof replay. Six PDFs and three historical opinions remain in private custody under the existing dispositions; five reviewed PNGs are unchanged. Protected deployment and substantive governance clearance remain outstanding.",
       "status": "review-required",
-      "evidence": "records 0079, 0083 and 0084; six PDF originals retained privately in isolated candidate with digest-bound notices; eleven embedded images and five PNGs passed scoped identifier review; final candidate and protected custody still unverified"
+      "evidence": "record/0128.md; private candidate and hash-pinned preservation bundle retained; 18 exact-key lookup spellings preserve dispositions and reasons; latest intake preserved; no publication authorization"
     },
     {
       "id": "authority-and-citations",
