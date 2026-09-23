@@ -56,6 +56,12 @@ from an exact Git commit, checking blob identities and ignoring replacement obje
 and checkout/export transformations. Unsupported links and submodules fail closed.
 The protected caller remains responsible for selecting the trusted source commit.
 
+`src/publication/projectionCourt.ts` checks decoded rulings in citator order,
+requiring the same standing citation for every original key, identical holdings,
+rank and execution evidence, and an unchanged complete authority book and genesis.
+It permits only exact-key labels and physical judgment locators to differ; text
+redactions need separate justification and validation.
+
 These are migration components, not a migrated court:
 complete projected document validation, Lean replay and protected service integration
 remain unfinished.
