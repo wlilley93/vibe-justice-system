@@ -1,6 +1,66 @@
 [
   {
     "year": 2026,
+    "ordinal": 28,
+    "slug": "ruling2026N28",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-commencement-second-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 27,
+    "slug": "ruling2026N27",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-commencement-first-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 26,
+    "slug": "ruling2026N26",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-licence-provenance-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
     "ordinal": 25,
     "slug": "ruling2026N25",
     "kind": "ruling",

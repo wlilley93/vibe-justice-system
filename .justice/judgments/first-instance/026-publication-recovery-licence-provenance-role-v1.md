@@ -1,0 +1,30 @@
+---
+citation: "[2026] VJS 26"
+court: first-instance
+questionKey: "publication-recovery-licence-provenance-role-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBsaWNlbmNlLTEsIHdpdGggdGhlIGNvbXBsZXRlIHN1cHBsaWVkIGVhcmxpZXIgYW5kIGxhdGVyIGxpY2VuY2Ugb3JkZXJzLCBkb2VzIHRoaXMgcmVjb3JkIGNsYWltIGJpbmRpbmcgVjIgZm9yY2UgcmVxdWlyaW5nIGl0cyBvd24gYXNzZW50IHJlc29sdXRpb24sIG9yIHJlY29yZCBldmlkZW5jZSBvZiBhbiBleHRlcm5hbCBjb3B5cmlnaHQtaG9sZGVyIGFjdD8gSWRlbnRpZnkgYW55IHVucmVzb2x2ZWQgZXZpZGVudGlhbCBkdXRpZXMgYW5kIGRpc3Rpbmd1aXNoIHN0YWxlIHN0YXRlbWVudHMgZnJvbSB0aGUgZWZmZWN0IG9mIHRoZSBsYXRlciBvcmRlci4iLCJmYWN0cyI6IlN0cnVjdHVyZWQgcmVjb3JkIDI5YzEzMGRjMjgwNDVjZjRkYWNjZTAyYmYwMmQ1ZWMwNDdkNTdjYmUxNDEzZGQ4ZjY3ZTRhZGVmMDdmZTlhMjY7IHNvdXJjZSBldmlkZW5jZSBpcyByZXRhaW5lZCBwcml2YXRlbHkuIiwicnVsaW5nIjoiTGljZW5jZS0xIGlzIHJlY29yZCBFVklERU5DRSBvZiBhbiBleHRlcm5hbCBjb3B5cmlnaHQtaG9sZGVyIGFjdCAodGhlIFByaW5jaXBhbCdzIDIwMjYtMDgtMDcgZXhwcmVzcy13b3JkcyBzdGF0ZW1lbnQpLCBub3QgYW4gaW5zdHJ1bWVudCBjbGFpbWluZyBiaW5kaW5nIFYyIGZvcmNlIHJlcXVpcmluZyBpdHMgb3duIGFzc2VudCByZXNvbHV0aW9uLiIsInJlYXNvbmluZyI6IlZKUyAxNydzIHNvdXJjZS1vZi1mb3JjZSB0ZXN0OiB0aGUgcmVjb3JkIGRlY2xhcmVzIG5vIGFzc2VudF9zb3VyY2UsIG5vIGtlcm5lbCBlZmZlY3QsIGFuZCBzZWxmLWRlc2NyaWJlcyBhcyB0aGUgZ3JhbnQncyBvd24gcHJvdmVuYW5jZTsgaXRzIG9wZXJhdGl2ZSBjb250ZW50IGlzIHZlcmJhdGltIHF1b3RhdGlvbiBvZiB0aGUgaG9sZGVyJ3Mgc3RhdGVtZW50IOKAlCB0aGUgZm9yY2UgaXMgdGhlIGV4dGVybmFsIHJlYWwtd29ybGQgY29weXJpZ2h0IGdyYW50IChBQ1QtMDAxOnMzKSwgY29uc2lzdGVudCB3aXRoIENDLVZKUyAyMS4gSXRzICdzZXR0bGVzJyBhc3NlcnRpb25zIGFyZSBib29ra2VlcGluZywgbm90IHByb211bGdhdGlvbi4gVGhlIHN0YWxlIFBDIDExIEQyIGNvbmZsaWN0IGFuZCBjb25zZXF1ZW50aWFsIHdvcmsgYXJlIG92ZXJ0YWtlbiBieSBiaW5kaW5nIFBDIDIyLCB3aGljaCB2YXJpZWQgRDIgdG8gdGhlIGhvbGRlcidzIGxpY2VuY2UgYW5kIGNvcnJlY3RlZCB0aGUgYnJlYWNoIGFuYWx5c2lzOyBub3RoaW5nIGluIHRoZSBlYXJsaWVyIHJlY29yZCBzdXJ2aXZlcyB0byByZW9wZW4gaXQuIFVucmVzb2x2ZWQgZHV0aWVzOiBhdXRoZW50aWNhdGUgdGhlIGhvbGRlciBzdGF0ZW1lbnQgb24gdGhlIG9yaWdpbmFsIHJlY29yZCwgYW5kIHZlcmlmeSB0aGUgcGlubmVkIGxpY2VuY2UtdGV4dCBieXRlcyAoVkpTIDE1IGZpZGVsaXR5KS4gTm8gcGVybWl0IG9yIExJQ0VOU0UgY2hhbmdlIGRlY2lkZWQuIiwibGF3QXBwbGllZCI6WyJbMjAyNl0gVkpTIDE3IiwiWzIwMjZdIFZKUyAxNSIsIlsyMDI2XSBWSlMgMTYiLCJbMjAyNl0gVkpTLVBDIDIyICh2YXJpZXMgMjAyNi1WSlMtUEMtMDExIEQyKSIsIlsyMDI2XSBWSlMtQ0MtVkpTIDIxIiwiUkVBTE0gcy4xMSwgcy4yMyIsIkFDVC0wMDE6czMiLCJMYXcgb2YgdGhpcyBjb3VydCByLjUiXSwiZXhlY3V0aW9uIjp7InBhY2tldEhhc2giOiIyOWMxMzBkYzI4MDQ1Y2Y0ZGFjY2UwMmJmMDJkNWVjMDQ3ZDU3Y2JlMTQxM2RkOGY2N2U0YWRlZjA3ZmU5YTI2IiwibWV0aG9kIjoidHJhZGl0aW9uYWwiLCJ2ZXJpZmllZCI6dHJ1ZX19
+---
+## Question
+Applying VJS 17 to licence-1, with the complete supplied earlier and later licence orders, does this record claim binding V2 force requiring its own assent resolution, or record evidence of an external copyright-holder act? Identify any unresolved evidential duties and distinguish stale statements from the effect of the later order.
+
+## Facts
+Structured record 29c130dc28045cf4dacce02bf02d5ec047d57cbe1413dd8f67e4adef07fe9a26; source evidence is retained privately.
+
+## Ruling
+Licence-1 is record EVIDENCE of an external copyright-holder act (the Principal's 2026-08-07 express-words statement), not an instrument claiming binding V2 force requiring its own assent resolution.
+
+## Reasoning
+VJS 17's source-of-force test: the record declares no assent_source, no kernel effect, and self-describes as the grant's own provenance; its operative content is verbatim quotation of the holder's statement — the force is the external real-world copyright grant (ACT-001:s3), consistent with CC-VJS 21. Its 'settles' assertions are bookkeeping, not promulgation. The stale PC 11 D2 conflict and consequential work are overtaken by binding PC 22, which varied D2 to the holder's licence and corrected the breach analysis; nothing in the earlier record survives to reopen it. Unresolved duties: authenticate the holder statement on the original record, and verify the pinned licence-text bytes (VJS 15 fidelity). No permit or LICENSE change decided.
+
+## Law applied
+- [2026] VJS 17
+- [2026] VJS 15
+- [2026] VJS 16
+- [2026] VJS-PC 22 (varies 2026-VJS-PC-011 D2)
+- [2026] VJS-CC-VJS 21
+- REALM s.11, s.23
+- ACT-001:s3
+- Law of this court r.5

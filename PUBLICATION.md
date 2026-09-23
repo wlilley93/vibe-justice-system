@@ -562,6 +562,22 @@ entries; two commencement records and one licence provenance record remain.
 They do not certify those records' assertions, qualify Jev, commission the
 protected checker or authorize publication.
 
+Verified **[2026] VJS 26–28** classify the licence provenance and both commencement
+records as evidence of external or antecedent events and implementation, without
+independent force claims. This completes legal-role classification of the original
+58 unresolved entries. The rulings preserve authentication of the holder statement,
+resolution of the commencement assent event and assent verification for every
+instrument recorded as lodged. This is not general governance clearance.
+
+Exact Bill 32 and Framework texts matching the recorded assent digests were
+recovered from local Git history and preserved privately with both cited assent
+records. The final archived Bill 32 copy has a different digest following an earlier
+terminology edit; that copy and the mismatch remain preserved. The historical
+LICENSE bytes also match their recorded digest. Byte fidelity does not authenticate
+assent or commencement. Two combined commencement attempts failed the word limit;
+their pending results remain private, and the separate verified rulings preserve
+the full evidential context. Jev qualification and protected publication remain open.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
