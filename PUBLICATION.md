@@ -635,3 +635,12 @@ running the binding audit. Its output contains counts and digest references only
 Version-two bundles remain supported and report `historicalRoles: null`; they do
 not acquire a role-audit claim. Neither version clears substantive governance.
 The new path is implemented and tested locally, not yet selected on the host.
+
+The refreshed local candidate is `83802d3`, prepared from source `310dc62` for
+`refs/heads/vjs-canonical` on observed base `ebf34d7`. Its 865 public files passed
+672 tests, TypeScript, boundary scanning, Lean build and proof replay. The
+version-three preservation bundle checks all 58 role bindings against the same
+source and court snapshot. The export passes the private-path archive guard and
+is retained with a verified self-contained commit bundle. This candidate replaces
+the earlier prepared target for commissioning purposes; earlier evidence remains
+retained. It has not been verified on the host, permitted or published.
