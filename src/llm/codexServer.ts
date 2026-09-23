@@ -25,7 +25,7 @@ export function resolveCodexConfig(options:CodexConfig){
   const cfg=CodexConfigSchema.parse(options);
   if(cfg.instructionPinsFile){
     if(cfg.instructionPins.length)throw new Error('Choose inline or file-based Codex instruction pins');
-    let pins:unknown;try{pins=JSON.parse(readFileSync(R(cfg.instructionPinsFile),'utf8'));}catch{throw new Error('Private Codex instruction pins unavailable');}
+    let pins:unknown;try{pins=JSON.parse(readFileSync(path.isAbsolute(cfg.instructionPinsFile)?cfg.instructionPinsFile:R(cfg.instructionPinsFile),'utf8'));}catch{throw new Error('Private Codex instruction pins unavailable');}
     const {instructionPinsFile,...rest}=cfg;
     return CodexConfigSchema.parse({...rest,instructionPins:pins});
   }
@@ -50,12 +50,13 @@ function websocketConnection(endpoint:string):ChildProcessWithoutNullStreams {
 
 /** New ephemeral thread per completion, including repairs. No shared chat history. */
 export function codexServerProvider(model:string,options:CodexConfig,connect?:Connect):LLMProvider {
-  const cfg=resolveCodexConfig(options);
+  const configured=CodexConfigSchema.parse(options);
   if(!model.trim())throw new Error('Codex requires an explicit model');
-  const verifyInstructions=()=>{for(const pin of cfg.instructionPins){if(createHash('sha256').update(readFileSync(pin.path)).digest('hex')!==pin.sha256)throw new Error('Codex trusted instruction changed');}};
   const identity:ProviderIdentity={provider:'codex',requestedModel:model,observedModels:[]};
   return {identity,async complete(req){
+  const verifyInstructions=()=>{for(const pin of cfg.instructionPins){if(createHash('sha256').update(readFileSync(pin.path)).digest('hex')!==pin.sha256)throw new Error('Codex trusted instruction changed');}};
     identity.observedModels=[];delete identity.finalModel;delete identity.codex;
+    const cfg=resolveCodexConfig(configured);
     const cwd=mkdtempSync(path.join(tmpdir(),'vjs-court-'));
     let child:ChildProcessWithoutNullStreams|undefined;
     let timer:ReturnType<typeof setTimeout>|undefined;

@@ -1,5 +1,5 @@
 // LLM provider interface + factory (§8.1). Every call logged to cases/<id>/llm.log.jsonl.
-import {resolveCodexConfig,type CodexConfig} from "./codexServer.js";
+import {CodexConfigSchema,type CodexConfig} from "./codexServer.js";
 import fs from "node:fs";
 import path from "node:path";
 import {FallbackModelSchema,type ProviderIdentity} from "./modelIdentity.js";
@@ -33,7 +33,7 @@ export function loadConfig(): Config {
     cfg.traditionalFallbackModel=FallbackModelSchema.parse(cfg.traditionalFallbackModel);
     if(cfg.traditionalFallbackModel===cfg.model||!["auto","cli","mock"].includes(cfg.provider))throw new Error("Refusal fallback requires a distinct pinned CLI model");
   }
-  if (cfg.provider === "codex") cfg.codex = resolveCodexConfig(cfg.codex!);
+  if (cfg.provider === "codex") cfg.codex = CodexConfigSchema.parse(cfg.codex);
   if (cfg.jev) {
     if (typeof cfg.jev.model !== 'string' || !['shadow','auto'].includes(cfg.jev.mode)) throw new Error('Invalid Jev configuration');
     cfg.jev.policy = PolicySchema.parse(cfg.jev.policy ?? {});
@@ -97,7 +97,7 @@ export async function getProvider(cfg: Config): Promise<LLMProvider> {
     FallbackModelSchema.parse(cfg.traditionalFallbackModel);
     if(cfg.traditionalFallbackModel===cfg.model||!["auto","cli","mock"].includes(kind))throw new Error("Refusal fallback requires a distinct pinned CLI model");
   }
-  if (kind === "codex") return withLogging((await import("./codexServer.js")).codexServerProvider(cfg.model,resolveCodexConfig(cfg.codex!)), "codex");
+  if (kind === "codex") return withLogging((await import("./codexServer.js")).codexServerProvider(cfg.model,CodexConfigSchema.parse(cfg.codex)), "codex");
   if (kind === "mock") return withLogging((await import("./mock.js")).mockProvider(), "mock");
   if (kind === "cli") return withLogging((await import("./claudeCli.js")).cliProvider(cfg.model,cfg.traditionalFallbackModel), "cli");
   if (kind === "api") return withLogging((await import("./anthropicApi.js")).apiProvider(cfg), "api");

@@ -106,6 +106,10 @@ describe('Codex attach-only bench',()=>{
    expect(()=>resolveCodexConfig({modelProvider:'local',instructionPinsFile:file})).toThrow('unavailable');
   }finally{rmSync(dir,{recursive:true,force:true});}
  });
+ it('does not require private pins until a model completion is actually requested',async()=>{
+  const p=await getProvider({provider:'codex',model:'model-1',codex:{modelProvider:'local',instructionPinsFile:'/missing-vjs-private-pins.json'}} as Config);
+  await expect(p.complete(req)).rejects.toThrow('pins unavailable');
+ });
  it('never falls back to Claude on invalid Codex config',async()=>{
   await expect(getProvider({provider:'codex',model:'model-1',codex:{modelProvider:'local'},traditionalFallbackModel:'claude-opus-5'} as Config)).rejects.toThrow('fallback');
   await expect(getProvider({provider:'codex',model:'model-1'} as Config)).rejects.toThrow();
