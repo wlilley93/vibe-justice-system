@@ -68,7 +68,7 @@ refinements cannot replace their source procedure's mandatory questions.
 
 1. Reserve independent development cases and select an acceptance threshold.
 2. Freeze the calibrated procedure and collect a separate 64-case timing pilot.
-3. Use the pilot to freeze an untouched accuracy sample and a smaller timing subset.
+3. Reject pilots that fail correctness, coverage, mandatory sentinels or the 20% total P95 improvement; use passing pilots to freeze an untouched accuracy sample and a smaller timing subset.
 4. Collect accuracy with Jev alone except for the selected full-path benchmarks.
 5. Validate the complete qualification certificate and activate a passing version.
 

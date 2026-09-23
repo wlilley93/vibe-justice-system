@@ -91,6 +91,12 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   if(pilot.assessment.coverage<.3||pilot.assessment.perOutcome.some(o=>o.errors)||pilot.assessment.reasons.some(r=>r.startsWith('Mandatory sentinel'))){
    state={...state,status:'rejected',qualified:false,reason:'Pilot failed correctness, coverage or mandatory sentinels'};save();return result();
   }
+  // The pilot cannot qualify accuracy, but a measured speed failure is sufficient
+  // to stop automatic expenditure on a large untouched holdout for this candidate.
+  if(!Number.isFinite(pilot.assessment.jevP95)||!Number.isFinite(pilot.assessment.traditionalP95)||
+     pilot.assessment.traditionalP95<=0||pilot.assessment.jevP95>pilot.assessment.traditionalP95*.8){
+   state={...state,status:'rejected',qualified:false,reason:'Pilot total P95 improvement below 20%; refine before fresh qualification'};save();return result();
+  }
   if(!state.holdout){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg,{pilot:state.pilot,holdout:manifest.holdout});state.holdout=prepared.id;save();}
   const outcome=await collect(state.holdout);frozen();
   state={...state,status:'completed',qualified:outcome.qualification?.qualified??false,reason:outcome.qualification?.reasons.join('; ')||undefined};save();return result();

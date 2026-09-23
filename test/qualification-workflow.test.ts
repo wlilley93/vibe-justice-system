@@ -83,3 +83,16 @@ it('rejects an internal workflow call without owning the jurisdiction lock',asyn
  await expect(qualificationWorkflowLocked(f.p,f.client,f.provider,f.cfg,{development:20})).rejects.toThrow('must own');
  expect(evaluateDecision).not.toHaveBeenCalled();expect(fs.existsSync(R('.court','evaluations'))).toBe(false);
 });
+
+it.each([81,100,120,Infinity,NaN])('does not spend a holdout after inadequate pilot P95 %s',async(jevP95)=>{
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:{passesMeasuredGates:false,reasons:[],coverage:1,perOutcome:[],jevP95,traditionalP95:100}});
+ const r=await f.run();expect(r.status).toBe('rejected');expect(r.assessment.qualified).toBe(false);
+ expect(r.assessment.reasons).toContain('Pilot total P95 improvement below 20%; refine before fresh qualification');
+ expect(r.holdout).toBeUndefined();
+ await f.run(r.id);
+ expect(prepareSplitEvaluationLocked).toHaveBeenCalledTimes(1);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(1);
+});
+it('permits exactly twenty percent pilot improvement to proceed to independent qualification',async()=>{
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:{passesMeasuredGates:false,reasons:[],coverage:1,perOutcome:[],jevP95:80,traditionalP95:100}});
+ const r=await f.run();expect(r.status).toBe('completed');expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(2);
+});
