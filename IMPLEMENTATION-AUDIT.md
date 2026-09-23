@@ -75,3 +75,11 @@ Likewise, a Lean change-gate ALLOW is not a publication permit. No overall compl
 claim follows from this audit. Finishing requires a qualified measured procedure
 where the rollout calls for activation, substantive governance resolution, protected
 publisher commissioning and the required remote admission evidence.
+
+A subsequent referral-guide diagnostic (record/0150.md) retained the complete
+packet and context while foregrounding the referral reason and active findings.
+Four exposed scope cases received three paired observations each through the pinned
+GLM route. Median changes ranged from a 21% reduction to a 57% increase; one guided
+opinion needed repair. This provides no consistent end-to-end performance result,
+and the guide was not adopted. It neither qualifies a procedure nor justifies
+repeating the unchanged large live benchmark. Raw diagnostic evidence is private.
