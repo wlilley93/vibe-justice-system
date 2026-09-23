@@ -2,21 +2,21 @@
   "version": 1,
   "date": "2026-09-23",
   "publicationEnabled": false,
-  "releaseCommit": "5240dab3f7ab0d6806bb51b2f82b093d9e7e630b",
-  "archiveSha256": "de15b6aa73fcb48376707f220fb6419a7fa6fea3fc2e45e25c0739f4461eaf90",
-  "installedVerifier": "517c60966d353e76f2697b60fa066b03c68df50f8fb67673e3e6e29902ef4eba",
+  "releaseCommit": "bc23be9a507a19f6d140183fadf931a9fe1fad4a",
+  "archiveSha256": "0b88d539aa051b31acb0eb04d2d2eca4c34aaf31ff27b85869dab1e9196da9d4",
+  "installedVerifier": "d478c9022abb0d6453b8c0c1ea8f9a803d0d3c8d263a341e6e5da2a944a07a45",
   "nodeVersion": "26.5.1",
   "leanVersion": "4.33.1",
   "leanArchiveSha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
   "checks": {
     "typescript": "passed",
-    "unitAndTransportTests": 378,
+    "unitAndTransportTests": 439,
     "leanBuildAndProofReplay": "passed",
     "serviceInstallationWrites": "denied for all four roles",
     "crossRoleDirectoryAccess": "denied for all four roles",
     "dockerSocketAccess": "denied for all four roles",
     "readOnlyInstalledKernel": "missing permit denied by Lean",
-    "testFiles": 35
+    "testFiles": 38
   },
   "credentialsProvisioned": false,
   "servicesEnabled": {
@@ -53,5 +53,5 @@
     "launcherEnabled": false,
     "sudoRulePresent": false
   },
-  "deploymentStatus": "Reviewed release installed read-only; existing checker remains pinned to isolatedRuntime.releaseCommit. No court, issuer or publisher service activated."
+  "deploymentStatus": "Current Codex/GLM and Jev implementation installed read-only and host-tested. Existing checker remains pinned to isolatedRuntime.releaseCommit; court, issuer and publisher remain uncommissioned. No publication authorization."
 }
