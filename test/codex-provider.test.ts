@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {PassThrough} from 'node:stream';
 import {EventEmitter} from 'node:events';
 import type {ChildProcessWithoutNullStreams} from 'node:child_process';
-import {codexServerProvider,type Connect} from '../src/llm/codexServer.js';
+import {codexServerProvider,resolveCodexConfig,type Connect} from '../src/llm/codexServer.js';
 import {baselineIdentity,pinnedBaseline} from '../src/adjudication/baseline.js';
 import {getProvider,type Config} from '../src/llm/provider.js';
 
@@ -93,6 +93,17 @@ describe('Codex attach-only bench',()=>{
    writeFileSync(file,'Changed context');
    await expect(p.complete(req)).rejects.toThrow('instruction changed');
    expect(p.identity?.observedModels).toEqual([]);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+ });
+ it('loads private instruction pins and rejects missing or ambiguous pin configuration',()=>{
+  const dir=mkdtempSync(path.join(tmpdir(),'vjs-pin-config-')),file=path.join(dir,'pins.json');
+  try{
+   const pin={path:path.join(dir,'AGENTS.md'),sha256:'a'.repeat(64)};
+   writeFileSync(file,JSON.stringify([pin]));
+   expect(resolveCodexConfig({modelProvider:'local',instructionPinsFile:file}).instructionPins).toEqual([pin]);
+   expect(()=>resolveCodexConfig({modelProvider:'local',instructionPinsFile:file,instructionPins:[pin]})).toThrow('Choose');
+   rmSync(file);
+   expect(()=>resolveCodexConfig({modelProvider:'local',instructionPinsFile:file})).toThrow('unavailable');
   }finally{rmSync(dir,{recursive:true,force:true});}
  });
  it('never falls back to Claude on invalid Codex config',async()=>{

@@ -250,18 +250,20 @@ are server-reported identities, not independent attestation of a proxy's upstrea
 weights. A proxy must preserve immutable model routing before live qualification
 can establish a reproducible baseline. API keys remain in the server's configuration.
 
-The checked-in default configuration and interrupted Claude workflow remain frozen.
-The live GLM smoke test passed using the private runtime configuration
-`.court/runtime/codex-glm.config.json` in the implementation checkout; use
-`VJS_CONFIG=./.court/runtime/codex-glm.config.json node dist/cli.js ...` there.
+The default bench now selects `zai/glm-5.3-flash` through Codex. Its reviewed
+instruction pins are loaded from the ignored private file
+`.court/runtime/codex-instruction-pins.json`; missing or altered pins fail closed.
+The live GLM completion test passed with the reviewed global machine instructions.
+The interrupted Claude workflow is preserved in a separate frozen checkout; its
+private recovery manifest records the original runtime digest and checkpoint copy.
+
 The portable `vjs.codex.config.json` template assumes no inherited instructions.
 For a server with reviewed global instructions, `codex.instructionPins` supplies
-an explicit array of `{path, sha256}` pins in a **private** configuration. The
-adapter requires exactly those instruction sources, verifies their bytes before
-and after thread creation and before accepting output, and records the digests in
-baseline identity. It never accepts source names or pins from a case packet.
-Unknown or changed instruction files fail closed. Do not remove global instructions
-or restart shared services to bypass this check.
+an explicit array of `{path, sha256}` pins, or `codex.instructionPinsFile` points to
+a private JSON file containing that array. The adapter requires exactly those
+instruction sources, verifies their bytes before and after thread creation and
+before accepting output, and records their digests in baseline identity. Pins are
+trusted configuration, never case-packet data. Unknown or changed files fail closed.
 
 Provider changes require fresh qualification; old Claude workflow checkpoints must
 be preserved separately and never mixed into a Codex timing sample. A successful

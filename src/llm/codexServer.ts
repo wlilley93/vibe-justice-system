@@ -7,17 +7,31 @@ import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {z} from 'zod';
+import {R} from '../paths.js';
 import type {LLMProvider} from './provider.js';
 import type {ProviderIdentity} from './modelIdentity.js';
 
 export const CodexConfigSchema=z.object({
   executable:z.string().min(1).default('codex'), socket:z.string().min(1).optional(),
   endpoint:z.string().url().refine(v=>{const u=new URL(v);return u.protocol==='ws:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)&&!u.username&&!u.password&&!u.search&&!u.hash;},'Codex endpoint must be a credential-free loopback WebSocket').optional(),
+  instructionPinsFile:z.string().min(1).optional(),
   instructionPins:z.array(z.object({path:z.string().refine(path.isAbsolute,'Instruction path must be absolute'),sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict()).default([]),
   modelProvider:z.string().min(1), timeoutMs:z.number().int().min(100).max(300000).default(120000),
   effort:z.enum(['low','medium','high']).default('medium'),
 }).strict().refine(v=>!(v.socket&&v.endpoint),'Choose one Codex transport').refine(v=>new Set(v.instructionPins.map(pin=>pin.path)).size===v.instructionPins.length,'Duplicate instruction pins');
 export type CodexConfig=z.input<typeof CodexConfigSchema>;
+/** A private local file supplies reviewed context pins without publishing local paths. */
+export function resolveCodexConfig(options:CodexConfig){
+  const cfg=CodexConfigSchema.parse(options);
+  if(cfg.instructionPinsFile){
+    if(cfg.instructionPins.length)throw new Error('Choose inline or file-based Codex instruction pins');
+    let pins:unknown;try{pins=JSON.parse(readFileSync(R(cfg.instructionPinsFile),'utf8'));}catch{throw new Error('Private Codex instruction pins unavailable');}
+    const {instructionPinsFile,...rest}=cfg;
+    return CodexConfigSchema.parse({...rest,instructionPins:pins});
+  }
+  return cfg;
+}
+
 type Message={id?:number|string;method?:string;params?:any;result?:any;error?:unknown};
 export type Connect=(executable:string,args:string[])=>ChildProcessWithoutNullStreams;
 
@@ -36,7 +50,7 @@ function websocketConnection(endpoint:string):ChildProcessWithoutNullStreams {
 
 /** New ephemeral thread per completion, including repairs. No shared chat history. */
 export function codexServerProvider(model:string,options:CodexConfig,connect?:Connect):LLMProvider {
-  const cfg=CodexConfigSchema.parse(options);
+  const cfg=resolveCodexConfig(options);
   if(!model.trim())throw new Error('Codex requires an explicit model');
   const verifyInstructions=()=>{for(const pin of cfg.instructionPins){if(createHash('sha256').update(readFileSync(pin.path)).digest('hex')!==pin.sha256)throw new Error('Codex trusted instruction changed');}};
   const identity:ProviderIdentity={provider:'codex',requestedModel:model,observedModels:[]};

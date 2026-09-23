@@ -1,6 +1,6 @@
 {
-  "provider": "auto",
-  "model": "claude-opus-5",
+  "provider": "codex",
+  "model": "zai/glm-5.3-flash",
   "leanTimeoutMs": 120000,
   "citationCourtCode": "VJS",
   "maxJsonRepairs": 3,
@@ -16,5 +16,11 @@
       "referralTraceEncoding": "shared-state-v1"
     }
   },
-  "traditionalFallbackModel": "claude-opus-4-8"
+  "codex": {
+    "modelProvider": "openai",
+    "endpoint": "ws://127.0.0.1:10500",
+    "effort": "medium",
+    "timeoutMs": 120000,
+    "instructionPinsFile": ".court/runtime/codex-instruction-pins.json"
+  }
 }
