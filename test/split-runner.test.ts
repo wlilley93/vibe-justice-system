@@ -21,7 +21,7 @@ beforeEach(()=>{
  vi.mocked(evaluationRuntimeDigest).mockReturnValue('1'.repeat(64));
  vi.mocked(evaluateDecision).mockImplementation(async(test,_p,c)=>{
   await c.ask({record:test.packet},{intake:INTAKE},AbortSignal.timeout(1000));
-  return {actual:test.expected,model:c.model,reason:'scripted fixture'};
+  return {actual:test.expected,model:c.model,reason:'scripted fixture',intake:{question:INTAKE,state:{record:test.packet,authority:{}},answer:{type:'choice',choice:'scope',confidence:1,probabilities:{completion:0,scope:1,conditions:0,other:0}},model:c.model,ms:1}};
  });
  vi.mocked(benchmarkCase).mockImplementation(async(test,p,c,policy,_provider,_cfg,baseline)=>({
   baseId:test.baseId,packetHash:hash(test.packet),split:test.split,expected:test.expected,actual:test.expected,
@@ -56,6 +56,9 @@ it('benchmarks only the selected subset and reuses each benchmark decision for a
  const accuracy=JSON.parse(fs.readFileSync(path.join(f.directory,'accuracy.json'),'utf8'));
  const latency=JSON.parse(fs.readFileSync(path.join(f.directory,'latency.json'),'utf8'));
  expect(accuracy.rows).toHaveLength(f.cases.length);expect(latency.rows).toHaveLength(2);
+ const untimed=f.cases.find(c=>!latencySample(f.plan).some(t=>t.baseId===c.baseId))!;
+ const checkpoint=JSON.parse(fs.readFileSync(path.join(f.directory,'cases',hash(untimed.baseId),'checkpoint.json'),'utf8'));
+ expect(checkpoint.results['jev-decision'].intake).toMatchObject({state:{record:untimed.packet},answer:{choice:'scope'}});
  expect(fs.existsSync(path.join(dir,'.court-lock'))).toBe(false);
  await f.run();expect(benchmarkCase).toHaveBeenCalledTimes(2);expect(evaluateDecision).toHaveBeenCalledTimes(f.cases.length-2);
  expect(JSON.parse(fs.readFileSync(path.join(f.directory,'accuracy.json'),'utf8'))).toEqual(accuracy);

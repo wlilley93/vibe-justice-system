@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {root,setRoot,R} from '../src/paths.js';
 import {DEFAULT_POLICY,hash} from '../src/adjudication/types.js';
-import {seed} from '../src/adjudication/procedures.js';
+import {seed,INTAKE} from '../src/adjudication/procedures.js';
 import {loadConfig} from '../src/llm/provider.js';
 import {evaluateDecision} from '../src/adjudication/evaluation.js';
 import {prepareSplitEvaluationLocked} from '../src/adjudication/splitPreparation.js';
@@ -25,7 +25,7 @@ beforeEach(()=>{
  vi.mocked(evaluateDecision).mockImplementation(async(test,_p,client)=>{
   expect(fs.existsSync(R('.court-lock','owner.json'))).toBe(true);
   expect(previouslyExposedBases()).toContain(test.baseId);
-  return {actual:test.expected,model:client.model,reason:'scripted development'};
+  return {actual:test.expected,model:client.model,reason:'scripted development',intake:{question:INTAKE,state:{record:test.packet,authority:{}},answer:{type:'choice',choice:'scope',confidence:1,probabilities:{completion:0,scope:1,conditions:0,other:0}},model:client.model,ms:1}};
  });
  vi.mocked(prepareSplitEvaluationLocked).mockImplementation(async(p,_provider,cfg,options={})=>{
   expect(fs.existsSync(R('.court-lock','owner.json'))).toBe(true);
@@ -55,6 +55,9 @@ it('calibrates, freezes both stages and completes under one jurisdiction lock',a
  expect(r.procedure.threshold).toBe(.98);expect(r.procedure.version).toBe(2);
  expect(prepareSplitEvaluationLocked).toHaveBeenCalledTimes(2);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(2);
  expect(evaluateDecision).toHaveBeenCalledTimes(20);expect(fs.existsSync(R('.court-lock'))).toBe(false);
+ const development=R('.court','evaluations','workflows',r.id,'development');
+ const journal=JSON.parse(fs.readFileSync(path.join(development,fs.readdirSync(development)[0]),'utf8'));
+ expect(journal.results['jev-decision'].intake).toMatchObject({model:'jev-1.13.0',answer:{choice:'scope'}});
  await f.run(r.id);expect(evaluateDecision).toHaveBeenCalledTimes(20);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(2);
 });
 it('resumes an interrupted development decision without resampling or replacing the manifest',async()=>{

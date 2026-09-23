@@ -1,3 +1,4 @@
+import {EvaluationDecisionSchema as DecisionSchema} from './decisionRecord.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
@@ -5,7 +6,7 @@ import {R} from '../paths.js';
 import {withLock,assertLockHeld} from '../lock.js';
 import {atomicJson,recoverFilings} from '../court/transaction.js';
 import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
-import {CasePacketSchema,DecisionTraceSchema,ProcedureSchema,PolicySchema,hash,type Procedure,type Policy} from './types.js';
+import {CasePacketSchema,ProcedureSchema,PolicySchema,hash,type Procedure,type Policy} from './types.js';
 import {type DecisionClient} from './jev.js';
 import {sentinelCases,type ReferenceCase} from './corpus.js';
 import {validateReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
@@ -19,7 +20,7 @@ import {EvaluationRowSchema} from './qualification.js';
 import {SplitPlanSchema,AccuracyRowSchema,AccuracyReportSchema,LatencyReportSchema,validateSplitPlan,latencySample,assessSplitEvidence,type SplitPlan} from './splitEvaluation.js';
 
 const CaseSchema=z.object({baseId:z.string(),split:z.enum(['holdout','sentinel']),packet:CasePacketSchema,expected:z.string()}).strict();
-const DecisionSchema=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),model:z.string(),reason:z.string()}).strict();
+
 const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
 const pending=()=>Object.assign(new Error('Split evaluation pending; original checkpoints retained'),{code:8});
 

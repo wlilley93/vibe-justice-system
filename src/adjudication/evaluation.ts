@@ -1,3 +1,4 @@
+import {EvaluationDecisionSchema as DecisionSchema,type EvaluationDecision} from './decisionRecord.js';
 import {IntakeRecordSchema,type IntakeRecord} from './intakeRecord.js';
 import {outcomeAtThreshold} from './development.js';
 import {benchReferralContext} from './referralContext.js';
@@ -7,7 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {z} from 'zod';
 import { root,setRoot,R } from '../paths.js';
-import { type CasePacket,type Procedure,type Policy,type DecisionTrace,DecisionTraceSchema,hash } from './types.js';
+import { type CasePacket,type Procedure,type Policy,type DecisionTrace,hash } from './types.js';
 import {EvaluationJournal} from './evaluationJournal.js';
 import { type DecisionClient,validateAnswer,isPinnedModel,abortable } from './jev.js';
 import { INTAKE,missingEvidence,CONTRACTS,mandatoryReferral } from './procedures.js';
@@ -25,7 +26,7 @@ import { kernelAllocator } from '../kernel/bridge.js';
 import { fileRuling,type FileRulingInput } from '../court/store.js';
 import { atomicJson } from '../court/transaction.js';
 
-export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<{actual:string;trace?:DecisionTrace;intake?:IntakeRecord;model:string;reason:string}>{
+export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:DecisionClient,policy:Policy):Promise<EvaluationDecision>{
   const start=performance.now(),context=authorityContext(test.packet);
   let intake:IntakeRecord|undefined;
   const referral=mandatoryReferral(test.packet);
@@ -73,7 +74,7 @@ async function isolated<T>(run:()=>Promise<T>,evidenceDirectory?:string):Promise
   }
 }
 
-const DecisionSchema=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),intake:IntakeRecordSchema.optional(),model:z.string(),reason:z.string()}).strict();
+
 const OpinionSchema=z.object({question:z.string(),facts:z.string(),ruling:z.string(),reasoning:z.string(),lawApplied:z.array(z.string()),
   execution:z.object({packetHash:z.string().optional(),trace:z.string().optional(),method:z.string().optional(),procedure:z.string().optional(),model:z.string().optional(),verified:z.boolean().optional()}).strict().optional(),
 }).strict();

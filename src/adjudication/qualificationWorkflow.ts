@@ -1,3 +1,4 @@
+import {EvaluationDecisionSchema as Decision} from './decisionRecord.js';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {z} from 'zod';
@@ -5,7 +6,7 @@ import {R} from '../paths.js';
 import {withLock,assertLockHeld} from '../lock.js';
 import {atomicJson,recoverFilings} from '../court/transaction.js';
 import {loadConfig,type Config,type LLMProvider} from '../llm/provider.js';
-import {hash,ProcedureSchema,CasePacketSchema,DecisionTraceSchema,type Procedure} from './types.js';
+import {hash,ProcedureSchema,CasePacketSchema,type Procedure} from './types.js';
 import {type DecisionClient,isPinnedModel} from './jev.js';
 import {validateProcedure,CONTRACTS} from './procedures.js';
 import {semanticCorpus} from './semanticPopulation.js';
@@ -25,7 +26,7 @@ const Manifest=z.object({version:z.literal(1),kind:z.literal('split-qualificatio
  development:z.array(z.object({baseId:z.string(),split:z.literal('development'),packet:CasePacketSchema,expected:z.string()}).strict()).min(1).max(1000)}).strict();
 const State=z.object({procedure:ProcedureSchema.optional(),pilot:digest.optional(),holdout:digest.optional(),status:z.enum(['running','pending','rejected','completed']),
  reason:z.string().optional(),qualified:z.boolean().optional()}).strict();
-const Decision=z.object({actual:z.string(),trace:DecisionTraceSchema.optional(),model:z.string(),reason:z.string()}).strict();
+
 const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
 export async function qualificationWorkflow(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,options:{development?:number;holdout?:number;resume?:string;waitMs?:number}={}){
  return withLock('qualification workflow',()=>qualificationWorkflowLocked(original,client,provider,cfg,options),{waitMs:options.waitMs});
