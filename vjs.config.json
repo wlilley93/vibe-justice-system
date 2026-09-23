@@ -6,7 +6,7 @@
   "maxJsonRepairs": 3,
   "jev": {
     "model": "jev-1.13.0",
-    "mode": "shadow",
+    "mode": "auto",
     "policy": {
       "maxRounds": 6,
       "deadlineMs": 10000,

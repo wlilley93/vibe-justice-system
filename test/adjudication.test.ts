@@ -8,6 +8,7 @@ import { setRoot } from '../src/paths.js';
 import { CasePacketSchema, DEFAULT_POLICY, hash, type Question, type Answer, type Procedure } from '../src/adjudication/types.js';
 import { seed, validateProcedure, validateRefinement } from '../src/adjudication/procedures.js';
 import { execute,binding,routeAnswer } from '../src/adjudication/engine.js';
+import * as executable from '../src/adjudication/executable.js';
 import { validateAnswer, abortable, jevClient, isPinnedModel, type DecisionClient } from '../src/adjudication/jev.js';
 import { adjudicate,identify } from '../src/adjudication/coordinator.js';
 import { fileRuling,lookup } from '../src/court/store.js';
@@ -386,6 +387,16 @@ describe('qualification and registry',()=>{
     expect(assessReport(report,p,DEFAULT_POLICY,'jev-1.13.0').qualified).toBe(false);
     fs.rmSync(prompt);
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+  });
+  it('rejects a changed executable without a declared version bump, but permits new court records',()=>{
+    const fingerprint=vi.spyOn(executable,'executableDigest').mockReturnValue('a'.repeat(64));
+    const p=seed('completion'),report=splitReportFor(p);
+    expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',report,fixtureRuntime).qualified).toBe(true);
+    fs.writeFileSync(path.join(root,'.justice/book.json'),'[{"new":"ruling"}]');
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
+    fingerprint.mockReturnValue('b'.repeat(64));
+    expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+    expect(()=>activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',report,fixtureRuntime)).toThrow();
   });
   it('invalidates activation when fallback execution settings change',()=>{
     const p=seed('completion'),report=reportFor(p),file=path.join(root,'vjs.config.json');

@@ -6,6 +6,7 @@ import { type CasePacket, type Procedure, type Policy, type Question, type Answe
 import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from './jev.js';
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
+import {executableDigest} from './executable.js';
 
 export const ENGINE_VERSION = 10;
 export function binding(p: Procedure, policy: Policy, model: string): string {
@@ -17,7 +18,7 @@ export function binding(p: Procedure, policy: Policy, model: string): string {
     ...(cfg.provider==='codex'?{codex:codexPolicyBinding(cfg.codex!)}:{})}:null;
   // Total-resolution qualification includes fallback, so its measured prompt is
   // part of the binding even when an individual case resolves through Jev.
-  return hash({ engine:ENGINE_VERSION, reference:REFERENCE_VERSION, fallbackPrompt, fallbackPolicy, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
+  return hash({ executable:executableDigest(),engine:ENGINE_VERSION, reference:REFERENCE_VERSION, fallbackPrompt, fallbackPolicy, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
 }
 export function branchAnswer(answer: Answer, threshold: number): string | null {
   if (answer.type === 'noul') return answer.noul >= threshold ? 'true' : answer.noul <= 1-threshold ? 'false' : null;
