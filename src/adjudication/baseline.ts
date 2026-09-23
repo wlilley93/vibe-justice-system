@@ -10,7 +10,7 @@ export function baselineIdentity(provider:LLMProvider,requestedModel:string,fall
   validateCliFallback(actual,requestedModel,fallbackModel);
   return BaselineIdentitySchema.parse({provider:actual.provider,requestedModel,observedModels:[requestedModel],fallbackModel});
  }
- const identity=BaselineIdentitySchema.parse({provider:actual.provider,requestedModel:actual.requestedModel,observedModels:actual.observedModels});
+ const identity=BaselineIdentitySchema.parse({provider:actual.provider,requestedModel:actual.requestedModel,observedModels:actual.observedModels,...(actual.codex?{codex:actual.codex}:{})});
  if(identity.requestedModel!==requestedModel)throw new Error('Traditional provider ignored the configured model');
  return {...identity,observedModels:identity.observedModels.sort()};
 }

@@ -7,7 +7,8 @@ export const RefusalFallbackSchema=z.object({
   from:z.string().min(1),to:z.string().min(1),trigger:z.literal('refusal'),category:z.string().min(1).nullable(),
 }).strict();
 export interface ProviderIdentity {
-  provider:'cli'|'api';requestedModel:string;observedModels:string[];
+  provider:'cli'|'api'|'codex';requestedModel:string;observedModels:string[];
+  codex?:{modelProvider:string;server:string;effort:'low'|'medium'|'high'};
   finalModel?:string;refusalFallback?:z.infer<typeof RefusalFallbackSchema>;
 }
 

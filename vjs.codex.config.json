@@ -1,0 +1,25 @@
+{
+  "provider": "codex",
+  "model": "zai/glm-5.3-flash",
+  "leanTimeoutMs": 120000,
+  "citationCourtCode": "VJS",
+  "maxJsonRepairs": 3,
+  "jev": {
+    "model": "jev-1.13.0",
+    "mode": "shadow",
+    "policy": {
+      "maxRounds": 6,
+      "deadlineMs": 10000,
+      "concurrency": 4,
+      "maxRequestBytes": 30000,
+      "schedule": "broad",
+      "referralTraceEncoding": "shared-state-v1"
+    }
+  },
+  "codex": {
+    "modelProvider": "openai",
+    "endpoint": "ws://127.0.0.1:10500",
+    "effort": "medium",
+    "timeoutMs": 120000
+  }
+}

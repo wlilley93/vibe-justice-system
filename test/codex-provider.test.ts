@@ -1,0 +1,81 @@
+import {describe,it,expect} from 'vitest';
+import {PassThrough} from 'node:stream';
+import {EventEmitter} from 'node:events';
+import type {ChildProcessWithoutNullStreams} from 'node:child_process';
+import {codexServerProvider,type Connect} from '../src/llm/codexServer.js';
+import {baselineIdentity,pinnedBaseline} from '../src/adjudication/baseline.js';
+import {getProvider,type Config} from '../src/llm/provider.js';
+
+type Scenario='ok'|'drift'|'unsafe'|'instructions'|'tool'|'request'|'timeout'|'disconnect'|'malformed'|'failed'|'rerouted'|'empty'|'rpc-error';
+function fixture(scenario:Scenario='ok'){
+ const requests:any[]=[],children:any[]=[];
+ const connect:Connect=(exe,args)=>{
+  const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill(){this.emit('exit');return true;}});
+  children.push(child);requests.push({exe,args});let buffer='';
+  const emit=(m:any)=>child.stdout.write(JSON.stringify(m)+'\n');
+  child.stdin.on('data',(chunk)=>{
+   buffer+=chunk.toString();let n;
+   while((n=buffer.indexOf('\n'))>=0){
+    const r=JSON.parse(buffer.slice(0,n));buffer=buffer.slice(n+1);requests.push(r);
+    if(r.method==='initialize')emit({id:r.id,result:{userAgent:'codex/1.2.3'}});
+    if(r.method==='config/read')emit({id:r.id,result:{config:{mcp_servers:{private_tools:{enabled:true}}}}});
+    if(r.method==='thread/start')emit({id:r.id,result:{thread:{id:'court'},model:scenario==='drift'?'other':'model-1',modelProvider:'local',approvalPolicy:'never',sandbox:{type:scenario==='unsafe'?'dangerFullAccess':'readOnly',networkAccess:false},instructionSources:scenario==='instructions'?['/secret/AGENTS.md']:[]}});
+    if(r.method==='turn/start'){
+     if(scenario==='rpc-error'){emit({id:r.id,error:{message:'PRIVATE'}});continue;}
+     emit({id:r.id,result:{turn:{id:'turn'}}});
+     queueMicrotask(()=>{
+      const base={threadId:'court',turnId:'turn'};
+      if(scenario==='timeout')return;
+      if(scenario==='disconnect'){child.emit('exit');return;}
+      if(scenario==='malformed'){child.stdout.write('{broken\n');return;}
+      if(scenario==='request'){emit({id:500,method:'item/commandExecution/requestApproval',params:base});return;}
+      if(scenario==='rerouted')emit({method:'model/rerouted',params:base});
+      // Unrelated thread notifications cannot supply the court answer.
+      emit({method:'item/completed',params:{threadId:'other',turnId:'turn',item:{type:'agentMessage',id:'foreign',phase:'final_answer',text:'wrong'}}});
+      emit({method:'item/completed',params:{...base,item:{type:'agentMessage',id:'comment',phase:'commentary',text:'not final'}}});
+      if(scenario==='tool')emit({method:'item/started',params:{...base,item:{type:'commandExecution',id:'cmd'}}});
+      if(scenario!=='empty')emit({method:'item/completed',params:{...base,item:{type:'agentMessage',id:'final',phase:'final_answer',text:'{"ok":true}'}}});
+      emit({method:'turn/completed',params:{threadId:'court',turn:{id:'turn',status:scenario==='failed'?'failed':'completed',error:null}}});
+     });
+    }
+   }
+  });
+  return child as unknown as ChildProcessWithoutNullStreams;
+ };
+ return {connect,requests,children};
+}
+const req={caseId:'case',promptName:'judge',system:'court contract',user:'case evidence'};
+describe('Codex attach-only bench',()=>{
+ it('uses isolated ephemeral threads and captures server identity',async()=>{
+  const f=fixture(),p=codexServerProvider('model-1',{modelProvider:'local'},f.connect);
+  expect(await p.complete(req)).toBe('{"ok":true}');
+  expect(f.requests[0].args).toEqual(['app-server','proxy']);
+  const start=f.requests.find(r=>r.method==='thread/start').params;
+  expect(start).toMatchObject({model:'model-1',modelProvider:'local',ephemeral:true,environments:[],dynamicTools:[],allowProviderModelFallback:false,baseInstructions:'court contract'});
+  expect(start.config['mcp_servers.private_tools.enabled']).toBe(false);
+  expect(start.config['features.hooks']).toBe(false);
+  expect(start.config['features.shell_tool']).toBe(false);
+  expect(p.identity).toMatchObject({provider:'codex',observedModels:['model-1'],codex:{server:'codex/1.2.3',modelProvider:'local',effort:'medium'}});
+  const baseline=baselineIdentity(p,'model-1');
+  await expect(pinnedBaseline(p,baseline).complete(req)).resolves.toBe('{"ok":true}');
+  expect(f.children).toHaveLength(2);
+  expect(f.requests.filter(r=>r.method==='thread/start')[1].params.cwd).not.toBe(start.cwd);
+ });
+ for(const scenario of ['drift','unsafe','instructions','tool','request','timeout','disconnect','malformed','failed','rerouted','empty','rpc-error'] as Scenario[])
+  it(`fails closed on ${scenario}`,async()=>{
+   const f=fixture(scenario),p=codexServerProvider('model-1',{modelProvider:'local',timeoutMs:100},f.connect);
+   await expect(p.complete(req)).rejects.toThrow();
+   expect(p.identity?.observedModels).toEqual([]);
+   if(['drift','unsafe','instructions'].includes(scenario))expect(f.requests.some(r=>r.method==='turn/start')).toBe(false);
+  });
+ it('rejects server/route changes during pinned qualification',async()=>{
+  const p=codexServerProvider('model-1',{modelProvider:'local'},fixture().connect);
+  await p.complete(req);
+  const frozen=baselineIdentity(p,'model-1');frozen.codex!.server='different';
+  await expect(pinnedBaseline(p,frozen).complete(req)).rejects.toThrow('drift');
+ });
+ it('never falls back to Claude on invalid Codex config',async()=>{
+  await expect(getProvider({provider:'codex',model:'model-1',codex:{modelProvider:'local'},traditionalFallbackModel:'claude-opus-5'} as Config)).rejects.toThrow('fallback');
+  await expect(getProvider({provider:'codex',model:'model-1'} as Config)).rejects.toThrow();
+ });
+});

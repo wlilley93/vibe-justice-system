@@ -222,3 +222,38 @@ Canonical publication is currently frozen while the V2→V3 enforcement gap is r
 The new signed-permit receiver is tested with real Git transport and Lean, but is **not
 an installed GitHub publisher**. See [PUBLICATION.md](PUBLICATION.md) for containment,
 trust boundaries, migration gaps and the conditions required before activation.
+
+### Codex reasoning bench (attach only)
+
+VJS supports `provider: "codex"` through the existing app-server. The supplied
+`vjs.codex.config.json` selects `zai/glm-5.3-flash`, verified in the local
+server catalogue. Select it with `VJS_CONFIG=./vjs.codex.config.json`. Its
+`modelProvider: "openai"` names the server's Responses-compatible route through
+opencodex; the selected model is GLM via Z.AI, not GPT. Configure an
+explicit `model` and `codex.modelProvider`; omit `traditionalFallbackModel`.
+By default it runs `codex app-server proxy`, which attaches to the control socket.
+`codex.socket` selects a socket. Alternatively, `codex.endpoint` accepts a
+credential-free loopback WebSocket URL. It never starts or restarts a daemon.
+Do not assume a particular port: inspect the running installation.
+
+Each completion uses a fresh ephemeral thread and an empty temporary working
+directory. The adapter requests disabled tools, MCP servers, hooks, skills and
+memory, no environment access, read-only sandboxing and no approvals. It rejects
+inherited instruction sources, unexpected tool items, approval requests, model
+reroutes, missing final answers, disconnections and timeouts. Such failures follow
+the normal pending-case path; there is no automatic fallback to Claude.
+
+The default deadline is 120 seconds (`codex.timeoutMs`, at most 300 seconds).
+`codex.effort` defaults to `medium`. Completion identity includes the requested and
+server-selected model, model-provider route, server user-agent and effort. These
+are server-reported identities, not independent attestation of a proxy's upstream
+weights. A proxy must preserve immutable model routing before live qualification
+can establish a reproducible baseline. API keys remain in the server's configuration.
+
+The adapter is currently **not enabled in the repository configuration**. The live
+server tested during implementation inherited global `AGENTS.md`, so the isolation
+check refused to submit a model turn. A compatible server must pass this check
+before switching providers. Do not remove global instructions or restart shared
+services merely to bypass the check. Provider changes require fresh qualification;
+old Claude workflow checkpoints must be preserved separately and never mixed into
+a Codex timing sample. See the [app-server protocol](https://learn.chatgpt.com/docs/app-server).
