@@ -62,6 +62,12 @@ rank and execution evidence, and an unchanged complete authority book and genesi
 It permits only exact-key labels and physical judgment locators to differ; text
 redactions need separate justification and validation.
 
+`src/publication/projectionDocuments.ts` uses the live court parsers to build
+isolated key-only document candidates and reject citator, frontmatter and payload
+inconsistencies. A replay against the preserved source snapshot carried all six
+indexed judgments and twelve book entries through the invariant checks. This is
+not privacy clearance: filenames and other record text are still unchanged.
+
 These are migration components, not a migrated court:
 complete projected document validation, Lean replay and protected service integration
 remain unfinished.

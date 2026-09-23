@@ -28,8 +28,13 @@ const INDEX = () => justice("INDEX.md");
 export function readIndex(): Ruling[] {
   assertRecordReadable();
   if (!fs.existsSync(INDEX())) return [];
+  return parseIndex(fs.readFileSync(INDEX(), "utf8"));
+}
+
+/** Pure reader shared by live court access and migration verification. */
+export function parseIndex(source:string):Ruling[] {
   const rows: Ruling[] = [];
-  for (const line of fs.readFileSync(INDEX(), "utf8").split("\n")) {
+  for (const line of source.split("\n")) {
     const m = line.match(/^\|\s*\[([^\]]+)\]\s+([A-Z]+)\s+(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|/);
     if (!m) continue;
     rows.push({
@@ -53,7 +58,11 @@ export function readJudgment(file: string): Ruling | null {
   assertRecordReadable();
   const p = justice(file);
   if (!fs.existsSync(p)) return null;
-  const src = fs.readFileSync(p, "utf8");
+  return parseJudgment(fs.readFileSync(p, "utf8"),file);
+}
+
+/** Decode the same payload used by live exact lookup, without changing roots. */
+export function parseJudgment(src:string,file:string):Ruling|null {
   const fm = src.match(/^---\n([\s\S]*?)\n---/);
   if (!fm) return null;
   const get = (k: string) => fm[1].match(new RegExp(`^${k}:\\s*"?([^"\\n]+)"?`, "m"))?.[1]?.trim() ?? "";
