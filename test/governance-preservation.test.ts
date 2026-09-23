@@ -8,6 +8,8 @@ import {createOpinionCustody,opinionCustodyAssets} from '../src/publication/opin
 import {verifyPublicationPreservation} from '../src/publication/governancePreservation.js';
 import {REQUIRED_CHECKS} from '../src/publication/permit.js';
 import {hash} from '../src/adjudication/types.js';
+import os from 'node:os';import path from 'node:path';
+import {stageCheckerSettings} from '../src/publication/checkerInstallation.js';
 const digest=(s:string)=>crypto.createHash('sha256').update(s).digest('hex');
 function fixture(){
  const docs:Record<string,string>={...projectionDocumentsFixture()};
@@ -34,6 +36,33 @@ function fixture(){
 }
 it('combines current court and historical custody checks without granting authority',()=>{
  const f=fixture();expect(verifyPublicationPreservation(f.evidence,f.pin,f.files)).toMatchObject({courtRecords:2,historical:{files:8,withheld:3},assentCertified:false,publicationAuthorized:false});
+});
+it('stages a private pinned bundle before emitting complete checker settings',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-checker-install-'));
+ try{
+  const f=fixture(),source=path.join(dir,'source.json'),stage=path.join(dir,'stage');fs.mkdirSync(stage);
+  fs.writeFileSync(source,JSON.stringify(f.evidence),{mode:0o600});
+  const prepared=stageCheckerSettings('a'.repeat(40),'sha256:'+'b'.repeat(64),source,f.pin,stage);
+  expect(prepared.settings.preservation).toEqual({file:'/etc/vjs-publication/preservation/'+f.pin+'.json',digest:f.pin});
+  expect(fs.statSync(prepared.preservation).mode&0o777).toBe(0o600);
+  fs.writeFileSync(source,'changed later');
+  expect(JSON.parse(fs.readFileSync(prepared.preservation,'utf8'))).toEqual(f.evidence);
+  expect(JSON.parse(fs.readFileSync(prepared.config,'utf8'))).toEqual(prepared.settings);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+it.each(['missing','tampered','public','symlink','schema'])('does not emit checker settings for %s preservation input',change=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-checker-install-'));
+ try{
+  const f=fixture(),source=path.join(dir,'source.json'),stage=path.join(dir,'stage');fs.mkdirSync(stage);
+  fs.writeFileSync(source,JSON.stringify(f.evidence),{mode:0o600});let pin=f.pin;
+  if(change==='missing')fs.rmSync(source);
+  if(change==='tampered')fs.writeFileSync(source,'{}');
+  if(change==='public')fs.chmodSync(source,0o644);
+  if(change==='symlink'){fs.renameSync(source,source+'.original');fs.symlinkSync(source+'.original',source);}
+  if(change==='schema'){fs.writeFileSync(source,'{}');pin=hash({});}
+  expect(()=>stageCheckerSettings('a'.repeat(40),'sha256:'+'b'.repeat(64),source,pin,stage)).toThrow();
+  expect(fs.existsSync(path.join(stage,'checker.json'))).toBe(false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 it.each(['bundle drift','public pins','court holding','private runtime','historical omission','media notice','opinion notice','changed public grant','missing public grant','wrong adoption','wrong repository','wrong ref','wrong authority pin'])('rejects incomplete preservation: %s',change=>{
  const f=fixture();

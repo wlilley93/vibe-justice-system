@@ -380,6 +380,14 @@ only that narrowly scoped sudo entry. The checker account must remain outside th
 Docker group. This separates candidate execution from the signing process, with the
 host administrator, Docker and host kernel still in the trusted boundary.
 
+The checker installer takes four arguments: reviewed revision, immutable image ID,
+private preservation-bundle path, and its canonical JSON SHA-256 digest. The bundle
+must already be under protected root-owned custody. The installer validates and
+snapshots it, rejects unprotected existing destinations, stages complete settings,
+and selects those settings only after the referenced inputs exist. Preservation
+evidence is provisioned only for the governance phase; it supplies no publication
+permission and does not waive the substantive migration checks.
+
 The container was exercised on the protected host against reviewed release `61e85c4`:
 129 tests passed, and the installed release passed Lean proof replay; governance and the 16 existing privacy findings
 blocked clearance. These results establish a runner checkpoint, not authority to
