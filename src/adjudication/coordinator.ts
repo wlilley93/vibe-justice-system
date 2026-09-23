@@ -153,7 +153,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
       const out=await traditional(packet,key,context);
       opinion={question:packet.question,facts:legacy?packet.facts.join('\n'):`Structured record ${identity.packetHash}; source evidence is retained privately.`,...out,
         execution:{packetHash:legacy?undefined:identity.packetHash,trace:trace?.id,method:'traditional',verified:true}};
-      atomicJson(R('.court','referrals',identity.packetHash+'.json'),{family:procedure?.family??requestedFamily,reason:referral,packetHash:identity.packetHash,trace:trace?.id});
+      atomicJson(R('.court','referrals',identity.packetHash+'.json'),{family:procedure?.family??requestedFamily,reason:referral,packetHash:identity.packetHash,trace:trace?.id,traceHash:trace?hash(trace):undefined,intake:intakeId});
     }
     if(intake){if(!intakeId)return {status:'pending',key,method:'traditional',verified:false,reason:'Intake record could not be retained'};opinion.execution={...opinion.execution,intake:intakeId};}
     const file=deps.file??(async(k,p,o)=>fileRuling(await kernelAllocator(),'first-instance',k,p.matter,o));

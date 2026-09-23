@@ -608,6 +608,39 @@ describe('refinement and execution budgets',()=>{
     expect(fs.existsSync(path.join(root,'.court/procedures',p.id+'-v2.json'))).toBe(false);
     expect(fs.existsSync(path.join(root,'.court/procedures/completion-active.json'))).toBe(false);
   });
+  it.each(['intact','trace-changed','trace-missing','intake-changed','intake-missing','unbound-trace','wrong-case','foreign-intake'])('validates retained referral inputs before refinement: %s',async mode=>{
+    const {proposeRefinement}=await import('../src/adjudication/refine.js');
+    const p=seed('completion');saveCandidate(p);
+    await adjudicate(packet(),'refinement-case',{config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>null});
+    const referralFile=path.join(root,'.court/referrals',identify(packet()).packetHash+'.json');
+    const referral=JSON.parse(fs.readFileSync(referralFile,'utf8'));
+    const traceFile=path.join(root,'.court/traces',referral.trace+'.json');
+    const intakeFile=path.join(root,'.court/intake/records',referral.intake+'.json');
+    const trace=JSON.parse(fs.readFileSync(traceFile,'utf8')),intake=JSON.parse(fs.readFileSync(intakeFile,'utf8'));
+    expect(referral.traceHash).toBe(hash(trace));
+    if(mode==='trace-changed')fs.writeFileSync(traceFile,JSON.stringify({...trace,reason:'Changed'}));
+    if(mode==='trace-missing')fs.unlinkSync(traceFile);
+    if(mode==='intake-changed')fs.writeFileSync(intakeFile,JSON.stringify({...intake,ms:intake.ms+1}));
+    if(mode==='intake-missing')fs.unlinkSync(intakeFile);
+    if(mode==='unbound-trace'){delete referral.traceHash;fs.writeFileSync(referralFile,JSON.stringify(referral));}
+    if(mode==='wrong-case'){referral.packetHash='f'.repeat(64);fs.writeFileSync(referralFile,JSON.stringify(referral));}
+    if(mode==='foreign-intake'){
+      const {saveIntakeRecord}=await import('../src/adjudication/intakeRecord.js');
+      referral.intake=saveIntakeRecord({...intake,state:{...intake.state,authority:{different:'authority'}}});
+      fs.writeFileSync(referralFile,JSON.stringify(referral));
+    }
+    const complete=vi.fn(async(_request:any)=>JSON.stringify(p));
+    if(mode==='intact'){
+      const candidate=await proposeRefinement(p,packet(),{complete});
+      const context=JSON.parse(complete.mock.calls[0][0].user);
+      expect(context.trace).toEqual(trace);expect(context.intake).toEqual(intake);
+      expect(candidate.version).toBe(2);expect(activeProcedure(p.family,DEFAULT_POLICY,'jev-1.13.0')).toBeNull();
+    }else{
+      await expect(proposeRefinement(p,packet(),{complete})).rejects.toThrow();
+      expect(complete).not.toHaveBeenCalled();
+      expect(fs.existsSync(path.join(root,'.court/procedures',p.id+'-v2.json'))).toBe(false);
+    }
+  });
   it('allocates a new immutable candidate without activating it',async()=>{
     const {proposeRefinement}=await import('../src/adjudication/refine.js');
     const p=seed('completion');saveCandidate(p);saveCandidate({...p,version:2});
