@@ -244,7 +244,10 @@ reroutes, missing final answers, disconnections and timeouts. Such failures foll
 the normal pending-case path; there is no automatic fallback to Claude.
 
 The default deadline is 120 seconds (`codex.timeoutMs`, at most 300 seconds).
-`codex.effort` defaults to `medium`. Completion identity includes the requested and
+`codex.effort` defaults to `medium`, but the GLM configuration explicitly selects
+`low`, a supported setting for this route. Before starting a thread, VJS checks the
+live model catalogue and rejects an absent model or unsupported effort. Completion
+identity includes the requested and
 server-selected model, model-provider route, server user-agent and effort. These
 are server-reported identities, not independent attestation of a proxy's upstream
 weights. A proxy must preserve immutable model routing before live qualification
