@@ -518,6 +518,14 @@ to the verified ruling and case packet. Those seven legal-role classifications d
 not certify the remaining records or commission the protected checker. Retention
 as evidence still does not authorize publication.
 
+Verified **[2026] VJS 19** classifies twelve assent/construction provenance exhibits
+as evidential records, while requiring further tracing of weaker assent claims and
+digest verification of express-word events. The private exhibit manifest retains
+the separate conditions for construction, void-draft evidence, unpublished text,
+late registration and a reserved premise. Classification of these records does
+not certify the events they describe or validate their referenced instruments.
+Those conditions remain open; no governance clearance or permit follows.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
