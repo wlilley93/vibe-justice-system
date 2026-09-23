@@ -526,6 +526,15 @@ late registration and a reserved premise. Classification of these records does
 not certify the events they describe or validate their referenced instruments.
 Those conditions remain open; no governance clearance or permit follows.
 
+The four unpublished instrument texts have since been recovered from scoped local
+Git history. All four original byte sequences at a common historical commit match
+their recorded instrument digests exactly. They remain in a separate immutable
+private archive with source/blob witnesses; no original text was added to public
+files. This completes the missing-byte comparison for those four exhibits, not
+certification of their assent events or enactment validity. Altered and omitted
+archive entries fail verification (record/0139.md). Protected checker integration
+and the remaining VJS 19 tracing duties are still outstanding.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
