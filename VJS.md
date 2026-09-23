@@ -62,7 +62,9 @@ Historical rulings are preserved unchanged.
 original identities and remain replayable. The conditions seed preserves explicit
 AND, OR and NOT structure and distinguishes unresolved evidence from falsehood.
 Declared disputed facts deterministically refer before any Jev call. Agent
-refinements cannot replace their source procedure's mandatory questions.
+refinements cannot replace their source procedure's mandatory questions. Proposals may omit
+those question fields; the court restores their exact text from the original procedure.
+Supplemental questions must be supplied, and explicit changes to mandatory text are rejected.
 
 `procedures evaluate <id> --version N` runs the complete workflow:
 

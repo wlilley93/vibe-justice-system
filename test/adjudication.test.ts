@@ -482,6 +482,23 @@ describe('adapter and replay boundaries',()=>{
 });
 
 describe('refinement and execution budgets',()=>{
+  it('fills omitted mandatory questions from the original court procedure',async()=>{
+    const {proposeRefinement}=await import('../src/adjudication/refine.js');const p=seed('scope');saveCandidate(p);
+    const proposal={...p,nodes:p.nodes.map(({question,...node})=>['fit','match','result'].includes(node.id)?node:{...node,question})};
+    const complete=vi.fn(async()=>JSON.stringify(proposal));const result=await proposeRefinement(p,packet(),{complete});
+    expect(result).toEqual({...p,version:2});expect(complete).toHaveBeenCalledTimes(1);
+    expect(fs.existsSync(path.join(root,'.court/procedures/scope-active.json'))).toBe(false);
+  });
+  it.each(['supplemental-question','mandatory-node','bypass'])('omissions cannot hide invalid %s proposals',async(kind)=>{
+    const {proposeRefinement}=await import('../src/adjudication/refine.js');const p=seed('scope');saveCandidate(p);
+    const proposal:any={...p,nodes:p.nodes.map(({question,...node})=>['fit','match','result'].includes(node.id)?node:{...node,question})};
+    if(kind==='supplemental-question')delete proposal.nodes.find((n:any)=>n.id==='draft').question;
+    if(kind==='mandatory-node')proposal.nodes=proposal.nodes.filter((n:any)=>n.id!=='result');
+    if(kind==='bypass')proposal.nodes.find((n:any)=>n.id==='fit').edges={yes:'@decide:within_scope',no:'@refer',unknown:'@refer'};
+    const complete=vi.fn(async()=>JSON.stringify(proposal));await expect(proposeRefinement(p,packet(),{complete})).rejects.toThrow('exhausted repairs');
+    expect(complete).toHaveBeenCalledTimes(3);expect(fs.existsSync(path.join(root,'.court/procedures/scope-v2.json'))).toBe(false);
+  });
+
   it.each(['predicate','bypass'])('repairs a rejected %s proposal before saving an inactive candidate',async(kind)=>{
     const {proposeRefinement}=await import('../src/adjudication/refine.js');
     const p=seed('completion');saveCandidate(p);
