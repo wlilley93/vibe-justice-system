@@ -34,3 +34,6 @@ __pycache__/
 # was transferred to lawpack/v2/ on 2026-08-06 and IS archived in full, byte for
 # byte, at archive/v2/lawpack/.
 archive/v2/dot-vjs-runtime/
+
+# Byte-exact private source custody for public-record projection
+.court/original-archives/

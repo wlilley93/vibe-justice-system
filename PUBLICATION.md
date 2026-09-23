@@ -51,7 +51,12 @@ publishes complete, synced archives into private storage without overwriting exi
 archives. Reads verify byte digests, inventory completeness and private read-only
 permissions. Actor and custodian metadata identify claims, not authority.
 
-These are migration components, not a migrated court: trusted source acquisition,
+`src/publication/projectionSource.ts` acquires the complete regular-file inventory
+from an exact Git commit, checking blob identities and ignoring replacement objects
+and checkout/export transformations. Unsupported links and submodules fail closed.
+The protected caller remains responsible for selecting the trusted source commit.
+
+These are migration components, not a migrated court:
 complete projected document validation, Lean replay and protected service integration
 remain unfinished.
 
