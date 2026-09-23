@@ -97,9 +97,10 @@ The live jurisdiction and canonical refs remain unchanged.
 
 Extracted text and metadata from all 31 archived PDFs (569 pages) exposed registered
 identifiers in six PDFs, including historical citations and operative text. There
-were no extraction failures or empty text pages. Eleven embedded images and five
-PNGs still require review. These findings block privacy clearance despite the clean
-tracked-text scan. The proposed treatment is byte-exact private custody with
+were no extraction failures or empty text pages. The eleven embedded images and five PNGs now have digest-bound local OCR,
+metadata and visual/alpha review with no registered identifier findings. The six
+PDF text findings still require private custody; the clean tracked-text scan alone
+does not grant privacy clearance. The proposed treatment is byte-exact private custody with
 supplementary public notices, not rewritten historical law. The initial VJS request remained pending after GLM word-limit repair exhaustion.
 After quantitative repair feedback, the unchanged packet produced verified
 [2026] VJS 13: private retention is permitted subject to a digest-bound public
@@ -113,8 +114,9 @@ altered notices, public original paths and original bytes under other filenames.
 The isolated candidate now retains all six affected PDFs privately, exposes six
 clearly non-authoritative notices and discloses restricted access before PDF or
 derived-page navigation. Missing or altered custody data cannot restore PDF fallback.
-Original Gazette legal metadata remains unchanged. Image review and verification
-of the complete final candidate are still outstanding; this is not a live migration.
+Original Gazette legal metadata remains unchanged. The exact original image bytes passed scoped identifier review (record 0084).
+Verification of the complete final candidate and protected custody commissioning
+remain outstanding; this is not a live migration.
 
 ## New protocol
 
