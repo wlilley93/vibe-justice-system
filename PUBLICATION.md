@@ -36,6 +36,17 @@ scanner. Clean text scans pass; unresolved findings still block clearance. Stand
 must not be silently renamed as a privacy repair: an identity-preserving record migration
 and public/private projection need to be designed and verified first.
 
+## Private projection implementation
+
+`src/publication/projectionIdentity.ts` implements the private exact-key identity
+component required by VJS 11. It creates random opaque labels and validates a total,
+injective map against both the source-key inventory and every public label before
+resolving a lookup. Repeated historical keys share one identity; case and Unicode
+distinctions are preserved. The map contains original private keys and belongs only
+in protected storage. Missing preimages, collisions and incomplete domains fail closed.
+This is an identity plan, not a migrated court: original-byte custody, complete projected
+document validation, Lean replay and protected service integration remain unfinished.
+
 ## New protocol
 
 `lean/Vjs/Publication.lean` defines the executable admission function and proves that
