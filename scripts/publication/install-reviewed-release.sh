@@ -11,6 +11,8 @@ case "$checksum" in *[!0-9a-f]*|'') exit 1;; esac
 case "$revision" in *[!0-9a-f]*|'') exit 1;; esac
 [ "${#checksum}" = 64 ] && [ "${#revision}" = 40 ]
 printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+python3 "$script_dir/check-release-archive.py" "$archive"
 release="/opt/vjs-publication/releases/$revision"
 [ ! -e "$release" ] || { echo 'Release already exists; refusing replacement' >&2; exit 1; }
 stage=$(mktemp -d /opt/vjs-publication/releases/.build-XXXXXXXX)
