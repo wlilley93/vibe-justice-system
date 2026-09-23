@@ -1,3 +1,4 @@
+import {presentationTransform,type PresentationContext} from './projectionPresentation.js';
 import crypto from 'node:crypto';
 import {parseIndex,parseJudgment} from '../court/store.js';
 import {projectionKeyResolver,type ProjectionIdentity} from './projectionIdentity.js';
@@ -52,5 +53,26 @@ export function projectCourtDocumentKeys(source:CourtDocuments,identity:Projecti
   candidate[name]=text.slice(0,end).replace(/^questionKey:.*$/m,'questionKey: "'+resolver.publicKey(row.questionKey)+'"')+text.slice(end);
  }
  validateProjectedCourt(before,courtFromDocuments(candidate),identity);
+ return candidate;
+}
+
+/** Apply registered identifier labels to an isolated source copy. The complete
+ * court comparison permits only case labels and non-entrenched book presentation
+ * metadata to change; any change to a holding or operative authority fails. */
+export function projectCourtPresentation(source:CourtDocuments,identity:ProjectionIdentity,presentation:PresentationContext):Record<string,string>{
+ const transform=presentationTransform(identity,presentation),keyed=projectCourtDocumentKeys(source,identity),candidate:Record<string,string>={};
+ const values=(v:unknown):unknown=>typeof v==='string'?transform.forward(v):Array.isArray(v)?v.map(values):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,values(x)])):v;
+ for(const [name,text]of Object.entries(source)){transform.assertReversible(name);transform.assertReversible(text);}
+ for(const [name,text]of Object.entries(keyed)){
+  const target=transform.forward(name);if(Object.hasOwn(candidate,target))throw new Error('Projected filename collision');
+  const lines=text.split('\n').map(line=>{
+   if(name.startsWith('.justice/judgments/')&&line.startsWith('payload: ')){
+    const payload=JSON.parse(Buffer.from(line.slice(9),'base64').toString('utf8'));
+    return 'payload: '+Buffer.from(JSON.stringify(values(payload))).toString('base64');
+   }
+   return transform.forward(line);
+  });candidate[target]=lines.join('\n');
+ }
+ validateProjectedCourt(courtFromDocuments(source),courtFromDocuments(candidate),identity,presentation);
  return candidate;
 }

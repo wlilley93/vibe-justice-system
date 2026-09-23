@@ -59,8 +59,9 @@ The protected caller remains responsible for selecting the trusted source commit
 `src/publication/projectionCourt.ts` checks decoded rulings in citator order,
 requiring the same standing citation for every original key, identical holdings,
 rank and execution evidence, and an unchanged complete authority book and genesis.
-It permits only exact-key labels and physical judgment locators to differ; text
-redactions need separate justification and validation.
+Without a presentation plan it permits only exact-key labels and physical judgment
+locators to differ. A registered reversible plan additionally permits case labels
+and non-entrenched book titles/summaries; all other carried fields remain identical.
 
 `src/publication/projectionDocuments.ts` uses the live court parsers to build
 isolated key-only document candidates and reject citator, frontmatter and payload
@@ -75,6 +76,13 @@ or changed custody fails closed. Original and opaque keys share filing identitie
 structured adjudication also checks reservations stored under either spelling.
 The live jurisdiction has no projection marker: this remains tested integration,
 not an installed migration. Provisioning must preserve historical reservations.
+
+`src/publication/projectionPresentation.ts` binds reversible opaque substitutions
+to the private identifier register. The document builder updates visible text,
+locators and encoded payloads together and validates carried court authority.
+A private candidate from the preserved source had zero registered-identifier text
+matches across 684 text files; 36 binary files remain untouched. This narrow text
+result is not complete boundary or governance clearance, and no candidate is live.
 
 These are migration components, not a migrated court:
 complete projected document validation, Lean replay and protected service integration
