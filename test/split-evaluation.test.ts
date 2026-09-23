@@ -1,3 +1,4 @@
+import {fixtureJurisdiction} from './helpers/jurisdiction.js';
 import {it,expect} from 'vitest';
 import {AccuracyReportSchema,LatencyReportSchema,SplitPlanSchema,latencySample,validateSplitPlan,assessSplitEvidence} from '../src/adjudication/splitEvaluation.js';
 import {seed} from '../src/adjudication/procedures.js';
@@ -5,6 +6,7 @@ import {sentinelCases} from '../src/adjudication/corpus.js';
 import {DEFAULT_POLICY,hash} from '../src/adjudication/types.js';
 import {binding} from '../src/adjudication/engine.js';
 import {ReportSchema} from '../src/adjudication/qualification.js';
+fixtureJurisdiction();
 const p=seed('scope'),model='jev-1.13.0',runtime=hash('runtime'),b=binding(p,DEFAULT_POLICY,model);
 // Algebra fixtures, not evidence of independent real-world samples.
 function fixture(){

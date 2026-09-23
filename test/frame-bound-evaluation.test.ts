@@ -1,3 +1,4 @@
+import {fixtureJurisdiction} from './helpers/jurisdiction.js';
 import {it,expect} from 'vitest';
 import {createReferenceFrame,selectReferenceFrame} from '../src/adjudication/referenceFrame.js';
 import {finiteErrorUpperBound} from '../src/adjudication/finiteSampling.js';
@@ -6,6 +7,7 @@ import {hash,DEFAULT_POLICY} from '../src/adjudication/types.js';
 import {seed} from '../src/adjudication/procedures.js';
 import {sentinelCases} from '../src/adjudication/corpus.js';
 import {binding} from '../src/adjudication/engine.js';
+fixtureJurisdiction();
 function fixture(){
  const p=seed('scope'),model='jev-1.13.0',runtime=hash('runtime');
  const frame=createReferenceFrame('scope',1400,hash('frame-bound'),[],'2026-09-22T00:00:00.000Z');

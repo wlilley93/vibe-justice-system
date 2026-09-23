@@ -1,8 +1,10 @@
+import {fixtureJurisdiction} from './helpers/jurisdiction.js';
 import {it,expect} from 'vitest';
 import {splitReportFor,fixtureRuntime} from './helpers/splitQualification.js';
 import {seed} from '../src/adjudication/procedures.js';
 import {hash,DEFAULT_POLICY} from '../src/adjudication/types.js';
 import {assessSplitQualification} from '../src/adjudication/splitQualification.js';
+fixtureJurisdiction();
 const p=seed('completion');
 it('requires complete, independent pilot-backed evidence before qualification',()=>{
  const report=splitReportFor(p),result=assessSplitQualification(report,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);

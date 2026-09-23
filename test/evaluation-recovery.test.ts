@@ -1,3 +1,4 @@
+import {fixtureJurisdiction} from './helpers/jurisdiction.js';
 import {it,expect,beforeEach,afterEach} from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,6 +11,7 @@ import {sentinelCases,sentinelIds} from '../src/adjudication/corpus.js';
 import {seed} from '../src/adjudication/procedures.js';
 import {binding} from '../src/adjudication/engine.js';
 import {DEFAULT_POLICY,hash} from '../src/adjudication/types.js';
+fixtureJurisdiction();
 
 let dir:string;
 beforeEach(()=>{dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-evaluation-recovery-'));});
