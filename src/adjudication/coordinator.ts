@@ -107,7 +107,8 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
         procedure=active??seed(family);
         const missing=missingEvidence(packet,family);
         if(missing.length){
-          if(active&&cfg.jev.mode==='auto'){const result=requestEvidence(missing,'mechanical');if(result)return result;}
+          // Absence checks request inputs; they do not decide merits or require a qualified procedure.
+          if(cfg.jev.mode==='auto'){const result=requestEvidence(missing,'mechanical');if(result)return result;}
           referral='Missing evidence or evidence resubmission limit reached';
         }
         else{

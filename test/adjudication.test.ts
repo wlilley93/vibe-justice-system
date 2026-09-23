@@ -292,6 +292,29 @@ describe('court coordinator',()=>{
     expect(expandTrace((restored.jev as any).trace)).toEqual(original);
     expect(traditional.mock.calls[0][0]).toEqual(p);
   });
+  it('requests mechanically absent evidence before qualification and refers the one resubmission',async()=>{
+    const p=packet();p.evidence=[];
+    const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>null};
+    const first=await adjudicate(p,undefined,deps);
+    expect(first).toMatchObject({status:'needs_evidence',method:'mechanical',verified:false,missing:['evidence']});
+    expect(traditional).not.toHaveBeenCalled();expect(lookup(first.key)).toBeNull();
+    expect(await adjudicate(p,undefined,deps)).toEqual(first);
+    if(first.status!=='needs_evidence')throw new Error('Expected evidence request');
+    const second=await adjudicate({...p,resubmissionOf:first.requestId},undefined,deps);
+    expect(second).toMatchObject({status:'resolved',method:'traditional'});
+    expect(traditional).toHaveBeenCalledTimes(1);
+  });
+  it('keeps shadow missing-evidence cases on the traditional bench',async()=>{
+    const p=packet();p.evidence=[];const cfg=jevConfig();cfg.jev.mode='shadow' as any;
+    const result=await adjudicate(p,undefined,{config:cfg,client:client(),traditional,file:stubFile,active:()=>null});
+    expect(result).toMatchObject({status:'resolved',method:'traditional'});
+    expect(traditional).toHaveBeenCalledTimes(1);
+  });
+  it('does not let unqualified model findings request evidence or issue rulings',async()=>{
+    const result=await adjudicate(packet(),undefined,{config:jevConfig(),client:client({result:'unknown'}),traditional,file:stubFile,active:()=>null});
+    expect(result).toMatchObject({status:'resolved',method:'traditional'});
+    expect(traditional).toHaveBeenCalledTimes(1);
+  });
   it('allows one evidence resubmission then opens first instance',async()=>{
     const p=packet();p.evidence=[];
     const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')};

@@ -47,6 +47,10 @@ evidence IDs and fallible prior findings, alongside state, answer and input hash
 Replay verifies those bindings; historical hash-only entries remain readable.
 Evidence requests and pending results report their decision method and a trace
 reference when one exists. These metadata fields imply no verified ruling.
+In auto mode, a confidently identified known family can request mechanically absent
+inputs before its procedure qualifies. Model-derived evidence requests still require a
+qualified procedure. Shadow mode retains traditional referral. An unchanged retry returns
+the same request; one evidence resubmission is allowed before automatic referral.
 
 New opinions obey SPEC-LAW's 150-word limit across the ruling and reasoning
 together. Submitted evidence, the question and citation metadata remain complete.
