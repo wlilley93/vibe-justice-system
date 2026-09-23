@@ -111,5 +111,18 @@
       },
       "deploymentStatus": "Current Codex/GLM and Jev implementation installed read-only and host-tested. Existing checker remains pinned to isolatedRuntime.releaseCommit; court, issuer and publisher remain uncommissioned. No publication authorization."
     }
-  ]
+  ],
+  "availableRelease": {
+    "revision": "11329383ff2c5f5847cb82eb2539cb9a2123c4ca",
+    "archiveSha256": "b4a0bf568bf150901da6c44eafbcb07ff3fb8789e20a0d95c715bfb23479d0e8",
+    "privateRuntimeExcluded": true,
+    "tests": 636,
+    "testFiles": 51,
+    "typescript": "passed",
+    "leanBuildAndProofReplay": "passed",
+    "roleIsolation": "passed",
+    "missingPermit": "denied by Lean",
+    "selected": false,
+    "publicationAuthorized": false
+  }
 }
