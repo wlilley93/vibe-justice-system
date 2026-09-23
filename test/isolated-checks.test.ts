@@ -4,7 +4,9 @@ import path from 'node:path';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {exactArchive} from '../src/publication/exactArchive.js';
-import {sandboxArguments,IsolatedSettingsSchema} from '../src/publication/isolatedChecks.js';
+import {sandboxArguments,IsolatedSettingsSchema,preparePreservationInput} from '../src/publication/isolatedChecks.js';
+import {digestOf} from '../src/publication/permit.js';
+import {readGovernanceCandidate} from '../src/publication/governanceWorker.js';
 import type {Update} from '../src/publication/permit.js';
 const dirs:string[]=[];
 const temp=()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-isolation-'));dirs.push(dir);return dir;};
@@ -51,4 +53,34 @@ describe('isolated verification inputs',()=>{
   expect(sandboxArguments(settings(),'/private/archive','boundary',name,'/private/register')).toContain('type=bind,src=/private/register,dst=/input/denylist,readonly');
   expect(()=>sandboxArguments(settings(),'/private/archive,bind-propagation=shared','tests',name)).toThrow();
  });
+});
+
+it('mounts pinned preservation input exclusively into the non-executing governance phase',()=>{
+ const settings=IsolatedSettingsSchema.parse({image:'sha256:'+'a'.repeat(64),mirror:'/m',release:'/r',lean:'/l',work:'/w',evidence:'/e',denylist:'/d',preservation:{file:'/private/source',digest:'b'.repeat(64)}});
+ const name='vjs-check-'+'c'.repeat(32);
+ const args=sandboxArguments(settings,'/archive','governance',name,undefined,'/private/snapshot');
+ expect(args).toContain('type=bind,src=/private/snapshot,dst=/input/preservation.json,readonly');
+ expect(args).toContain('VJS_PRESERVATION_DIGEST='+'b'.repeat(64));
+ for(const check of ['tests','typescript','lean','proofs','enforcement'] as const){
+  expect(()=>sandboxArguments(settings,'/archive',check,name,undefined,'/private/snapshot')).toThrow('limited to governance');
+  expect(sandboxArguments(settings,'/archive',check,name).join(' ')).not.toContain('preservation');
+ }
+ expect(()=>sandboxArguments(settings,'/archive','governance',name)).toThrow('required');
+ expect(()=>sandboxArguments(settings,'/archive','governance',name,undefined,'/private/injected,readonly')).toThrow();
+});
+it('snapshots only private digest-matching preservation input and does not replace a staged snapshot',()=>{
+ const dir=temp(),source=path.join(dir,'source.json'),job=path.join(dir,'job');fs.mkdirSync(job);
+ const bundle={version:1,evidence:'private'};fs.writeFileSync(source,JSON.stringify(bundle),{mode:0o600});
+ const settings=IsolatedSettingsSchema.parse({image:'sha256:'+'a'.repeat(64),mirror:'/m',release:'/r',lean:'/l',work:'/w',evidence:'/e',denylist:'/d',preservation:{file:source,digest:digestOf(bundle)}});
+ const staged=preparePreservationInput(settings,job);expect(fs.readFileSync(staged,'utf8')).toBe(JSON.stringify(bundle));expect(fs.statSync(staged).mode&0o777).toBe(0o444);
+ expect(()=>preparePreservationInput(settings,job)).toThrow();
+ fs.writeFileSync(source,'{}');expect(()=>preparePreservationInput(settings,job)).toThrow('changed');
+ fs.chmodSync(source,0o644);expect(()=>preparePreservationInput(settings,job)).toThrow('supervisor-owned');
+ const link=path.join(dir,'link');fs.symlinkSync(source,link);expect(()=>preparePreservationInput({...settings,preservation:{...settings.preservation!,file:link}},job)).toThrow('supervisor-owned');
+});
+it('reads candidate programs as inert bytes and rejects filesystem links',()=>{
+ const dir=temp(),marker=path.join(dir,'executed');
+ fs.writeFileSync(path.join(dir,'malicious.mjs'),'require("fs").writeFileSync('+JSON.stringify(marker)+',"executed")');
+ expect(readGovernanceCandidate(dir).size).toBe(1);expect(fs.existsSync(marker)).toBe(false);
+ fs.symlinkSync('/etc/passwd',path.join(dir,'link'));expect(()=>readGovernanceCandidate(dir)).toThrow('links');
 });

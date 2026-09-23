@@ -6,6 +6,10 @@ case "$check" in typescript|tests|lean|proofs|governance|boundary|enforcement) ;
 mkdir /tmp/work
 tar -xf /input/candidate.tar -C /tmp/work --no-same-owner --no-same-permissions
 cd /tmp/work
+# Only trusted installed code reads private evidence; never compile candidate code here.
+if [ "$check" = governance ]; then
+  node /opt/trusted/dist/publication/governanceWorker.js /tmp/work /input/preservation.json "${VJS_PRESERVATION_DIGEST:?Missing protected evidence pin}"
+fi
 # A new dependency/kernel configuration requires a reviewed runtime image/release.
 for file in package.json package-lock.json lean/lakefile.toml lean/lake-manifest.json lean/lean-toolchain; do
   cmp "$file" "/opt/trusted/$file" >/dev/null
