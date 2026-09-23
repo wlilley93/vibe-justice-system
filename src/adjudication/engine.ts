@@ -7,7 +7,7 @@ import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from '.
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 7;
+export const ENGINE_VERSION = 8;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   const file=promptsFile('judge-first-instance');
   const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
@@ -23,6 +23,22 @@ export function branchAnswer(answer: Answer, threshold: number): string | null {
   if (answer.type === 'noul') return answer.noul >= threshold ? 'true' : answer.noul <= 1-threshold ? 'false' : null;
   const choice = answer.type === 'choice' ? answer.choice : Object.entries(answer.probabilities).sort((a,b) => b[1]-a[1])[0][0];
   return answer.probabilities[choice] >= threshold ? choice : null;
+}
+
+/** Confidence belongs to the selected route. Distinct labels may describe the
+ * same next step; merging them does not establish either individual finding. */
+export function routeAnswer(edges:Record<string,string>,answer:Answer,threshold:number):string|null {
+  const destinations=[...new Set(Object.values(edges))];
+  if(destinations.length===1)return destinations[0];
+  const probabilities=answer.type==='noul'?{true:answer.noul,false:1-answer.noul}:answer.probabilities;
+  const total=Object.values(probabilities).reduce((a,b)=>a+b,0),mass=new Map<string,number>();
+  for(const [label,value] of Object.entries(probabilities)){
+    const target=edges[label]??'@refer';mass.set(target,(mass.get(target)??0)+value);
+  }
+  // Never inflate a distribution whose rounded total is below one. Downscale
+  // totals above one so tolerated provider rounding cannot manufacture confidence.
+  const eligible=[...mass].filter(([,value])=>value/Math.max(1,total)>=threshold);
+  return eligible.length===1?eligible[0][0]:null;
 }
 
 export async function execute(packet: CasePacket, input: Procedure, client: DecisionClient, policy: Policy = DEFAULT_POLICY, remainingMs=policy.deadlineMs, initialRounds=0): Promise<DecisionTrace> {
@@ -49,13 +65,9 @@ export async function execute(packet: CasePacket, input: Procedure, client: Deci
       while (!current.startsWith('@') && answers.has(current)) {
         if (trace.path.includes(current)) return finish('@refer','Repeated control node');
         trace.path.push(current);
-        const node=nodes.get(current)!,value = branchAnswer(answers.get(current)!,procedure.threshold);
-        const destinations=[...new Set(Object.values(node.edges))];
-        // No routing fact is unresolved when every typed answer takes the same
-        // edge. Preserve the full fallible finding for dependent questions;
-        // mandatory contract findings still require their threshold below.
-        if (value === null && destinations.length!==1) return finish('@refer','Uncertain finding: '+current);
-        current = value===null?destinations[0]:node.edges[value] ?? '@refer';
+        const node=nodes.get(current)!,destination=routeAnswer(node.edges,answers.get(current)!,procedure.threshold);
+        if(destination===null)return finish('@refer','Uncertain finding: '+current);
+        current=destination;
       }
       if (current.startsWith('@')) {
         if (current.startsWith('@decide:')) {

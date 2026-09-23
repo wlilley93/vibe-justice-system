@@ -7,7 +7,7 @@ import path from 'node:path';
 import { setRoot } from '../src/paths.js';
 import { CasePacketSchema, DEFAULT_POLICY, hash, type Question, type Answer, type Procedure } from '../src/adjudication/types.js';
 import { seed, validateProcedure, validateRefinement } from '../src/adjudication/procedures.js';
-import { execute,binding } from '../src/adjudication/engine.js';
+import { execute,binding,routeAnswer } from '../src/adjudication/engine.js';
 import { validateAnswer, abortable, jevClient, isPinnedModel, type DecisionClient } from '../src/adjudication/jev.js';
 import { adjudicate,identify } from '../src/adjudication/coordinator.js';
 import { fileRuling,lookup } from '../src/court/store.js';
@@ -102,6 +102,37 @@ describe('adaptive graph',()=>{
     }};
     const result=await execute(packet(),p,uncertainFit);
     expect(result.outcome).toBe('@refer');expect(result.reason).toContain('Contract prerequisite absent or inconsistent: fit');
+  });
+  it('combines confidence only for equivalent routes, including evidence requests',async()=>{
+    const p=seed('completion'),ordinary=client();
+    const c:DecisionClient={model:ordinary.model,async ask(...args){
+      const r=await ordinary.ask(...args);
+      if(r.answers.match)r.answers.match={type:'choice',choice:'no',confidence:.48,probabilities:{yes:.06,no:.48,unknown:.46}};
+      return r;
+    }};
+    const broad=await execute(packet(),p,c),lazy=await execute(packet(),p,c,{...DEFAULT_POLICY,schedule:'lazy'});
+    expect(broad.outcome).toBe('@evidence');expect(lazy.outcome).toBe(broad.outcome);
+    expect((await replayTrace(broad,p)).matches).toBe(true);
+    expect(broad.entries.find(e=>e.node==='match')!.answer).toMatchObject({probabilities:{yes:.06,no:.48,unknown:.46}});
+    const answer={type:'choice' as const,choice:'yes',confidence:.5,probabilities:{yes:.5,no:.5}};
+    expect(routeAnswer({yes:'a',no:'b'},answer,.5)).toBeNull();
+    expect(routeAnswer({yes:'a',no:'a'},answer,1)).toBe('a');
+    expect(routeAnswer({yes:'a',no:'b',unknown:'a'},{type:'choice',choice:'yes',confidence:.5,probabilities:{yes:.5,no:.12,unknown:.4}},.9)).toBeNull();
+  });
+  it('calibrates grouped routes without relaxing mandatory finding thresholds',async()=>{
+    const p=seed('completion');p.threshold=.7;
+    p.nodes.find(n=>n.id==='fit')!.edges.yes='context';
+    p.nodes.push({...structuredClone(p.nodes.find(n=>n.id==='draft')!),id:'context',edges:{yes:'stage',no:'stage',unknown:'@refer'}});
+    const ordinary=client(),c:DecisionClient={model:ordinary.model,async ask(...args){
+      const r=await ordinary.ask(...args);
+      if(r.answers.context)r.answers.context={type:'choice',choice:'yes',confidence:.48,probabilities:{yes:.48,no:.46,unknown:.06}};
+      return r;
+    }};
+    const trace=await execute(packet(),p,c);
+    expect(trace.outcome).toBe('@decide:supported');
+    expect(outcomeAtThreshold({actual:'supported',trace},p,.9)).toBe('supported');
+    expect(outcomeAtThreshold({actual:'supported',trace},p,.95)).toBe('refer');
+    expect((await execute(packet(),{...p,threshold:.95},c)).outcome).toBe('@refer');
   });
   it('calibrates thresholds using actual routing gates rather than all active dependencies',async()=>{
     const p=seed('completion');p.threshold=.7;

@@ -1,5 +1,5 @@
 import {type Procedure,type DecisionTrace,hash} from './types.js';
-import {branchAnswer} from './engine.js';
+import {branchAnswer,routeAnswer} from './engine.js';
 import {CONTRACTS} from './procedures.js';
 
 /** Raising the threshold can only retain a recorded binding path or refer
@@ -16,10 +16,10 @@ export function outcomeAtThreshold(observed:{actual:string;trace?:DecisionTrace}
   const entry=trace.entries.find(e=>e.node===id);
   if(!trace.path.includes(id)||!entry||branchAnswer(entry.answer,threshold)!==value)return 'refer';
  }
- for(const id of trace.path){
+ for(const [index,id] of trace.path.entries()){
   const node=p.nodes.find(n=>n.id===id),entry=trace.entries.find(e=>e.node===id);
   if(!node||!entry)throw new Error('Incomplete development trace');
-  if(new Set(Object.values(node.edges)).size>1&&branchAnswer(entry.answer,threshold)===null)return 'refer';
+  if(routeAnswer(node.edges,entry.answer,threshold)!==(trace.path[index+1]??trace.outcome))return 'refer';
  }
  return observed.actual;
 }
