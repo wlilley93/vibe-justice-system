@@ -93,6 +93,40 @@ it('rejects runtime drift, changed corpus seeds and altered or reordered complet
  for(const row of [{...report.rows[0],baseId:'other'},{...report.rows[0],expected:'other'},{...report.rows[0],verifiedFiling:false}])
   expect(()=>validateEvaluationResume(id,manifest,{...report,rows:[row]},'frozen-runtime')).toThrow('prefix');
 });
+it('excludes nested diagnostic cases including planned and repeated observations from fresh holdouts',()=>{
+ const prior=root();setRoot(dir);
+ try{
+  const original=qualificationCorpus('scope',3,4,'nested-exposure');
+  const exposed=[...original.development,...original.holdout].map(c=>c.baseId);
+  const nested=path.join(dir,'.court/evaluations/diagnostics/experiment/repetition');
+  fs.mkdirSync(nested,{recursive:true});
+  fs.writeFileSync(path.join(nested,'report.json'),JSON.stringify({status:'pending',qualification:false,
+   cases:exposed.map(baseId=>({baseId})),rows:[{baseId:exposed[0]},{baseId:exposed[0]}]}));
+  expect(previouslyExposedBases()).toEqual([...new Set(exposed)].sort());
+  const next=qualificationCorpus('scope',3,4,'nested-exposure',previouslyExposedBases());
+  expect([...next.development,...next.holdout].some(c=>exposed.includes(c.baseId))).toBe(false);
+ }finally{setRoot(prior);}
+});
+it('rejects malformed nested exposure reports instead of silently reopening their cases',()=>{
+ const prior=root();setRoot(dir);
+ try{
+  const nested=path.join(dir,'.court/evaluations/diagnostics/experiment');fs.mkdirSync(nested,{recursive:true});
+  const file=path.join(nested,'report.json');
+  for(const value of [null,42,'']){
+   fs.writeFileSync(file,JSON.stringify({rows:[{baseId:value}]}));
+   expect(()=>previouslyExposedBases()).toThrow('Malformed diagnostic case identity');
+  }
+  fs.writeFileSync(file,'{');expect(()=>previouslyExposedBases()).toThrow();
+ }finally{setRoot(prior);}
+});
+it('does not follow diagnostic custody symlinks',()=>{
+ const prior=root();setRoot(dir);
+ try{
+  const nested=path.join(dir,'.court/evaluations/diagnostics/experiment');fs.mkdirSync(nested,{recursive:true});
+  fs.symlinkSync(nested,path.join(nested,'loop'));
+  expect(()=>previouslyExposedBases()).toThrow('symlink');
+ }finally{setRoot(prior);}
+});
 it('retains a failed sentinel as terminal evidence rather than making it retryable',()=>{
  const {manifest,report,id}=fixture();report.rows[0].actual='wrong';
  expect(validateEvaluationResume(id,manifest,report,'frozen-runtime').failedSentinel).toBe(report.rows[0].baseId);
