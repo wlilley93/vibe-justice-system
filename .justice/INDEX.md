@@ -8,3 +8,4 @@
 | [2026] VJS 9 | first-instance | model:2026-08-23-court-client-proof:predicate:meetsAuditRequirement | judgments/first-instance/009-model-2026-08-23-court-client-proof-predicate-me.md |
 | [2026] VJS 10 | first-instance | interpret:09dcf6bd | judgments/first-instance/010-interpret-09dcf6bd.md |
 | [2026] VJS 11 | first-instance | publication-recovery-private-projection-v1 | judgments/first-instance/011-publication-recovery-private-projection-v1.md |
+| [2026] VJS 13 | first-instance | publication-recovery-private-archived-media-v1 | judgments/first-instance/013-publication-recovery-private-archived-media-v1.md |

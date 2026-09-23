@@ -5,10 +5,10 @@ import type { Config, LLMProvider } from "../llm/provider.js";
 import { completeJson } from "../llm/json.js";
 import { renderPrompt } from "../prompts.js";
 import { justice } from "../paths.js";
-import {OPINION_WORD_LIMIT,OpinionLimitMessage,opinionWordCount,wordCount} from './opinion.js';
+import {OPINION_WORD_LIMIT,opinionRepairMessage,opinionWordCount,wordCount} from './opinion.js';
 
 const FIRuling = z.object({ ruling: z.string(), reasoning: z.string(), lawApplied: z.array(z.string()) })
-  .refine(v=>opinionWordCount(v)<=OPINION_WORD_LIMIT,OpinionLimitMessage);
+  .refine(v=>opinionWordCount(v)<=OPINION_WORD_LIMIT,v=>({message:opinionRepairMessage(v)}));
 export type FIRulingT = z.infer<typeof FIRuling>;
 
 export async function firstInstance(
@@ -26,7 +26,7 @@ export async function firstInstance(
 }
 
 const AppealOut = z.object({ upheld: z.boolean(), ruling: z.string(), reasoning: z.string() })
-  .refine(v=>opinionWordCount(v)<=OPINION_WORD_LIMIT,OpinionLimitMessage);
+  .refine(v=>opinionWordCount(v)<=OPINION_WORD_LIMIT,v=>({message:opinionRepairMessage(v)}));
 export type AppealOutT = z.infer<typeof AppealOut>;
 
 export async function appeal(

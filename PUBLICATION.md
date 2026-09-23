@@ -100,9 +100,12 @@ identifiers in six PDFs, including historical citations and operative text. Ther
 were no extraction failures or empty text pages. Eleven embedded images and five
 PNGs still require review. These findings block privacy clearance despite the clean
 tracked-text scan. The proposed treatment is byte-exact private custody with
-supplementary public notices, not rewritten historical law. The VJS request
-`publication-recovery-private-archived-media-v1` is pending after GLM judgment
-word-limit repair exhaustion; its unfiled draft grants no authority.
+supplementary public notices, not rewritten historical law. The initial VJS request remained pending after GLM word-limit repair exhaustion.
+After quantitative repair feedback, the unchanged packet produced verified
+[2026] VJS 13: private retention is permitted subject to a digest-bound public
+inventory, restricted-access navigation, explicitly non-authoritative notices,
+image/PNG review and independent checks. The Codex migration agent is the named
+custodian. No publication permit or waiver issues; the freeze remains.
 
 ## New protocol
 

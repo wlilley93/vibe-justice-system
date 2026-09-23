@@ -30,6 +30,9 @@ it('repairs an overlong first-instance opinion without silently truncating it',a
  expect(await firstInstance({complete},loadConfig(),'case',{key:'key',text:'Delivered?',facts:'Original evidence'},'context')).toEqual(short);
  expect(complete).toHaveBeenCalledTimes(2);expect(complete.mock.calls[1][0].user).toContain('at most 150 words');
  expect(complete.mock.calls[1][0].user).toContain('Original evidence');
+ expect(complete.mock.calls[1][0].user).toContain('156 words (ruling 5, reasoning 151)');
+ expect(complete.mock.calls[1][0].user).toContain('exceeding the limit by 6');
+ expect(complete.mock.calls[1][0].user).toContain('60 words for the ruling and 40 for the reasoning');
 });
 it('rejects persistent overlong model output after the configured repair allowance',async()=>{
  const complete=vi.fn(async()=>JSON.stringify({...short,reasoning:words(151)}));
