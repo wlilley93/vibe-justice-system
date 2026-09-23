@@ -1,6 +1,7 @@
 // §11.4: PrecedentStore over .justice/. From M11, ordinal allocation and standing
 // go through the kernel book (§21.6); pre-M11 max+1 scan retained as interim.
 import fs from "node:fs";
+import {resolveProjectionKey,projectionKeyAliases} from '../publication/projectionRuntime.js';
 import path from "node:path";
 import { justice } from "../paths.js";
 import { assertRecordReadable, filingTransaction } from './transaction.js';
@@ -45,8 +46,18 @@ export function parseIndex(source:string):Ruling[] {
   return rows;
 }
 
+export function courtKeyAliases(questionKey:string):string[] {
+  return projectionKeyAliases(questionKey,readIndex().map(r=>r.questionKey));
+}
+
+export function canonicalCourtKey(questionKey:string):string {
+  return resolveProjectionKey(questionKey,readIndex().map(r=>r.questionKey));
+}
+
 export function lookup(questionKey: string): Ruling | null {
-  const rows = readIndex().filter(r => r.questionKey === questionKey);
+  const index=readIndex();
+  const canonical=resolveProjectionKey(questionKey,index.map(r=>r.questionKey));
+  const rows = index.filter(r => r.questionKey === canonical);
   for (const r of rows.reverse()) {
     const j = readJudgment(r.file);
     if (j && j.status.startsWith("standing")) return { ...r, ...j };
@@ -109,6 +120,7 @@ export async function fileRuling(
   alloc: Allocator, court: "first-instance" | "appeals-court" | "supreme-court",
   questionKey: string, caseId: string, input: FileRulingInput
 ): Promise<Ruling> {
+  questionKey=canonicalCourtKey(questionKey);
   if (!questionKey || /[\r\n|"\\]/.test(questionKey)) throw new Error('Question key contains record delimiters');
   if (/[\r\n]/.test(caseId)) throw new Error('Invalid matter identifier');
   assertOpinionLength(input);

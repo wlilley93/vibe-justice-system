@@ -1,21 +1,16 @@
+import {projectionDocumentsFixture as fixture,provisionProjection} from './helpers/projection.js';
 import {it,expect} from 'vitest';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {courtFromDocuments,projectCourtDocumentKeys} from '../src/publication/projectionDocuments.js';
 import {createProjectionIdentity,projectionKeyResolver} from '../src/publication/projectionIdentity.js';
 import {lookup} from '../src/court/store.js';import {root,setRoot} from '../src/paths.js';
-function fixture(){
- const input={question:'Question',facts:'Facts\n## Ruling\nparty-injected heading',ruling:'Actual holding',reasoning:'Court reasons',lawApplied:['genesis'],execution:{verified:true}};
- const judgment=(ordinal:number,status:string)=>'---\ncitation: "[2026] TST '+ordinal+'"\ncourt: first-instance\nquestionKey: "private:original"\ncaseId: matter\ndate: 2026-09-23\nstatus: '+status+'\npayload: '+Buffer.from(JSON.stringify(input)).toString('base64')+'\n---\n## Question\n'+input.question+'\n\n## Facts\n'+input.facts+'\n\n## Ruling\n'+input.ruling+'\n\n## Reasoning\n'+input.reasoning+'\n\n## Law applied\n- genesis\n';
- return {'.justice/INDEX.md':'# Citator\n\n| Citation | Court | Question key | File |\n|---|---|---|---|\n| [2026] TST 1 | first-instance | private:original | judgments/first-instance/1.md |\n| [2026] TST 2 | first-instance | private:original | judgments/first-instance/2.md |\n',
- '.justice/judgments/first-instance/1.md':judgment(1,'overturned:[2026] TST 2'),'.justice/judgments/first-instance/2.md':judgment(2,'standing'),'.justice/book.json':'[]','law/genesis.md':'Original genesis'};
-}
-it('projects actual documents and preserves the live lookup result through a validated identity',()=>{
+it('projects actual documents and preserves the live lookup result through a validated identity',async()=>{
  const source=fixture(),before=structuredClone(source),court=courtFromDocuments(source),identity=createProjectionIdentity(court.rulings.map(r=>r.questionKey));
  const candidate=projectCourtDocumentKeys(source,identity),after=courtFromDocuments(candidate);
  expect(source).toEqual(before);expect(after.rulings[1].ruling).toBe('Actual holding');expect(after.rulings[1].facts).toContain('party-injected heading');
  const resolver=projectionKeyResolver(court.rulings.map(r=>r.questionKey),after.rulings.map(r=>r.questionKey),identity);
  const prior=root(),directory=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-projected-court-'));
- try{for(const [name,text]of Object.entries(candidate)){const target=path.join(directory,name);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,text);}setRoot(directory);
+ try{setRoot(directory);await provisionProjection(directory,source,candidate,identity);
  expect(lookup(resolver.resolve('private:original')!)?.citation).toBe('[2026] TST 2');
  expect(lookup(resolver.resolve('private:original')!)?.ruling).toBe('Actual holding');
  }finally{setRoot(prior);fs.rmSync(directory,{recursive:true,force:true});}

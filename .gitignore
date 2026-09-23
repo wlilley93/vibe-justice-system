@@ -37,3 +37,6 @@ archive/v2/dot-vjs-runtime/
 
 # Byte-exact private source custody for public-record projection
 .court/original-archives/
+
+# Private exact-key identity maps and original inventory bindings
+.court/projection/

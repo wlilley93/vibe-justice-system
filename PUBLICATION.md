@@ -68,6 +68,14 @@ inconsistencies. A replay against the preserved source snapshot carried all six
 indexed judgments and twelve book entries through the invariant checks. This is
 not privacy clearance: filenames and other record text are still unchanged.
 
+`src/publication/projectionRuntime.ts` resolves original keys using the committed
+`.justice/projection.json` pins and protected `.court/projection/` identity artifact
+and original archive. All public labels need preimages before any lookup. Missing
+or changed custody fails closed. Original and opaque keys share filing identities;
+structured adjudication also checks reservations stored under either spelling.
+The live jurisdiction has no projection marker: this remains tested integration,
+not an installed migration. Provisioning must preserve historical reservations.
+
 These are migration components, not a migrated court:
 complete projected document validation, Lean replay and protected service integration
 remain unfinished.

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { R, justice } from '../paths.js';
 import { readBook, genesisDigest } from '../kernel/book.js';
 import { kernelAllocator } from '../kernel/bridge.js';
-import { lookup, readIndex, readJudgment, fileRuling, type Ruling, type FileRulingInput } from '../court/store.js';
+import { courtKeyAliases, lookup, readIndex, readJudgment, fileRuling, type Ruling, type FileRulingInput } from '../court/store.js';
 import { atomicJson } from '../court/transaction.js';
 import { firstInstance } from '../court/bench.js';
 import { getProvider, loadConfig, type Config } from '../llm/provider.js';
@@ -52,16 +52,19 @@ export interface CoordinatorDeps {
 
 export async function adjudicate(input:unknown,explicitKey?:string,deps:CoordinatorDeps={},legacy=false):Promise<AdjudicationResult>{
   const started=performance.now(), packet=CasePacketSchema.parse(input);
+  const keyAliases=explicitKey?courtKeyAliases(explicitKey):[];
+  if(explicitKey)explicitKey=keyAliases[0];
   // Reserve structured explicit keys before model calls, including pending cases.
   const reservationFile=explicitKey?R('.court','case-keys',hash(explicitKey)+'.json'):undefined;
-  const hasReservation=!!reservationFile&&fs.existsSync(reservationFile);
+  const reservations=keyAliases.map(key=>({key,file:R('.court','case-keys',hash(key)+'.json')})).filter(r=>fs.existsSync(r.file));
+  const hasReservation=reservations.length>0;
   const standing=explicitKey?lookup(explicitKey):null;
   // Unbound historical hits retain the old exact-key contract.
   if(standing&&!standing.execution?.packetHash&&!hasReservation)return {status:'resolved',method:'precedent',verified:true,key:explicitKey!,ruling:standing,trace:standing.execution?.trace};
   const identity=identify(packet), key=explicitKey??identity.key;
-  if(hasReservation){
-    const reserved=JSON.parse(fs.readFileSync(reservationFile!,'utf8'));
-    if(reserved?.version!==1||reserved.key!==explicitKey||reserved.packetHash!==identity.packetHash)
+  for(const reservation of reservations){
+    const reserved=JSON.parse(fs.readFileSync(reservation.file,'utf8'));
+    if(reserved?.version!==1||reserved.key!==reservation.key||reserved.packetHash!==identity.packetHash)
       throw new Error('Question key already addresses a different structured record; use a distinct key or appeal');
   }
   const found=standing??lookup(key);
