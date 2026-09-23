@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
 import {R,root} from '../paths.js';
+import type {BookEntry} from '../kernel/book.js';
 import {readBook,genesisDigest} from '../kernel/book.js';
 import {digestOf,REQUIRED_CHECKS,UpdateSchema,type Update} from './permit.js';
 
@@ -28,13 +29,22 @@ function protectedJson(relative:string){
  * human author: custody and initial adoption remain provisioning trust anchors.
  * Lean replay of the same ledger remains mandatory before any receipt is signed. */
 export function verifyPublicationAuthority(update:Update,expectedDigest?:string){
+ return verifyPublicationAuthorityRecords(update,expectedDigest,{grant:protectedJson('.justice/publication-authority.json'),
+ adoption:protectedJson('.court/publication-adoption.json'),book:readBook(),genesis:genesisDigest()});
+}
+
+/** Same adopted-competence checks over protected data, without changing process
+ * jurisdiction or importing candidate code. Pins and adoption custody are
+ * supervisor trust anchors; this is not authentication of an adopting person. */
+export function verifyPublicationAuthorityRecords(update:Pick<Update,'repository'|'refName'>,expectedDigest:string|undefined,
+ records:{grant:unknown;adoption:unknown;book:BookEntry[];genesis:string}){
  if(!expectedDigest)throw new Error('Adopted publication authority is not pinned');
- const grant=PublicationAuthoritySchema.parse(protectedJson('.justice/publication-authority.json'));
- if(digestOf(grant)!==expectedDigest||grant.genesis!==genesisDigest())throw new Error('Publication authority drift');
- const adoption=protectedJson('.court/publication-adoption.json');
+ const grant=PublicationAuthoritySchema.parse(records.grant);
+ if(digestOf(grant)!==expectedDigest||grant.genesis!==records.genesis)throw new Error('Publication authority drift');
+ const adoption=records.adoption;
  if(digestOf(adoption)!==grant.adoptionDigest)throw new Error('Publication adoption evidence drift');
  if(grant.repository!==update.repository||!grant.refs.includes(update.refName))throw new Error('Publication outside adopted competence');
- const book=readBook(),same=(c:{year:number;ordinal:number})=>c.year===grant.citation.year&&c.ordinal===grant.citation.ordinal;
+ const book=records.book,same=(c:{year:number;ordinal:number})=>c.year===grant.citation.year&&c.ordinal===grant.citation.ordinal;
  const entries=book.filter(same),entry=entries[0];
  if(entries.length!==1||entry.kind!=='statute'||digestOf(entry)!==grant.instrumentDigest||book.some(e=>e.supersedes&&same(e.supersedes)))throw new Error('Publication grant absent, changed or superseded');
  const genesis=book.filter(e=>e.kind==='charter'&&e.ordinal===1&&e.authority.type==='sovereign');

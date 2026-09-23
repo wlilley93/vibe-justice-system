@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {verifyPublicationAuthorityRecords} from './authority.js';
+import {UpdateSchema} from './permit.js';
 import {hash} from '../adjudication/types.js';
 import {validateOriginalArchive} from './projectionArchive.js';
 import {ProjectionPrivateSchema,ProjectionMarkerSchema} from './projectionRuntime.js';
@@ -8,7 +10,7 @@ import {MediaSelectionSchema,validateMediaDisposition} from './mediaCustody.js';
 import {verifyHistoricalAuthorityPreservation} from './historicalAuthority.js';
 import type {OpinionSelection} from './opinionCustody.js';
 const Digest=z.string().regex(/^[a-f0-9]{64}$/);
-export const PreservationEvidenceSchema=z.object({version:z.literal(1),archive:z.unknown(),archiveDigest:Digest,
+export const PreservationEvidenceSchema=z.object({version:z.literal(2),authority:z.object({digest:Digest,adoption:z.unknown(),repository:UpdateSchema.shape.repository,refName:UpdateSchema.shape.refName}).strict(),archive:z.unknown(),archiveDigest:Digest,
  projection:ProjectionPrivateSchema,mediaSelection:MediaSelectionSchema,sourceHtml:z.string(),
  opinionSelection:z.unknown()}).strict();
 const decode=(b:Uint8Array)=>new TextDecoder('utf-8',{fatal:true}).decode(b);
@@ -29,9 +31,15 @@ export function verifyPublicationPreservation(input:unknown,expectedDigest:strin
  const candidate=Object.fromEntries([...files].filter(([p])=>courtPath(p)).map(([p,b])=>[p,decode(b)]));
  const before=courtFromDocuments(original),after=courtFromDocuments(candidate);
  validateProjectedCourt(before,after,evidence.projection.identity,evidence.projection.presentation);
+ const sourceGrant=archive.files.find(f=>f.path==='.justice/publication-authority.json');
+ if(!sourceGrant)throw new Error('Original adopted grant missing');
+ const publicGrant=read('.justice/publication-authority.json');
+ if(publicGrant!==decode(Buffer.from(sourceGrant.base64,'base64')))throw new Error('Public adopted grant changed');
+ const adopted=verifyPublicationAuthorityRecords(evidence.authority,evidence.authority.digest,{
+ grant:JSON.parse(publicGrant),adoption:evidence.authority.adoption,book:after.book,genesis:after.genesisDigest});
  validateMediaDisposition(JSON.parse(read('archive/v1/custody-inventory.json')),evidence.mediaSelection,archive,evidence.projection.inventory,evidence.archiveDigest,evidence.sourceHtml,files);
  const historical=verifyHistoricalAuthorityPreservation(archive,evidence.projection.inventory,evidence.archiveDigest,files,{
  selection:evidence.opinionSelection as OpinionSelection,manifest:JSON.parse(read('archive/v2/custody/inventory.json'))});
  return {kind:'publication-preservation-evidence' as const,evidenceDigest:expectedDigest,sourceCommit:archive.sourceCommit,
- courtRecords:before.rulings.length,historical,assentCertified:false as const,publicationAuthorized:false as const};
+ courtRecords:before.rulings.length,adoptedAuthorityDigest:evidence.authority.digest,authorityScope:{repository:adopted.repository,refName:evidence.authority.refName},historical,assentCertified:false as const,publicationAuthorized:false as const};
 }
