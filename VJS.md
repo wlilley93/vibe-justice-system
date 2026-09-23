@@ -189,9 +189,17 @@ cannot authorize the new representation. It is not enabled by default and has no
 live performance or accuracy qualification yet. Benchmarks use the same chosen
 representation as production referrals; their baseline leg has no Jev trace.
 
-This repository now opts into both pinned Opus 4.8 refusal fallback and shared-state
-referral context for fresh evaluation. Neither setting constitutes qualification;
-the three seeded families remain inactive until every gate passes.
+The optional `shared-authority-v2` value additionally replaces exact repeated
+governing text and court-supplied authority facts with explicit references. Its
+decoder restores the complete context, including the original shared-state trace,
+and verifies the context digest. Contrary evidence and source roles are preserved.
+Small contexts that would grow retain their original representation. This policy
+requires fresh qualification; payload reduction alone proves no latency benefit.
+
+This repository uses the Codex server with `zai/glm-5.3-flash` and shared-authority
+referral context for fresh evaluation. The older Claude refusal-fallback option described
+above is not the active baseline. No provider or encoding selection constitutes
+qualification; the three seeded families remain inactive until every gate passes.
 
 The current rollout uses `jev.mode: "shadow"` while the quantitative qualification
 population is checked against broader deployment applicability. A registered passing

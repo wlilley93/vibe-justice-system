@@ -1,5 +1,6 @@
 import {outcomeAtThreshold} from './development.js';
 import {referralTrace} from './traceContext.js';
+import {referralContext} from './referralContext.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -81,7 +82,7 @@ export async function benchmarkCase(test:ReferenceCase,p:Procedure,client:Decisi
   const prepare=()=>{const id=identify(test.packet);return {id,key:'evaluation:'+id.packetHash};};
   const fullBench=async(key:string,trace?:DecisionTrace)=>{
     const ctx=authorityContext(test.packet);
-    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},JSON.stringify({authority:ctx,trace:referralTrace(trace,policy)}));
+    const out=await firstInstance(traditionalProvider,cfg,'evaluation',{key,text:test.packet.question,facts:JSON.stringify(test.packet)},JSON.stringify(referralContext({authority:ctx,trace:referralTrace(trace,policy)},policy)));
     return {question:test.packet.question,facts:'Synthetic evaluation record.',...out} as FileRulingInput;
   };
   let actual='refer';

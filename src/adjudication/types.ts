@@ -46,7 +46,7 @@ export type Procedure = z.infer<typeof ProcedureSchema>;
 export const PolicySchema = z.object({ maxRounds: z.number().int().positive().default(6), deadlineMs: z.number().int().positive().default(10000),
   concurrency: z.number().int().min(1).max(4).default(4), maxRequestBytes: z.number().int().min(1024).max(60000).default(30000),
   schedule: z.enum(['broad', 'lazy']).default('broad'),
-  referralTraceEncoding: z.literal('shared-state-v1').optional(),
+  referralTraceEncoding: z.enum(['shared-state-v1','shared-authority-v2']).optional(),
 }).strict();
 export type Policy = z.infer<typeof PolicySchema>;
 export const DEFAULT_POLICY = PolicySchema.parse({});

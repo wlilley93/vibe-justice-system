@@ -36,5 +36,5 @@ export function expandTrace(input:unknown):DecisionTrace {
 /** Omission is deliberate: legacy policies retain their exact prompt and binding.
  * Opting in changes the Policy hash and therefore requires fresh qualification. */
 export function referralTrace(trace:DecisionTrace|undefined,policy?:Policy){
- return trace&&policy?.referralTraceEncoding==='shared-state-v1'?compactTrace(trace):trace;
+ return trace&&policy?.referralTraceEncoding?compactTrace(trace):trace;
 }

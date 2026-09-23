@@ -13,7 +13,7 @@
       "concurrency": 4,
       "maxRequestBytes": 30000,
       "schedule": "broad",
-      "referralTraceEncoding": "shared-state-v1"
+      "referralTraceEncoding": "shared-authority-v2"
     }
   },
   "codex": {

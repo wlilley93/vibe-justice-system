@@ -239,6 +239,21 @@ describe('court coordinator',()=>{
     expect(original.encoding).toBeUndefined();expect(expandTrace(context.jev.trace)).toEqual(original);
     expect(original.entries.some((entry:any)=>!entry.active)).toBe(true);
   });
+  it('supplies exactly reconstructable authority and trace context to the real referral path',async()=>{
+    const {expandReferralContext}=await import('../src/adjudication/referralContext.js');
+    const {expandTrace}=await import('../src/adjudication/traceContext.js');
+    fs.writeFileSync(path.join(root,'.justice/SPEC-LAW.md'),'Complete governing text. '.repeat(300));
+    const cfg=jevConfig();cfg.jev.policy={...cfg.jev.policy,referralTraceEncoding:'shared-authority-v2'};
+    const p=packet();p.authorityRefs=['SPEC-LAW'];
+    const result=await adjudicate(p,'authority-fallback',{config:cfg,client:client({fit:'unknown'}),traditional,file:stubFile,active:()=>seed('completion')});
+    expect((result as any).method).toBe('traditional');expect(traditional).toHaveBeenCalledTimes(1);
+    const encoded=JSON.parse(traditional.mock.calls[0][2]);expect(encoded.encoding).toBe('shared-authority-v2');
+    const restored=expandReferralContext(encoded);
+    expect(restored.authority).toEqual(identify(p).authority);
+    const original=JSON.parse(fs.readFileSync(path.join(root,'.court/traces',(result as any).trace+'.json'),'utf8'));
+    expect(expandTrace((restored.jev as any).trace)).toEqual(original);
+    expect(traditional.mock.calls[0][0]).toEqual(p);
+  });
   it('allows one evidence resubmission then opens first instance',async()=>{
     const p=packet();p.evidence=[];
     const deps={config:jevConfig(),client:client(),traditional,file:stubFile,active:()=>seed('completion')};
@@ -376,9 +391,11 @@ describe('qualification and registry',()=>{
   it('requires fresh qualification for shared-state referral encoding',()=>{
     const p=seed('completion'),report=reportFor(p);
     expect(activateSplit(p,DEFAULT_POLICY,'jev-1.13.0',splitReportFor(p),fixtureRuntime).qualified).toBe(true);
-    const compactPolicy={...DEFAULT_POLICY,referralTraceEncoding:'shared-state-v1' as const};
-    expect(activeProcedure('completion',compactPolicy,'jev-1.13.0','fixture-baseline-1')).toBeNull();
-    expect(assessReport(report,p,compactPolicy,'jev-1.13.0').qualified).toBe(false);
+    for(const encoding of ['shared-state-v1','shared-authority-v2'] as const){
+      const compactPolicy={...DEFAULT_POLICY,referralTraceEncoding:encoding};
+      expect(activeProcedure('completion',compactPolicy,'jev-1.13.0','fixture-baseline-1')).toBeNull();
+      expect(assessReport(report,p,compactPolicy,'jev-1.13.0').qualified).toBe(false);
+    }
     expect(activeProcedure('completion',DEFAULT_POLICY,'jev-1.13.0','fixture-baseline-1')).toEqual(p);
   });
   it('rejects leakage, duplicate packets, forged sentinel sets and version drift',()=>{
