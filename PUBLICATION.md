@@ -495,6 +495,13 @@ fields nor exclusion from the loader alone establishes an exemption or invalidit
 The standing verification-duty interpretation still needs to be applied to these
 record classes before substantive clearance (record/0132.md).
 
+Verified **[2026] VJS 16** resolves the narrower loader-membership issue: inclusion
+or exclusion is a diagnostic and by itself establishes neither legal force nor
+exemption from VJS 15's assent-verification duty. No individual historical record
+was decided and no publication permission issued. The earlier compound
+classification submission remains pending after bounded opinion-length failures;
+its drafts are not authority. The substantive checker remains uncommissioned.
+
 ## Reviewed archive installation guard
 
 Protected release `fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a` contains the
