@@ -239,7 +239,7 @@ Do not assume a particular port: inspect the running installation.
 Each completion uses a fresh ephemeral thread and an empty temporary working
 directory. The adapter requests disabled tools, MCP servers, hooks, skills and
 memory, no environment access, read-only sandboxing and no approvals. It rejects
-inherited instruction sources, unexpected tool items, approval requests, model
+unpinned instruction sources, unexpected tool items, approval requests, model
 reroutes, missing final answers, disconnections and timeouts. Such failures follow
 the normal pending-case path; there is no automatic fallback to Claude.
 
@@ -250,10 +250,20 @@ are server-reported identities, not independent attestation of a proxy's upstrea
 weights. A proxy must preserve immutable model routing before live qualification
 can establish a reproducible baseline. API keys remain in the server's configuration.
 
-The adapter is currently **not enabled in the repository configuration**. The live
-server tested during implementation inherited global `AGENTS.md`, so the isolation
-check refused to submit a model turn. A compatible server must pass this check
-before switching providers. Do not remove global instructions or restart shared
-services merely to bypass the check. Provider changes require fresh qualification;
-old Claude workflow checkpoints must be preserved separately and never mixed into
-a Codex timing sample. See the [app-server protocol](https://learn.chatgpt.com/docs/app-server).
+The checked-in default configuration and interrupted Claude workflow remain frozen.
+The live GLM smoke test passed using the private runtime configuration
+`.court/runtime/codex-glm.config.json` in the implementation checkout; use
+`VJS_CONFIG=./.court/runtime/codex-glm.config.json node dist/cli.js ...` there.
+The portable `vjs.codex.config.json` template assumes no inherited instructions.
+For a server with reviewed global instructions, `codex.instructionPins` supplies
+an explicit array of `{path, sha256}` pins in a **private** configuration. The
+adapter requires exactly those instruction sources, verifies their bytes before
+and after thread creation and before accepting output, and records the digests in
+baseline identity. It never accepts source names or pins from a case packet.
+Unknown or changed instruction files fail closed. Do not remove global instructions
+or restart shared services to bypass this check.
+
+Provider changes require fresh qualification; old Claude workflow checkpoints must
+be preserved separately and never mixed into a Codex timing sample. A successful
+connection test is not Jev qualification. See the
+[app-server protocol](https://learn.chatgpt.com/docs/app-server).

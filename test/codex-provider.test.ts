@@ -1,4 +1,8 @@
 import {describe,it,expect} from 'vitest';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {PassThrough} from 'node:stream';
 import {EventEmitter} from 'node:events';
 import type {ChildProcessWithoutNullStreams} from 'node:child_process';
@@ -6,8 +10,8 @@ import {codexServerProvider,type Connect} from '../src/llm/codexServer.js';
 import {baselineIdentity,pinnedBaseline} from '../src/adjudication/baseline.js';
 import {getProvider,type Config} from '../src/llm/provider.js';
 
-type Scenario='ok'|'drift'|'unsafe'|'instructions'|'tool'|'request'|'timeout'|'disconnect'|'malformed'|'failed'|'rerouted'|'empty'|'rpc-error';
-function fixture(scenario:Scenario='ok'){
+type Scenario='ok'|'legacy-phase'|'drift'|'unsafe'|'instructions'|'tool'|'request'|'timeout'|'disconnect'|'malformed'|'failed'|'rerouted'|'empty'|'rpc-error';
+function fixture(scenario:Scenario='ok',source='/secret/AGENTS.md'){
  const requests:any[]=[],children:any[]=[];
  const connect:Connect=(exe,args)=>{
   const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill(){this.emit('exit');return true;}});
@@ -19,7 +23,7 @@ function fixture(scenario:Scenario='ok'){
     const r=JSON.parse(buffer.slice(0,n));buffer=buffer.slice(n+1);requests.push(r);
     if(r.method==='initialize')emit({id:r.id,result:{userAgent:'codex/1.2.3'}});
     if(r.method==='config/read')emit({id:r.id,result:{config:{mcp_servers:{private_tools:{enabled:true}}}}});
-    if(r.method==='thread/start')emit({id:r.id,result:{thread:{id:'court'},model:scenario==='drift'?'other':'model-1',modelProvider:'local',approvalPolicy:'never',sandbox:{type:scenario==='unsafe'?'dangerFullAccess':'readOnly',networkAccess:false},instructionSources:scenario==='instructions'?['/secret/AGENTS.md']:[]}});
+    if(r.method==='thread/start')emit({id:r.id,result:{thread:{id:'court'},model:scenario==='drift'?'other':'model-1',modelProvider:'local',approvalPolicy:'never',sandbox:{type:scenario==='unsafe'?'dangerFullAccess':'readOnly',networkAccess:false},instructionSources:scenario==='instructions'?[source]:[]}});
     if(r.method==='turn/start'){
      if(scenario==='rpc-error'){emit({id:r.id,error:{message:'PRIVATE'}});continue;}
      emit({id:r.id,result:{turn:{id:'turn'}}});
@@ -34,7 +38,7 @@ function fixture(scenario:Scenario='ok'){
       emit({method:'item/completed',params:{threadId:'other',turnId:'turn',item:{type:'agentMessage',id:'foreign',phase:'final_answer',text:'wrong'}}});
       emit({method:'item/completed',params:{...base,item:{type:'agentMessage',id:'comment',phase:'commentary',text:'not final'}}});
       if(scenario==='tool')emit({method:'item/started',params:{...base,item:{type:'commandExecution',id:'cmd'}}});
-      if(scenario!=='empty')emit({method:'item/completed',params:{...base,item:{type:'agentMessage',id:'final',phase:'final_answer',text:'{"ok":true}'}}});
+      if(scenario!=='empty')emit({method:'item/completed',params:{...base,item:{type:'agentMessage',id:'final',phase:scenario==='legacy-phase'?null:'final_answer',text:'{"ok":true}'}}});
       emit({method:'turn/completed',params:{threadId:'court',turn:{id:'turn',status:scenario==='failed'?'failed':'completed',error:null}}});
      });
     }
@@ -68,11 +72,28 @@ describe('Codex attach-only bench',()=>{
    expect(p.identity?.observedModels).toEqual([]);
    if(['drift','unsafe','instructions'].includes(scenario))expect(f.requests.some(r=>r.method==='turn/start')).toBe(false);
   });
+ it('accepts a single completed unphased final from older servers',async()=>{
+  const p=codexServerProvider('model-1',{modelProvider:'local'},fixture('legacy-phase').connect);
+  await expect(p.complete(req)).resolves.toBe('{"ok":true}');
+ });
  it('rejects server/route changes during pinned qualification',async()=>{
   const p=codexServerProvider('model-1',{modelProvider:'local'},fixture().connect);
   await p.complete(req);
   const frozen=baselineIdentity(p,'model-1');frozen.codex!.server='different';
   await expect(pinnedBaseline(p,frozen).complete(req)).rejects.toThrow('drift');
+ });
+ it('accepts only explicitly pinned trusted instruction content and binds it to qualification',async()=>{
+  const dir=mkdtempSync(path.join(tmpdir(),'vjs-pin-test-')),file=path.join(dir,'AGENTS.md');
+  try{
+   writeFileSync(file,'Trusted machine context');
+   const sha256=createHash('sha256').update('Trusted machine context').digest('hex');
+   const p=codexServerProvider('model-1',{modelProvider:'local',instructionPins:[{path:file,sha256}]},fixture('instructions',file).connect);
+   await expect(p.complete(req)).resolves.toBe('{"ok":true}');
+   expect(baselineIdentity(p,'model-1').codex?.instructionDigests).toEqual([sha256]);
+   writeFileSync(file,'Changed context');
+   await expect(p.complete(req)).rejects.toThrow('instruction changed');
+   expect(p.identity?.observedModels).toEqual([]);
+  }finally{rmSync(dir,{recursive:true,force:true});}
  });
  it('never falls back to Claude on invalid Codex config',async()=>{
   await expect(getProvider({provider:'codex',model:'model-1',codex:{modelProvider:'local'},traditionalFallbackModel:'claude-opus-5'} as Config)).rejects.toThrow('fallback');

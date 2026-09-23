@@ -6,7 +6,7 @@ import { binding } from './engine.js';
 import { isPinnedModel } from './jev.js';
 import { sentinelCases, sentinelIds } from './corpus.js';
 
-export const BaselineIdentitySchema=z.object({provider:z.enum(['cli','api','codex']),requestedModel:z.string().min(1),observedModels:z.array(z.string().min(1)).nonempty(),fallbackModel:FallbackModelSchema.optional(),codex:z.object({modelProvider:z.string().min(1),server:z.string().min(1),effort:z.enum(['low','medium','high'])}).strict().optional()}).strict()
+export const BaselineIdentitySchema=z.object({provider:z.enum(['cli','api','codex']),requestedModel:z.string().min(1),observedModels:z.array(z.string().min(1)).nonempty(),fallbackModel:FallbackModelSchema.optional(),codex:z.object({modelProvider:z.string().min(1),server:z.string().min(1),effort:z.enum(['low','medium','high']),instructionDigests:z.array(z.string().regex(/^[a-f0-9]{64}$/))}).strict().optional()}).strict()
   .refine(b=>(b.provider==='codex')===(b.codex!==undefined),'Codex baseline requires server route identity')
   .refine(b=>b.provider!=='codex'||(b.observedModels.length===1&&b.observedModels[0]===b.requestedModel),'Codex baseline cannot substitute a model')
   .refine(b=>b.observedModels.includes(b.requestedModel)&&new Set(b.observedModels).size===b.observedModels.length,'Baseline must report the explicitly requested model')

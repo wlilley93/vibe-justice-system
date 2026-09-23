@@ -2,7 +2,8 @@
 import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {z} from 'zod';
@@ -12,9 +13,10 @@ import type {ProviderIdentity} from './modelIdentity.js';
 export const CodexConfigSchema=z.object({
   executable:z.string().min(1).default('codex'), socket:z.string().min(1).optional(),
   endpoint:z.string().url().refine(v=>{const u=new URL(v);return u.protocol==='ws:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)&&!u.username&&!u.password&&!u.search&&!u.hash;},'Codex endpoint must be a credential-free loopback WebSocket').optional(),
+  instructionPins:z.array(z.object({path:z.string().refine(path.isAbsolute,'Instruction path must be absolute'),sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict()).default([]),
   modelProvider:z.string().min(1), timeoutMs:z.number().int().min(100).max(300000).default(120000),
   effort:z.enum(['low','medium','high']).default('medium'),
-}).strict().refine(v=>!(v.socket&&v.endpoint),'Choose one Codex transport');
+}).strict().refine(v=>!(v.socket&&v.endpoint),'Choose one Codex transport').refine(v=>new Set(v.instructionPins.map(pin=>pin.path)).size===v.instructionPins.length,'Duplicate instruction pins');
 export type CodexConfig=z.input<typeof CodexConfigSchema>;
 type Message={id?:number|string;method?:string;params?:any;result?:any;error?:unknown};
 export type Connect=(executable:string,args:string[])=>ChildProcessWithoutNullStreams;
@@ -36,6 +38,7 @@ function websocketConnection(endpoint:string):ChildProcessWithoutNullStreams {
 export function codexServerProvider(model:string,options:CodexConfig,connect?:Connect):LLMProvider {
   const cfg=CodexConfigSchema.parse(options);
   if(!model.trim())throw new Error('Codex requires an explicit model');
+  const verifyInstructions=()=>{for(const pin of cfg.instructionPins){if(createHash('sha256').update(readFileSync(pin.path)).digest('hex')!==pin.sha256)throw new Error('Codex trusted instruction changed');}};
   const identity:ProviderIdentity={provider:'codex',requestedModel:model,observedModels:[]};
   return {identity,async complete(req){
     identity.observedModels=[];delete identity.finalModel;delete identity.codex;
@@ -102,6 +105,7 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
         if(!/^[a-zA-Z0-9_-]+$/.test(name))throw new Error('Unsupported Codex MCP configuration key');
         overrides[`mcp_servers.${name}.enabled`]=false;
       }
+      verifyInstructions();
       const started=await rpc('thread/start',{
         model,modelProvider:cfg.modelProvider,allowProviderModelFallback:false,
         cwd,runtimeWorkspaceRoots:[],ephemeral:true,environments:[],dynamicTools:[],selectedCapabilityRoots:[],
@@ -112,7 +116,9 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
       if(typeof threadId!=='string'||!threadId)throw new Error('Missing Codex thread identity');
       if(started.model!==model||started.modelProvider!==cfg.modelProvider)throw new Error('Codex model route drift');
       if(started.approvalPolicy!=='never'||started.sandbox?.type!=='readOnly'||started.sandbox.networkAccess!==false||
-        !Array.isArray(started.instructionSources)||started.instructionSources.length!==0)throw new Error(`Codex court isolation not established (approval=${started.approvalPolicy}, sandbox=${started.sandbox?.type}, network=${started.sandbox?.networkAccess}, instructionSources=${Array.isArray(started.instructionSources)?started.instructionSources.length:'unreported'})`);
+        !Array.isArray(started.instructionSources)||started.instructionSources.length!==cfg.instructionPins.length||new Set(started.instructionSources).size!==started.instructionSources.length||
+        started.instructionSources.some((source:string)=>!cfg.instructionPins.some(pin=>pin.path===source)))throw new Error(`Codex court isolation not established (approval=${started.approvalPolicy}, sandbox=${started.sandbox?.type}, network=${started.sandbox?.networkAccess}, instructionSources=${Array.isArray(started.instructionSources)?started.instructionSources.length:'unreported'})`);
+      verifyInstructions();
       const turn=await rpc('turn/start',{threadId,model,effort:cfg.effort,environments:[],input:[{type:'text',text:req.user,text_elements:[]}]});
       turnId=turn?.turn?.id;if(typeof turnId!=='string'||!turnId)throw new Error('Missing Codex turn identity');
       const finals=new Map<string,string>();
@@ -126,13 +132,14 @@ export function codexServerProvider(model:string,options:CodexConfig,connect?:Co
         if(event.method==='item/started'||event.method==='item/completed'){
           const item=p.item;
           if(!['userMessage','agentMessage','reasoning'].includes(item?.type))throw new Error('Codex returned a prohibited court item');
-          if(event.method==='item/completed'&&item.type==='agentMessage'&&item.phase==='final_answer'&&typeof item.text==='string')finals.set(item.id,item.text);
+          if(event.method==='item/completed'&&item.type==='agentMessage'&&(item.phase==='final_answer'||item.phase==null)&&typeof item.text==='string')finals.set(item.id,item.text);
         }
         if(event.method==='turn/completed'&&p.turn?.id===turnId){
           if(p.turn.status!=='completed'||p.turn.error)throw new Error('Codex court turn failed');
           if(finals.size!==1||![...finals.values()][0].trim())throw new Error('Missing or ambiguous Codex final answer');
+          verifyInstructions();
           completed=true;identity.observedModels=[model];identity.finalModel=model;
-          identity.codex={modelProvider:cfg.modelProvider,server:init.userAgent,effort:cfg.effort};
+          identity.codex={modelProvider:cfg.modelProvider,server:init.userAgent,effort:cfg.effort,instructionDigests:cfg.instructionPins.map(pin=>pin.sha256).sort()};
           return [...finals.values()][0];
         }
       }
