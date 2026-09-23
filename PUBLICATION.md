@@ -643,4 +643,20 @@ version-three preservation bundle checks all 58 role bindings against the same
 source and court snapshot. The export passes the private-path archive guard and
 is retained with a verified self-contained commit bundle. This candidate replaces
 the earlier prepared target for commissioning purposes; earlier evidence remains
-retained. It has not been verified on the host, permitted or published.
+retained. The host verification below supersedes its local-only status; it has
+not been permitted or published.
+
+## Refreshed role candidate host verification
+
+Reviewed release `83802d3` is installed read-only on Balmoral without selecting
+it for live services. Its isolated boundary, TypeScript, Lean build, proof replay,
+enforcement and regression checks all pass: 672 tests across 53 files. The test
+phase took 217 seconds under an ephemeral 600-second commissioning ceiling;
+the live checker remains unchanged at 180 seconds.
+
+The pinned preservation bundle passes with all 58 historical role bindings;
+wrong-pin and missing-marker variants fail. All four service roles remain unable
+to read the private original bundle. An initial probe failed on public archive
+permissions before verification; that attempt and the corrected results are
+retained privately. Substantive governance still rejects the candidate, as
+required. No permit, live service switch or canonical publication occurred.
