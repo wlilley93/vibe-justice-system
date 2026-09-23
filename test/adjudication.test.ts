@@ -44,6 +44,25 @@ const stubFile=async(key:string,p:ReturnType<typeof packet>,input:any)=>fileRuli
 const traditional=vi.fn(async()=>({ruling:'Traditional ruling.',reasoning:'The full bench considered the record.',lawApplied:['SPEC-LAW']}));
 
 describe('adaptive graph',()=>{
+  it('records exact rendered questions and rejects changed replay inputs while retaining legacy replay',async()=>{
+    const sent=new Map<string,Question>(),p=seed('completion');
+    const trace=await execute(packet(),p,client({},(_state,questions)=>{
+      for(const [id,q] of Object.entries(questions))sent.set(id,structuredClone(q));
+    }));
+    for(const entry of trace.entries){
+      expect(entry.question).toEqual(sent.get(entry.node));
+      expect(hash(entry.question)).toBe(entry.questionHash);
+      expect(hash({state:entry.state,question:entry.question,model:trace.model,procedure:trace.procedureHash})).toBe(entry.inputHash);
+    }
+    expect(trace.entries.find(e=>e.node==='result')!.question!.instructions).toContain('fallible model finding');
+    expect((await replayTrace(trace,p)).matches).toBe(true);
+    const changed=structuredClone(trace);changed.entries[0].question!.instructions='Invented question';
+    await expect(replayTrace(changed,p)).rejects.toThrow('input binding mismatch');
+    changed.entries[0].questionHash=hash(changed.entries[0].question);
+    await expect(replayTrace(changed,p)).rejects.toThrow('input binding mismatch');
+    const legacy=structuredClone(trace);legacy.entries.forEach(e=>delete e.question);
+    expect((await replayTrace(legacy,p)).matches).toBe(true);
+  });
   it('refers declared disputes before a model can disregard them',async()=>{
     const p=packet();p.disputedFacts=['The decisive receipt is contested'];
     const ask=vi.fn();const c={model:'jev-1.13.0',ask};
@@ -198,6 +217,24 @@ describe('adaptive graph',()=>{
 
 describe('court coordinator',()=>{
   beforeEach(()=>traditional.mockClear());
+  it('returns available trace references and methods for evidence requests and pending decisions',async()=>{
+    const deps={config:jevConfig(),active:()=>seed('completion')};
+    const evidence=await adjudicate(packet(),'traced-evidence',{...deps,client:client({result:'unknown'}),traditional,file:stubFile});
+    expect(evidence).toMatchObject({status:'needs_evidence',verified:false,method:'jev',trace:expect.any(String)});
+    expect(traditional).not.toHaveBeenCalled();
+    const failedBench=await adjudicate(packet(),'traced-provider',{...deps,client:client({fit:'unknown'}),traditional:async()=>{throw new Error('Provider unavailable');},file:stubFile});
+    expect(failedBench).toMatchObject({status:'pending',verified:false,method:'traditional',trace:expect.any(String)});
+    const failedFiling=await adjudicate(packet(),'traced-kernel',{...deps,client:client(),traditional,file:async()=>{throw new Error('Kernel unavailable');}});
+    expect(failedFiling).toMatchObject({status:'pending',verified:false,method:'jev',trace:expect.any(String)});
+    for(const result of [evidence,failedBench,failedFiling]){
+      expect(fs.existsSync(path.join(root,'.court/traces',result.trace+'.json'))).toBe(true);
+      expect(lookup(result.key)).toBeNull();
+    }
+    const missing=packet();missing.question='Was another letter dispatched?';missing.evidence=[];
+    const mechanical=await adjudicate(missing,'mechanical-evidence',{...deps,client:client(),traditional,file:stubFile});
+    expect(mechanical).toMatchObject({status:'needs_evidence',verified:false,method:'mechanical'});
+    expect(mechanical.trace).toBeUndefined();
+  });
   it('opens first instance exactly once for declared disputes, without Jev calls',async()=>{
     const p=packet();p.disputedFacts=['The receipt is disputed'];
     const ask=vi.fn();
@@ -207,10 +244,10 @@ describe('court coordinator',()=>{
     expect(traditional.mock.calls[0][0].disputedFacts).toEqual(p.disputedFacts);
   });
   it('exact legacy hits invoke neither model',async()=>{
-    await stubFile('settled',packet(),{question:'old',facts:'old',ruling:'standing',reasoning:'basis',lawApplied:[]});
+    await stubFile('settled',packet(),{question:'old',facts:'old',ruling:'standing',reasoning:'basis',lawApplied:[],execution:{trace:hash('saved-trace'),method:'traditional',verified:true}});
     const c=client();c.ask=vi.fn(c.ask);
     const result=await adjudicate(packet(),'settled',{client:c,traditional});
-    expect(result.status).toBe('resolved');expect((result as any).method).toBe('precedent');expect(c.ask).not.toHaveBeenCalled();expect(traditional).not.toHaveBeenCalled();
+    expect(result.status).toBe('resolved');expect((result as any).method).toBe('precedent');expect(result.trace).toBe(hash('saved-trace'));expect(c.ask).not.toHaveBeenCalled();expect(traditional).not.toHaveBeenCalled();
   });
   it('keys ignore matter IDs and model versions but include substantive evidence',()=>{
     const p=packet(),first=identify(p);p.matter='another-matter';expect(identify(p).key).toBe(first.key);

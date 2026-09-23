@@ -54,14 +54,14 @@ export const DecisionTraceSchema = z.object({
   id: z.string(), packetHash: z.string(), procedureHash: z.string(), model: z.string(), policy: PolicySchema,
   startedAt: z.string(), elapsedMs: z.number(), inputTokens: z.number(), initialRounds: z.number().int().nonnegative().default(0), rounds: z.number(), path: z.array(z.string()),
   entries: z.array(z.object({ node: z.string(), round: z.number(), inputHash: z.string(), questionHash: z.string(),
-    state: z.unknown(), answer: AnswerSchema, active: z.boolean(), ms: z.number() })),
+    state: z.unknown(), question: QuestionSchema.optional(), answer: AnswerSchema, active: z.boolean(), ms: z.number() })),
   outcome: z.string(), reason: z.string(),
 });
 export type DecisionTrace = z.infer<typeof DecisionTraceSchema>;
 export const AdjudicationResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('resolved'), method: z.enum(['precedent', 'mechanical', 'jev', 'traditional']), ruling: z.unknown(), verified: z.literal(true), key: z.string(), trace: z.string().optional() }),
-  z.object({ status: z.literal('needs_evidence'), key: z.string(), requestId: z.string(), missing: z.array(z.string()), verified: z.literal(false) }),
-  z.object({ status: z.literal('pending'), key: z.string(), reason: z.string(), verified: z.literal(false) }),
+  z.object({ status: z.literal('needs_evidence'), key: z.string(), requestId: z.string(), missing: z.array(z.string()), verified: z.literal(false), method:z.enum(['mechanical','jev']), trace:z.string().optional() }),
+  z.object({ status: z.literal('pending'), key: z.string(), reason: z.string(), verified: z.literal(false), method:z.enum(['jev','traditional']), trace:z.string().optional() }),
 ]);
 export type AdjudicationResult = z.infer<typeof AdjudicationResultSchema>;
 

@@ -7,7 +7,7 @@ import { type DecisionClient, validateAnswer, isPinnedModel, abortable } from '.
 import { CONTRACTS, INTAKE, validateProcedure, mandatoryReferral } from './procedures.js';
 import { REFERENCE_VERSION } from './corpus.js';
 
-export const ENGINE_VERSION = 8;
+export const ENGINE_VERSION = 9;
 export function binding(p: Procedure, policy: Policy, model: string): string {
   const file=promptsFile('judge-first-instance');
   const fallbackPrompt=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
@@ -114,7 +114,7 @@ export async function execute(packet: CasePacket, input: Procedure, client: Deci
           trace.model=result.model;trace.inputTokens+=result.inputTokens;
           for(const {node,question} of items){
             const answer=validateAnswer(question,result.answers[node.id]);answers.set(node.id,answer);
-            trace.entries.push({node:node.id,round:trace.rounds,inputHash:hash({state,question,model:result.model,procedure:hash(procedure)}),questionHash:hash(question),state,answer,active:false,ms:result.ms});
+            trace.entries.push({node:node.id,round:trace.rounds,inputHash:hash({state,question,model:result.model,procedure:hash(procedure)}),questionHash:hash(question),state,question,answer,active:false,ms:result.ms});
           }
         }
       }

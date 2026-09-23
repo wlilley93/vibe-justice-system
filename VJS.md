@@ -42,6 +42,12 @@ limits. Exhaustion, uncertain routing, malformed responses, inconsistent finding
 drift refer once, in-process, while the same jurisdiction lock remains held. Graphs contain
 only validated data; references and cycles are checked and no generated code is executed.
 
+New trace entries retain the exact rendered typed question, including its focused
+evidence IDs and fallible prior findings, alongside state, answer and input hashes.
+Replay verifies those bindings; historical hash-only entries remain readable.
+Evidence requests and pending results report their decision method and a trace
+reference when one exists. These metadata fields imply no verified ruling.
+
 ## Qualification and refinement
 
 `procedures init` saves inactive seeds: `completion-evidence-v2`,

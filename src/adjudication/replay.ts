@@ -4,6 +4,10 @@ import { execute } from './engine.js';
 export async function replayTrace(input:unknown,procedure:Procedure){
   const trace=DecisionTraceSchema.parse(input);
   if(trace.procedureHash!==hash(procedure))throw new Error('Replay procedure version mismatch');
+  for(const entry of trace.entries)if(entry.question&&(
+    hash(entry.question)!==entry.questionHash||
+    hash({state:entry.state,question:entry.question,model:trace.model,procedure:trace.procedureHash})!==entry.inputHash
+  ))throw new Error('Recorded question or input binding mismatch');
   const first=trace.entries[0];
   if(!first)throw new Error('Trace has no recorded provider response to replay');
   const packet=CasePacketSchema.parse((first.state as any).record);

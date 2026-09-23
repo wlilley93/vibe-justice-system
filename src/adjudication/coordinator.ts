@@ -54,7 +54,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   const hasReservation=!!reservationFile&&fs.existsSync(reservationFile);
   const standing=explicitKey?lookup(explicitKey):null;
   // Unbound historical hits retain the old exact-key contract.
-  if(standing&&!standing.execution?.packetHash&&!hasReservation)return {status:'resolved',method:'precedent',verified:true,key:explicitKey!,ruling:standing};
+  if(standing&&!standing.execution?.packetHash&&!hasReservation)return {status:'resolved',method:'precedent',verified:true,key:explicitKey!,ruling:standing,trace:standing.execution?.trace};
   const identity=identify(packet), key=explicitKey??identity.key;
   if(hasReservation){
     const reserved=JSON.parse(fs.readFileSync(reservationFile!,'utf8'));
@@ -64,7 +64,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
   const found=standing??lookup(key);
   if(found){
     if(found.execution?.packetHash&&found.execution.packetHash!==identity.packetHash)throw new Error('Question key already addresses a different structured record; use a distinct key or appeal');
-    return {status:'resolved',method:'precedent',verified:true,key,ruling:found};
+    return {status:'resolved',method:'precedent',verified:true,key,ruling:found,trace:found.execution?.trace};
   }
   const cfg=deps.config??loadConfig();
   if(reservationFile&&!legacy&&!hasReservation)atomicJson(reservationFile,{version:1,key,packetHash:identity.packetHash});
@@ -77,12 +77,12 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
     const previous=fs.existsSync(requestFile)?JSON.parse(fs.readFileSync(requestFile,'utf8')):null;
     if(!previous||previous.requestId!==packet.resubmissionOf)throw new Error('Unknown evidence request for this issue');
   }
-  const requestEvidence=(missing:string[]):AdjudicationResult|null=>{
+  const requestEvidence=(missing:string[],method:'mechanical'|'jev'):AdjudicationResult|null=>{
     const previous=fs.existsSync(requestFile)?JSON.parse(fs.readFileSync(requestFile,'utf8')):null;
     if(previous&&(packet.resubmissionOf||previous.packetHash!==identity.packetHash))return null;
     const requestId=previous?.requestId??hash({issue,packetHash:identity.packetHash,missing});
-    atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing});
-    return {status:'needs_evidence',key,requestId,missing,verified:false};
+    atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing,method,trace:trace?.id});
+    return {status:'needs_evidence',key,requestId,missing,verified:false,method,trace:trace?.id};
   };
   if(cfg.jev&&!mandatoryReferral(packet)){
     const client=deps.client??jevClient(cfg.jev.model), intakeStart=performance.now();
@@ -100,7 +100,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
         procedure=active??seed(family);
         const missing=missingEvidence(packet,family);
         if(missing.length){
-          if(active&&cfg.jev.mode==='auto'){const result=requestEvidence(missing);if(result)return result;}
+          if(active&&cfg.jev.mode==='auto'){const result=requestEvidence(missing,'mechanical');if(result)return result;}
           referral='Missing evidence or evidence resubmission limit reached';
         }
         else{
@@ -111,7 +111,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
           trace=await execute(executionPacket,procedure,client,cfg.jev.policy,remaining,1);
           atomicJson(R('.court','traces',trace.id+'.json'),trace);
           if(trace.outcome==='@evidence'){
-            if(active&&cfg.jev.mode==='auto'){const result=requestEvidence(['evidence establishing '+packet.question]);if(result)return result;}
+            if(active&&cfg.jev.mode==='auto'){const result=requestEvidence(['evidence establishing '+packet.question],'jev');if(result)return result;}
             referral='Evidence resubmission limit reached';
           }else if(trace.outcome.startsWith('@decide:')&&active&&cfg.jev.mode==='auto'&&trace.model===cfg.jev.model){
             fast=renderFastRuling(packet,procedure,trace,identity.packetHash);
@@ -134,5 +134,5 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
     const ruling=await file(key,packet,opinion);
     try {atomicJson(R('.court','timings',identity.packetHash+'.json'),{method:fast?'jev':'traditional',totalMs:performance.now()-started,jevMs:trace?.elapsedMs??0});} catch { /* the ruling is already committed */ }
     return {status:'resolved',method:fast?'jev':'traditional',verified:true,key,ruling,trace:trace?.id};
-  }catch(error){return {status:'pending',key,verified:false,reason:error instanceof Error?error.message:'Court unavailable'};}
+  }catch(error){return {status:'pending',key,verified:false,method:fast?'jev':'traditional',trace:trace?.id,reason:error instanceof Error?error.message:'Court unavailable'};}
 }

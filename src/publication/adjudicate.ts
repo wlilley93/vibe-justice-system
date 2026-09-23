@@ -76,5 +76,5 @@ export async function adjudicatePublication(settings:{jurisdiction:string;policy
    if(result.status==='resolved'&&!verifiedNew)await verifyPublicationFilingUnderLock(update,cfg.authority);
    return result;
   });
- }catch{return {status:'pending',key,verified:false,reason:'Publication adjudication or verified filing unavailable'};}
+ }catch{return {status:'pending',key,verified:false,method:'traditional',reason:'Publication adjudication or verified filing unavailable'};}
 }
