@@ -45,7 +45,27 @@ export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:Dec
     const packet={...test.packet,facts:[...test.packet.facts,'APPLICABLE AUTHORITY (court supplied): '+JSON.stringify(context)]};
     const trace=await execute(packet,p,client,policy,remaining,1);
     return {actual:trace.outcome.startsWith('@decide:')?trace.outcome.slice(8):trace.outcome==='@evidence'?'needs_evidence':'refer',trace,intake,model:trace.model,reason:trace.reason||'Procedure selected '+trace.outcome};
-  }catch{return {actual:'refer',intake,model:client.model,reason:'Decision provider or validated response unavailable'};}
+  }catch(error){
+    // A decision-level event (deadline, unusable model output) is a referral the
+    // court handles. A transport, billing or provider-contract failure is not a
+    // decision: recording it as a referral would poison the qualification with
+    // infrastructure noise. Those failures pause the run so it can resume.
+    if(infrastructureFailure(error))throw error;
+    return {actual:'refer',intake,model:client.model,reason:'Decision provider or validated response unavailable'};
+  }
+}
+
+/** Provider/transport failures are not decision outcomes. Kept narrow: the
+ * deadline abort and validated-output errors remain ordinary referrals. */
+export function infrastructureFailure(error:unknown):boolean{
+  if(error instanceof DOMException)return false;
+  const message=error instanceof Error?error.message:'';
+  if(message==='Jev execution deadline exceeded')return false;
+  if(/^(Answer primitive mismatch|Invalid answer domain|Invalid probability distribution|Invalid selected choice|Score does not match distribution)/.test(message))return false;
+  if(message.startsWith('Jev HTTP '))return true;
+  if(message==='Jev model version mismatch'||message==='Incomplete Jev response'||message==='Invalid Jev usage')return true;
+  if(error instanceof TypeError)return true;
+  return false;
 }
 
 // Isolate ALL benchmark enactments from the real court. Reuse copies of build
