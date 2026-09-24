@@ -1,7 +1,7 @@
 import {hash} from './types.js';
 import {percentile95} from './qualification.js';
 
-export const PILOT_COUNT=64;
+export const PILOT_COUNT=384;
 /** Empirical planning heuristic, not a confidence guarantee. Resample paired
  * pilot rows and choose a frozen size before observing any holdout result.
  * Bootstrap cannot reveal tails absent from the pilot; activation must still

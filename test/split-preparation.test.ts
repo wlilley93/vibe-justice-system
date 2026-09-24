@@ -7,7 +7,7 @@ import {DEFAULT_POLICY,hash} from '../src/adjudication/types.js';
 import {seed} from '../src/adjudication/procedures.js';
 import {loadConfig} from '../src/llm/provider.js';
 import {prepareSplitEvaluation} from '../src/adjudication/splitPreparation.js';
-import {sizeLatencySample} from '../src/adjudication/pilotSizing.js';
+import {sizeLatencySample,PILOT_COUNT} from '../src/adjudication/pilotSizing.js';
 import {latencySample,validateSplitPlan} from '../src/adjudication/splitEvaluation.js';
 import {evaluationRuntimeDigest} from '../src/adjudication/evaluationRun.js';
 let dir:string,old:string;
@@ -34,7 +34,7 @@ async function pilot(){
 }
 it('freezes an evaluator-generated initial pilot without running Jev or writing a ruling',async()=>{
  const f=fixture(),a=await prepareSplitEvaluation(f.p,f.provider,f.cfg),plan=read(a.planFile),frame=read(a.frameFile);
- expect(a.holdoutCount).toBe(64);expect(a.latencyCount).toBe(64);expect(a.purpose).toBe('timing-pilot');
+ expect(a.holdoutCount).toBe(PILOT_COUNT);expect(a.latencyCount).toBe(PILOT_COUNT);expect(a.purpose).toBe('timing-pilot');
  expect(validateSplitPlan(plan,f.p,DEFAULT_POLICY,'jev-1.13.0',evaluationRuntimeDigest(),frame)).toEqual(plan);
  expect(f.provider.complete).toHaveBeenCalledTimes(1);
  expect(fs.existsSync(path.join(dir,'.court/evaluations/split'))).toBe(false);
@@ -73,10 +73,10 @@ it('redacts baseline failure as pending and leaves no prepared plan',async()=>{
  expect(fs.existsSync(path.join(dir,'.court/evaluations/prepared'))).toBe(false);
 });
 it('bounds pilot sizing, is reproducible, and does not treat absent tails as a statistical guarantee',()=>{
- const stable=Array.from({length:64},()=>({jevTotalMs:20,traditionalTotalMs:100}));
+ const stable=Array.from({length:PILOT_COUNT},()=>({jevTotalMs:20,traditionalTotalMs:100}));
  expect(sizeLatencySample(stable)).toEqual(sizeLatencySample(stable));expect(sizeLatencySample(stable).count).toBe(64);
  expect(()=>sizeLatencySample(stable.slice(1))).toThrow();
- const variable=stable.map((r,i)=>({...r,jevTotalMs:i<4?20000:20}));
+ const variable=stable.map((r,i)=>({...r,jevTotalMs:i<Math.ceil(PILOT_COUNT*0.1)?5000+i*120:20}));
  expect(sizeLatencySample(variable).count).toBeGreaterThan(64);
  expect(()=>sizeLatencySample([{jevTotalMs:NaN,traditionalTotalMs:100},...stable])).toThrow();
 });

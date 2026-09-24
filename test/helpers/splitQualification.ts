@@ -4,12 +4,12 @@ import {sentinelCases} from '../../src/adjudication/corpus.js';
 import {binding} from '../../src/adjudication/engine.js';
 import {SplitPlanSchema,latencySample} from '../../src/adjudication/splitEvaluation.js';
 import {qualificationScope,qualificationEvidenceHash,type SplitSnapshot,type SplitQualification} from '../../src/adjudication/splitQualification.js';
-import {sizeLatencySample} from '../../src/adjudication/pilotSizing.js';
+import {sizeLatencySample,PILOT_COUNT} from '../../src/adjudication/pilotSizing.js';
 const frames=new Map<string,ReturnType<typeof createReferenceFrame>>();
 export const fixtureRuntime=hash('qualification-test-runtime');
 export function splitReportFor(p:Procedure,policy:Policy=DEFAULT_POLICY):SplitQualification{
  let frame=frames.get(p.family);
- if(!frame){frame=createReferenceFrame(p.family,1300,hash('certificate-'+p.family),[],'2026-01-01T00:00:00.000Z');frames.set(p.family,frame);}
+ if(!frame){frame=createReferenceFrame(p.family,1800,hash('certificate-'+p.family),[],'2026-01-01T00:00:00.000Z');frames.set(p.family,frame);}
  const baseline={provider:'cli' as const,requestedModel:'fixture-baseline-1',observedModels:['fixture-baseline-1']};
  const make=(count:number,excluded:string[],date:string,pilot?:SplitSnapshot):SplitSnapshot=>{
   const selected=selectReferenceFrame(frame!,count,hash('selection-'+date),excluded);
@@ -25,7 +25,7 @@ export function splitReportFor(p:Procedure,policy:Policy=DEFAULT_POLICY):SplitQu
   return {plan,frame,accuracy:{...metadata,kind:'accuracy-evidence',rows:plan.cases.map(c=>({...c,actual:c.expected,binding:plan.binding}))},
    latency:{...metadata,kind:'latency-evidence',rows:latencySample(plan).map(c=>({...c,actual:c.expected,binding:plan.binding,baseline,verifiedFiling:true,jevTotalMs:20,traditionalTotalMs:100}))}};
  };
- const pilot=make(64,[],'2026-01-02T00:00:00.000Z');
+ const pilot=make(PILOT_COUNT,[],'2026-01-02T00:00:00.000Z');
  const evaluation=make(1100,pilot.plan.cases.map(c=>c.baseId),'2026-01-03T00:00:00.000Z',pilot);
  const report:SplitQualification={version:3,kind:'split-qualification',scope:qualificationScope(p),evaluation,pilot,verification:[]};
  report.verification=evaluation.latency.rows.map(r=>({baseId:r.baseId,evidenceHash:qualificationEvidenceHash(report),ms:1}));

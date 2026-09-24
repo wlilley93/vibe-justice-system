@@ -32,9 +32,9 @@ export async function prepareSplitEvaluationLocked(input:Procedure,provider:LLMP
   if(!jev||!isPinnedModel(jev.model)||cfg.provider==='mock'||hash(cfg)!==hash(loadConfig()))throw new Error('Live pinned evaluation configuration required');
   if(options.pilot&&!/^[a-f0-9]{64}$/.test(options.pilot))throw new Error('Invalid timing pilot ID');
   if(options.holdout!==undefined&&(!Number.isSafeInteger(options.holdout)||options.holdout<1||options.holdout>10000))throw new Error('Invalid holdout size');
-  if(!options.pilot&&options.holdout!==undefined)throw new Error('Initial pilot has a fixed 64-case size');
+  if(!options.pilot&&options.holdout!==undefined)throw new Error('Initial pilot has a fixed size of '+PILOT_COUNT+' cases');
   const runtime=evaluationRuntimeDigest();
-  let count=PILOT_COUNT,latencyCount=PILOT_COUNT,pilotDigest=hash({method:'initial-pilot-v1',count:PILOT_COUNT}),rationale='Initial 64-case paired timing pilot; no qualification claim';
+  let count=PILOT_COUNT,latencyCount=PILOT_COUNT,pilotDigest=hash({method:'initial-pilot-v1',count:PILOT_COUNT}),rationale='Initial '+PILOT_COUNT+'-case paired timing pilot; no qualification claim';
   let sizing:ReturnType<typeof sizeLatencySample>|undefined;
   let priorBaseline:unknown;
   if(options.pilot){

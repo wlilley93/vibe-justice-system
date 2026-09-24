@@ -1,6 +1,6 @@
 {
   "provider": "codex",
-  "model": "zai/glm-5.3-flash",
+  "model": "deepseek/deepseek-flash",
   "leanTimeoutMs": 120000,
   "citationCourtCode": "VJS",
   "maxJsonRepairs": 3,

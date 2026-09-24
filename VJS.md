@@ -222,7 +222,7 @@ and verifies the context digest. Contrary evidence and source roles are preserve
 Small contexts that would grow retain their original representation. This policy
 requires fresh qualification; payload reduction alone proves no latency benefit.
 
-This repository uses the Codex server with `zai/glm-5.3-flash` and shared-authority
+This repository uses the Codex server with `deepseek/deepseek-flash` and shared-authority
 referral context for fresh evaluation. The older Claude refusal-fallback option described
 above is not the active baseline. No provider or encoding selection constitutes
 qualification; the three seeded families remain inactive until every gate passes.
