@@ -58,7 +58,7 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
  state.status='running';delete state.reason;save();
  try{
   if(!state.procedure){
-   const thresholds=[.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.7};
+   const thresholds=[.4,.5,.6,.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.4};
    const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
    for(const test of manifest.development){
     frozen();const journal=new EvaluationJournal(directory+'/development/'+hash(test.baseId)+'.json',hash({id,test}));

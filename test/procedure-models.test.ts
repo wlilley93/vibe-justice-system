@@ -50,3 +50,28 @@ it('pins cloud releases and exact local identities, nothing looser', () => {
   expect(isPinnedModel('laya')).toBe(false);
   expect(isPinnedModel('gpt-4')).toBe(false);
 });
+
+it('holds the intake confidence bar in the policy, so a model with a different scale sets its own', async () => {
+  const {evaluateDecision}=await import('../src/adjudication/evaluation.js');
+  const {createReferenceFrame,referenceFrameCases}=await import('../src/adjudication/referenceFrame.js');
+  const {hash}=await import('../src/adjudication/types.js');
+  const cases=referenceFrameCases(createReferenceFrame('completion',4,hash('intake-scale'),[],'2026-01-01T00:00:00.000Z'));
+  const test=cases.find(c=>!c.packet.disputedFacts.length)!;
+  const p=seed('completion');
+  const hedge:any={type:'choice',choice:'completion',confidence:0.6,probabilities:{completion:0.6,scope:0.2,conditions:0.1,other:0.1}};
+  const client:any={model:'jev-1.13.0',async ask(_s:unknown,questions:Record<string,unknown>){
+    const answers:Record<string,unknown>={};
+    for(const [id,q] of Object.entries(questions)){
+      if(id==='intake'){answers[id]=hedge;continue;}
+      const criteria=Object.keys((q as any).criteria);const choice=criteria.includes('yes')?'yes':criteria.includes('true')?'true':criteria[0];
+      answers[id]={type:'choice',choice,confidence:1,probabilities:Object.fromEntries(criteria.map(k=>[k,k===choice?1:0]))};
+    }
+    return {model:'jev-1.13.0',answers,inputTokens:1,ms:1};
+  }};
+  const hedged=await evaluateDecision(test,p,client,DEFAULT_POLICY);
+  expect(hedged.reason).toBe('Uncertain intake');
+  const local={...DEFAULT_POLICY,intakeThreshold:0.5};
+  const decided=await evaluateDecision(test,p,client,local);
+  expect(decided.reason).not.toBe('Uncertain intake');
+  expect(binding(p,DEFAULT_POLICY,'jev-1.13.0')).not.toBe(binding(p,local,'jev-1.13.0'));
+});

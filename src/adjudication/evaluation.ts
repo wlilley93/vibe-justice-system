@@ -37,7 +37,7 @@ export async function evaluateDecision(test:ReferenceCase,p:Procedure,client:Dec
     if(response.model!==client.model)throw new Error('Jev model version mismatch');
     const answer=validateAnswer(INTAKE,response.answers.intake);
     intake=IntakeRecordSchema.parse({question:INTAKE,state:{record:test.packet,authority:context},answer,model:response.model,ms:response.ms});
-    const family=branchAnswer(answer,.9);
+    const family=branchAnswer(answer,policy.intakeThreshold);
     if(family!==p.family)return {actual:'refer',intake,model:response.model,reason:family===null?'Uncertain intake':'Intake selected '+family};
     if(missingEvidence(test.packet,p.family).length)return {actual:'needs_evidence',intake,model:response.model,reason:'Required evidence missing'};
     const remaining=policy.deadlineMs-(performance.now()-start);
@@ -169,7 +169,7 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   const {development,holdout,population}=qualificationCorpus(original.family,options.development,options.holdout,salt,excludedBases);
   const developmentDirectory=R('.court','evaluations',hash({kind:'development',salt,procedure:original,model:client.model}));
   atomicJson(path.join(developmentDirectory,'development.json'),{version:1,bases:development.map(c=>c.baseId),salt,procedure:original,model:client.model});
-  const thresholds=[.7,.8,.85,.9,.95,.98];
+  const thresholds=[.4,.5,.6,.7,.8,.85,.9,.95,.98];
   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
   // Record at the most permissive threshold. Higher thresholds can only shorten
   // these routes, so exact question/state replay supplies their development runs.

@@ -115,7 +115,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
       const answer=validateAnswer(INTAKE,response.answers.intake);
       intake={question:INTAKE,state:{record:packet,authority:identity.authority},answer,model:response.model,ms:response.ms};
       intakeId=saveIntakeRecord(intake);
-      const category=branchAnswer(answer,.9);
+      const category=branchAnswer(answer,cfg.jev.policy.intakeThreshold);
       const parsed=Families.safeParse(category);
       atomicJson(R('.court','intake',identity.packetHash+'.json'),{answer,model:response.model,ms:response.ms,authority:identity.authority,recordId:intakeId});
       if(parsed.success){

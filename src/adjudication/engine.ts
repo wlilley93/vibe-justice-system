@@ -18,7 +18,7 @@ export function binding(p: Procedure, policy: Policy, model: string): string {
     ...(cfg.provider==='codex'?{codex:codexPolicyBinding(cfg.codex!)}:{})}:null;
   // Total-resolution qualification includes fallback, so its measured prompt is
   // part of the binding even when an individual case resolves through Jev.
-  return hash({ executable:executableDigest(),engine:ENGINE_VERSION, reference:REFERENCE_VERSION, fallbackPrompt, fallbackPolicy, intake:INTAKE, intakeThreshold:.9, procedure:p, policy, model });
+  return hash({ executable:executableDigest(),engine:ENGINE_VERSION, reference:REFERENCE_VERSION, fallbackPrompt, fallbackPolicy, intake:INTAKE, intakeThreshold:policy.intakeThreshold, procedure:p, policy, model });
 }
 export function branchAnswer(answer: Answer, threshold: number): string | null {
   if (answer.type === 'noul') return answer.noul >= threshold ? 'true' : answer.noul <= 1-threshold ? 'false' : null;
