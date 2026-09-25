@@ -23,7 +23,7 @@ export function authorityContext(packet:CasePacket) {
     if(citation==='SPEC-LAW')return {citation,text:spec};
     const code=loadConfig().citationCourtCode;
     const entry=book.find(e=>`[${e.year}] ${code} ${e.ordinal}`===citation);
-    if(!entry||book.some(e=>e.supersedes?.year===entry.year&&e.supersedes.ordinal===entry.ordinal))throw new Error('Missing or superseded authority: '+citation);
+    if(!entry||book.some(e=>(e.supersedes ?? []).some(c=>c.year===entry.year&&c.ordinal===entry.ordinal)))throw new Error('Missing or superseded authority: '+citation);
     const row=readIndex().find(r=>r.citation===citation), ruling=row?readJudgment(row.file):null;
     return {citation,entry,ruling};
   });

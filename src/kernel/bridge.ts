@@ -18,7 +18,7 @@ export async function kernelAllocator(): Promise<Allocator> {
       const slug = `ruling${year}N${ordinal}`;
       const res = await enact({
         year, ordinal, slug, kind: "ruling", rule: { type: "free" },
-        entrenched: false, supersedes: null,
+        entrenched: false, supersedes: [],
         authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
         title: `Ruling on ${questionKey}`, summary: `Filed from case ${caseId} (${court}). Payload in .justice/judgments/.`
       });
@@ -42,7 +42,7 @@ export async function enactOverturn(originalCitation: string, questionKey: strin
   const ordinal = nextOrdinal(entries);
   const res = await enact({
     year, ordinal, slug: `ruling${year}N${ordinal}`, kind: "ruling", rule: { type: "free" },
-    entrenched: false, supersedes: { year: Number(m[1]), ordinal: Number(m[2]) },
+    entrenched: false, supersedes: [{ year: Number(m[1]), ordinal: Number(m[2]) }],
     authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
     title: `Appeal ruling on ${questionKey}`, summary: `Supersedes ${originalCitation}.`
   });

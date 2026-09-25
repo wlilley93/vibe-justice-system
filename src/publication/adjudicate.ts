@@ -53,7 +53,7 @@ export async function adjudicatePublication(settings:{jurisdiction:string;policy
     config:{...settings.bench,jev:undefined},
     traditional:async(p,_key,context)=>{
      const book=readBook();
-     const standing=book.filter(e=>!book.some(other=>other.supersedes?.year===e.year&&other.supersedes.ordinal===e.ordinal));
+     const standing=book.filter(e=>!book.some(other=>(other.supersedes ?? []).some(c=>c.year===e.year&&c.ordinal===e.ordinal)));
      const authorities=standing.map(e=>({citation:`[${e.year}] ${settings.bench.citationCourtCode} ${e.ordinal}`,entry:e}));
      const spec=R('.justice','SPEC-LAW.md');
      const allowed=new Set([...authorities.map(a=>a.citation),...(fs.existsSync(spec)&&fs.readFileSync(spec,'utf8').trim()?['SPEC-LAW']:[])]);

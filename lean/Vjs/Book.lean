@@ -15,7 +15,7 @@ def actGateIntegrity : Instrument :=
   , kind := .statute
   , rule := .pathForbidden "gate/"
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 4 — Record Discipline Act. The prose mirror of the law changes only alongside a record entry. -/
@@ -24,7 +24,7 @@ def actRecordDiscipline : Instrument :=
   , kind := .statute
   , rule := .recordRequired "law/"
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 3 — Citator Integrity Act. The citator is the memo table res judicata reads. A ruling missing from it is a question open to being decided twice, so changing it by hand requires saying why. Enacted after a silent corruption of exactly this kind on 2026-08-23. -/
@@ -33,7 +33,7 @@ def actCitatorIntegrity : Instrument :=
   , kind := .statute
   , rule := .recordRequired ".justice/INDEX.md"
   , entrenched := true
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 2 — Judgment Integrity Act. A judgment may not be altered without a record entry explaining why. Rulings filed by the court write their own record and pass without ceremony; only hand edits are denied. -/
@@ -42,7 +42,7 @@ def actJudgmentIntegrity : Instrument :=
   , kind := .statute
   , rule := .recordRequired ".justice/judgments/"
   , entrenched := true
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 6 — Ruling on op:boltrig:dev-egress-loopback. Filed from case boltrig (first-instance). Payload in .justice/judgments/. -/
@@ -51,7 +51,7 @@ def ruling2026N6 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 7 — Ruling on model:2026-08-23-court-client-proof:reviewer:shape. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -60,7 +60,7 @@ def ruling2026N7 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 8 — Ruling on model:2026-08-23-court-client-proof:auditrequirement:shape. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -69,7 +69,7 @@ def ruling2026N8 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 9 — Ruling on model:2026-08-23-court-client-proof:predicate:meetsAuditRequirement. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -78,7 +78,7 @@ def ruling2026N9 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 10 — Ruling on interpret:09dcf6bd. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -87,7 +87,7 @@ def ruling2026N10 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 11 — Ruling on publication-recovery-private-projection-v1. Filed from case adhoc (first-instance). Payload in .justice/judgments/. -/
@@ -96,7 +96,7 @@ def ruling2026N11 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 12 — Scoped publication competence. Records sovereign adoption of the publication authority restoration proposal. Resolves the SPEC-LAW publication and public/private boundary deferral only for wlilley93/vibe-justice-system main, canon and vjs-canonical refs. First instance decides exact updates autonomously. Independent governance, boundary, tests, proof and enforcement checks cannot be waived. VJS 11 identity-preservation conditions remain. No publication permit or lifting of containment is granted. -/
@@ -105,7 +105,7 @@ def publicationCompetence2026 : Instrument :=
   , kind := .statute
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 13 — Ruling on publication-recovery-private-archived-media-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -114,7 +114,7 @@ def ruling2026N13 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 14 — Ruling on publication-recovery-historical-opinion-custody-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -123,7 +123,7 @@ def ruling2026N14 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 15 — Ruling on publication-recovery-assent-verification-contract-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -132,7 +132,7 @@ def ruling2026N15 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 16 — Ruling on publication-recovery-loader-membership-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -141,7 +141,7 @@ def ruling2026N16 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 17 — Ruling on publication-recovery-historical-legal-role-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -150,7 +150,7 @@ def ruling2026N17 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 18 — Ruling on publication-recovery-seven-draft-roles-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -159,7 +159,7 @@ def ruling2026N18 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 19 — Ruling on publication-recovery-assent-provenance-roles-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -168,7 +168,7 @@ def ruling2026N19 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 20 — Ruling on publication-recovery-invariant-roles-first-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -177,7 +177,7 @@ def ruling2026N20 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 21 — Ruling on publication-recovery-invariant-roles-second-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -186,7 +186,7 @@ def ruling2026N21 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 22 — Ruling on publication-recovery-decision-roles-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -195,7 +195,7 @@ def ruling2026N22 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 23 — Ruling on publication-recovery-spec-roles-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -204,7 +204,7 @@ def ruling2026N23 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 24 — Ruling on publication-recovery-federation-role-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -213,7 +213,7 @@ def ruling2026N24 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 25 — Ruling on publication-recovery-gazette-roles-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -222,7 +222,7 @@ def ruling2026N25 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 26 — Ruling on publication-recovery-licence-provenance-role-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -231,7 +231,7 @@ def ruling2026N26 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 27 — Ruling on publication-recovery-commencement-first-role-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -240,7 +240,7 @@ def ruling2026N27 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 28 — Ruling on publication-recovery-commencement-second-role-v1. Filed from case publication-recovery (first-instance). Payload in .justice/judgments/. -/
@@ -249,7 +249,7 @@ def ruling2026N28 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- **This jurisdiction's sovereign digest** -- the sha256 of law/genesis.md.

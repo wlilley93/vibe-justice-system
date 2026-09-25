@@ -14,12 +14,12 @@ import { justice, leanFile } from "../paths.js";
  */
 export const SEED: BookEntry[] = [
   { year: 2026, ordinal: 1, slug: "genesisInstrument", kind: "charter", rule: { type: "free" },
-    entrenched: true, supersedes: null, authority: { type: "sovereign" },
+    entrenched: true, supersedes: [], authority: { type: "sovereign" },
     title: "Genesis", summary: "The root of every authority chain in this jurisdiction. Pinned to the sha256 of law/genesis.md." },
 
   { year: 2026, ordinal: 2, slug: "actJudgmentIntegrity", kind: "statute",
     rule: { type: "recordRequired", scope: ".justice/judgments/" },
-    entrenched: true, supersedes: null, authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
+    entrenched: true, supersedes: [], authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
     title: "Judgment Integrity Act",
     summary: "A judgment may not be altered without a record entry explaining why. Rulings filed by the court write their own record and pass without ceremony; only hand edits are denied.",
     vectors: {
@@ -28,7 +28,7 @@ export const SEED: BookEntry[] = [
 
   { year: 2026, ordinal: 3, slug: "actCitatorIntegrity", kind: "statute",
     rule: { type: "recordRequired", scope: ".justice/INDEX.md" },
-    entrenched: true, supersedes: null, authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
+    entrenched: true, supersedes: [], authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
     title: "Citator Integrity Act",
     summary: "The citator is the memo table res judicata reads. A ruling missing from it is a question open to being decided twice, so changing it by hand requires saying why. Enacted after a silent corruption of exactly this kind on 2026-08-23.",
     vectors: {
@@ -37,7 +37,7 @@ export const SEED: BookEntry[] = [
 
   { year: 2026, ordinal: 4, slug: "actRecordDiscipline", kind: "statute",
     rule: { type: "recordRequired", scope: "law/" },
-    entrenched: false, supersedes: null, authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
+    entrenched: false, supersedes: [], authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
     title: "Record Discipline Act",
     summary: "The prose mirror of the law changes only alongside a record entry.",
     vectors: {
@@ -46,7 +46,7 @@ export const SEED: BookEntry[] = [
 
   { year: 2026, ordinal: 5, slug: "actGateIntegrity", kind: "statute",
     rule: { type: "pathForbidden", scope: "gate/" },
-    entrenched: false, supersedes: null, authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
+    entrenched: false, supersedes: [], authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
     title: "Gate Integrity Act",
     summary: "The gate protects itself: its hook changes only by a lawful superseding enactment shipping with the change.",
     vectors: {

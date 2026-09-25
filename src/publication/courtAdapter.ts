@@ -19,7 +19,7 @@ const entry=z.object({
  year:citation.shape.year,ordinal:citation.shape.ordinal,slug:z.string().regex(/^[a-z][A-Za-z0-9]*$/),
  kind:z.enum(['charter','statute','ruling','note']),
  rule:z.union([z.object({type:z.literal('free')}).strict(),z.object({type:z.enum(['pathForbidden','recordRequired']),scope:z.string()}).strict()]),
- entrenched:z.boolean(),supersedes:citation.nullable(),
+ entrenched:z.boolean(),supersedes:z.array(citation).nullable(),
  authority:z.union([z.object({type:z.literal('sovereign')}).strict(),z.object({type:z.literal('derived'),parent:citation}).strict()]),
  title:text,summary:text,vectors:z.object({deny:z.object({pathsChanged:z.array(z.string()),recordsAdded:z.number().int().nonnegative()}),allow:z.object({pathsChanged:z.array(z.string()),recordsAdded:z.number().int().nonnegative()})}).optional(),
 }).strict();
@@ -64,7 +64,7 @@ export async function verifyPublicationFilingUnderLock(update:Update,authorityDi
    const year=Number(match[1]),ordinal=Number(match[2]);
    const book=z.array(entry).parse(readBook());
    const records=book.filter(e=>e.year===year&&e.ordinal===ordinal);
-   if(records.length!==1||records[0].kind!=='ruling'||book.some(e=>e.supersedes?.year===year&&e.supersedes.ordinal===ordinal))throw new Error('Ruling absent or superseded in book');
+   if(records.length!==1||records[0].kind!=='ruling'||book.some(e=>(e.supersedes ?? []).some(c=>c.year===year&&c.ordinal===ordinal)))throw new Error('Ruling absent or superseded in book');
    const source=fs.readFileSync(R('lean','Vjs','Book.lean'),'utf8');
    if(source!==renderBook(book))throw new Error('Book proof source does not match ledger');
    const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('GIT_')&&!k.startsWith('LEAN_')&&!k.startsWith('LAKE_')));

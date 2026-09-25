@@ -154,7 +154,7 @@ program.command("book")
     const entries = readBook();
     for (const e of entries) {
       const rule = e.rule.type === "free" ? "free" : `${e.rule.type} ${(e.rule as any).scope}`;
-      const superseded = entries.some(x => x.supersedes && x.supersedes.year === e.year && x.supersedes.ordinal === e.ordinal);
+      const superseded = entries.some(x => (x.supersedes ?? []).some(c => c.year === e.year && c.ordinal === e.ordinal));
       say(`${citeOf(e)}  ${e.kind}  ${rule}  ${e.entrenched ? "ENTRENCHED" : ""}  ${superseded ? "superseded" : "standing"}  — ${e.title}`);
     }
     finish("book", { result: entries });

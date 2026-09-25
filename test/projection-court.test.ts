@@ -2,7 +2,7 @@ import {it,expect} from 'vitest';
 import {createProjectionIdentity} from '../src/publication/projectionIdentity.js';
 import {validateProjectedCourt,type ProjectionCourt} from '../src/publication/projectionCourt.js';
 function fixture(){
- const source:ProjectionCourt={genesisDigest:'sha256:fixture',book:[{year:2026,ordinal:1,slug:'genesis',kind:'charter',rule:{type:'free'},entrenched:true,supersedes:null,authority:{type:'sovereign'},title:'Genesis',summary:'Original authority'}],rulings:[
+ const source:ProjectionCourt={genesisDigest:'sha256:fixture',book:[{year:2026,ordinal:1,slug:'genesis',kind:'charter',rule:{type:'free'},entrenched:true,supersedes:[],authority:{type:'sovereign'},title:'Genesis',summary:'Original authority'}],rulings:[
  {citation:'[2026] TST 2',court:'first-instance',questionKey:'private:case',caseId:'matter',date:'2026-09-23',status:'overturned:[2026] TST 3',file:'old.md',ruling:'Denied',reasoning:'Earlier reasons',lawApplied:['genesis']},
  {citation:'[2026] TST 3',court:'appeals-court',questionKey:'private:case',caseId:'matter',date:'2026-09-23',status:'standing',file:'new.md',ruling:'Allowed',reasoning:'Appeal reasons',lawApplied:['genesis'],execution:{verified:true,method:'traditional'}},
  {citation:'[2026] TST 4',court:'first-instance',questionKey:'private:other',caseId:'other',date:'2026-09-23',status:'overturned:[2026] TST 5',file:'other.md',ruling:'Denied'}]};

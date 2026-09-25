@@ -21,7 +21,9 @@ export interface BookEntry {
   kind: "charter" | "statute" | "ruling" | "note";
   rule: { type: "pathForbidden" | "recordRequired"; scope: string } | { type: "free" };
   entrenched: boolean;
-  supersedes: { year: number; ordinal: number } | null;
+  /** Historical entries recorded "no supersession" as null; the renderer maps
+   * that to the empty list so existing digests and pins stay byte-identical. */
+  supersedes: { year: number; ordinal: number }[] | null;
   authority: { type: "sovereign" } | { type: "derived"; parent: { year: number; ordinal: number } };
   title: string; summary: string;
   vectors?: { deny: Vec; allow: Vec };
@@ -51,7 +53,7 @@ function authorityToLean(a: BookEntry["authority"]): string {
   return a.type === "sovereign" ? ".sovereign digest" : `.derived ⟨${a.parent.year}, ${a.parent.ordinal}⟩`;
 }
 function supersedesToLean(s: BookEntry["supersedes"]): string {
-  return s ? `some ⟨${s.year}, ${s.ordinal}⟩` : "none";
+  return `[${(s ?? []).map(c => `⟨${c.year}, ${c.ordinal}⟩`).join(", ")}]`;
 }
 
 export function renderBook(entries: BookEntry[]): string {

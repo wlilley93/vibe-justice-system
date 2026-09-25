@@ -54,7 +54,7 @@ it('checks historical original-key reservations even when the caller uses the op
 
 it.each(['keys','presentation'])('preserves structured authority hashes through %s projection and detects real law changes',async mode=>{
  const source:Record<string,string>=projectionDocumentsFixture();
- source['.justice/book.json']=JSON.stringify([{year:2026,ordinal:2,slug:'ruling2',kind:'ruling',rule:{type:'free'},entrenched:false,supersedes:null,authority:{type:'sovereign'},title:'Ruling on private:original',summary:'Filed from ConfidentialMatter'}]);
+ source['.justice/book.json']=JSON.stringify([{year:2026,ordinal:2,slug:'ruling2',kind:'ruling',rule:{type:'free'},entrenched:false,supersedes:[],authority:{type:'sovereign'},title:'Ruling on private:original',summary:'Filed from ConfidentialMatter'}]);
  for(const name of Object.keys(source))source[name]=source[name].replaceAll('caseId: matter','caseId: ConfidentialMatter');
  fs.unlinkSync(path.join(directory,'.justice/projection.json'));
  for(const [name,text]of Object.entries(source))fs.writeFileSync(path.join(directory,name),text);

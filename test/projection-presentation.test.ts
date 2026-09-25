@@ -7,7 +7,7 @@ const digest=(s:string)=>crypto.createHash('sha256').update(s.toLowerCase()).dig
 function fixture(){
  const source:Record<string,string>=projectionDocumentsFixture();
  for(const key of Object.keys(source))source[key]=source[key].replaceAll('caseId: matter','caseId: ConfidentialMatter');
- source['.justice/book.json']=JSON.stringify([{year:2026,ordinal:1,slug:'rule',kind:'ruling',rule:{type:'free'},entrenched:false,supersedes:null,authority:{type:'derived',parent:{year:2026,ordinal:0}},title:'Ruling on private:original',summary:'Filed from ConfidentialMatter'}]);
+ source['.justice/book.json']=JSON.stringify([{year:2026,ordinal:1,slug:'rule',kind:'ruling',rule:{type:'free'},entrenched:false,supersedes:[],authority:{type:'derived',parent:{year:2026,ordinal:0}},title:'Ruling on private:original',summary:'Filed from ConfidentialMatter'}]);
  source['example.md']='Use private:original for ConfidentialMatter';
  const identity=createProjectionIdentity(courtFromDocuments(source).rulings.map(r=>r.questionKey)),registeredHashes=[digest('ConfidentialMatter')];
  const presentation={plan:createPresentation(['ConfidentialMatter'],registeredHashes),registeredHashes};return {source,identity,presentation};

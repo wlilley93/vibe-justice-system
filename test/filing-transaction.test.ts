@@ -14,7 +14,7 @@ let root:string;
 beforeEach(()=>{root=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-journal-'));setRoot(root);for(const d of ['.justice','lean/Vjs','law'])fs.mkdirSync(path.join(root,d),{recursive:true});fs.writeFileSync(path.join(root,'.justice/book.json'),'[]');fs.writeFileSync(path.join(root,'vjs.config.json'),JSON.stringify({citationCourtCode:'TST'}));});
 afterEach(()=>{fs.rmSync(root,{recursive:true,force:true});vi.clearAllMocks();});
 const input={question:'question',facts:'facts\n\n## Ruling\nmalicious heading',ruling:'actual ruling',reasoning:'actual reasons',lawApplied:['SPEC-LAW']};
-const entry={year:2026,ordinal:1,slug:'testRuling',kind:'ruling' as const,rule:{type:'free' as const},entrenched:false,supersedes:null,authority:{type:'derived' as const,parent:{year:2026,ordinal:1}},title:'test',summary:'test'};
+const entry={year:2026,ordinal:1,slug:'testRuling',kind:'ruling' as const,rule:{type:'free' as const},entrenched:false,supersedes:[],authority:{type:'derived' as const,parent:{year:2026,ordinal:1}},title:'test',summary:'test'};
 describe('verified filing',()=>{
   it('missing Lean cannot provisionally enact',async()=>{
     vi.mocked(leanAvailable).mockResolvedValue(false);

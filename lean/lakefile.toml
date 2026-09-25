@@ -8,7 +8,7 @@ defaultTargets = ["Vjs"]
 [[require]]
 name = "vps"
 git = "https://github.com/wlilley93/vibe-proof-system.git"
-rev = "64ba7f448c9a30adc9b0bd82daddb963b270a80f"
+rev = "5e44b9e11554515e10271d742eb6d1929de479e1"
 subDir = "kernel"
 
 [[lean_lib]]

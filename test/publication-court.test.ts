@@ -35,7 +35,7 @@ describe.skipIf(!available)('protected court record adapter',()=>{
   fs.symlinkSync(path.join(repository,'lean','.lake','packages'),path.join(dir,'lean','.lake','packages'));
   fs.cpSync(path.join(repository,'lean','.lake','build'),path.join(dir,'lean','.lake','build'),{recursive:true});
   book=JSON.parse(fs.readFileSync(path.join(repository,'.justice','book.json'),'utf8'));
-  const ruling=book.find(e=>e.kind==='ruling'&&!book.some(other=>other.supersedes?.year===e.year&&other.supersedes?.ordinal===e.ordinal));
+  const ruling=book.find(e=>e.kind==='ruling'&&!book.some(other=>(other.supersedes ?? []).some(c=>c.year===e.year&&c.ordinal===e.ordinal)));
   citation=`[${ruling.year}] VJS ${ruling.ordinal}`;
  });
  beforeEach(()=>{
@@ -133,7 +133,7 @@ describe.skipIf(!available)('protected court record adapter',()=>{
   if(mode==='changed-instrument'||mode==='superseded'){
    const changed=structuredClone(book),instrument=changed.find(e=>e.year===grant.citation.year&&e.ordinal===grant.citation.ordinal);
    if(mode==='changed-instrument')instrument.summary+=' drift';
-   else changed.unshift({...instrument,ordinal:999,slug:'supersedingFixture',supersedes:grant.citation});
+   else changed.unshift({...instrument,ordinal:999,slug:'supersedingFixture',supersedes:[grant.citation]});
    fs.writeFileSync(path.join(dir,'.justice','book.json'),JSON.stringify(changed));
   }
   if(mode==='waived-check'){

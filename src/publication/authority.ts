@@ -46,7 +46,7 @@ export function verifyPublicationAuthorityRecords(update:Pick<Update,'repository
  if(grant.repository!==update.repository||!grant.refs.includes(update.refName))throw new Error('Publication outside adopted competence');
  const book=records.book,same=(c:{year:number;ordinal:number})=>c.year===grant.citation.year&&c.ordinal===grant.citation.ordinal;
  const entries=book.filter(same),entry=entries[0];
- if(entries.length!==1||entry.kind!=='statute'||digestOf(entry)!==grant.instrumentDigest||book.some(e=>e.supersedes&&same(e.supersedes)))throw new Error('Publication grant absent, changed or superseded');
+ if(entries.length!==1||entry.kind!=='statute'||digestOf(entry)!==grant.instrumentDigest||book.some(e=>(e.supersedes ?? []).some(c=>same(c))))throw new Error('Publication grant absent, changed or superseded');
  const genesis=book.filter(e=>e.kind==='charter'&&e.ordinal===1&&e.authority.type==='sovereign');
  if(genesis.length!==1||entry.authority.type!=='derived'||entry.authority.parent.year!==genesis[0].year||entry.authority.parent.ordinal!==genesis[0].ordinal)throw new Error('Publication grant lacks genesis derivation');
  if(grant.requirements.join(',')!==REQUIRED_CHECKS.join(','))throw new Error('Publication requirements changed');
