@@ -36,11 +36,25 @@ export function loadJevKey(): string {
   if (!match) throw new Error('TYPESAFE_API_KEY is missing');
   return match[1].trim().replace(/^["']|["']$/g,'');
 }
-export const isPinnedModel = (model: string) => /^jev-\d+\.\d+\.\d+$/.test(model);
+/** Cloud releases are pinned as jev-x.y.z. A local decision model pinned by its exact served
+ * identity (the open-source Laya server reports laya-rl-agent) is a deployment choice, and the
+ * same stability checks then apply to it. */
+export const isPinnedModel = (model: string) => /^jev-\d+\.\d+\.\d+$/.test(model) || /^laya-[a-z0-9][a-z0-9-]{1,40}$/.test(model);
+const CLOUD_ENDPOINT='https://api.typesafe.ai/v1/systemone';
+/** Cloud TypeSafe by default. A loopback override seats the bench on a local
+ * decision model that speaks the same protocol (e.g. the open-source Laya
+ * server). Plain HTTP is refused off-loopback because case data is submitted. */
+export function jevEndpoint():string {
+  const raw=process.env.VJS_JEV_URL??process.env.JEV_API??CLOUD_ENDPOINT;
+  let url:URL;try{url=new URL(raw);}catch{throw new Error('Invalid Jev endpoint');}
+  const loopback=['127.0.0.1','localhost','[::1]'].includes(url.hostname);
+  if(url.protocol!=='https:'&&!(url.protocol==='http:'&&loopback))throw new Error('Jev endpoint must be https or loopback');
+  return url.toString();
+}
 export function jevClient(model: string, request: typeof fetch = fetch): DecisionClient {
   return { model, async ask(state, questions, signal) {
     const start = performance.now();
-    const response = await request('https://api.typesafe.ai/v1/systemone', {
+    const response = await request(jevEndpoint(), {
       method: 'POST', headers: { Authorization: 'Bearer '+loadJevKey(), 'Content-Type':'application/json' },
       body: JSON.stringify({ model, state, questions }), signal,
     });

@@ -566,7 +566,7 @@ describe('refinement and execution budgets',()=>{
     const proposal={...p,nodes:p.nodes.map(({question,...node})=>['fit','match','result'].includes(node.id)?node:{...node,question})};
     const complete=vi.fn(async()=>JSON.stringify(proposal));const result=await proposeRefinement(p,packet(),{complete});
     expect(result).toEqual({...p,version:2});expect(complete).toHaveBeenCalledTimes(1);
-    expect(fs.existsSync(path.join(root,'.court/procedures/scope-active.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root,'.court/procedures'))?fs.readdirSync(path.join(root,'.court/procedures')).filter(f=>f.startsWith('scope-active')):[]).toEqual([]);
   });
   it.each(['supplemental-question','mandatory-node','bypass'])('omissions cannot hide invalid %s proposals',async(kind)=>{
     const {proposeRefinement}=await import('../src/adjudication/refine.js');const p=seed('scope');saveCandidate(p);
@@ -596,7 +596,7 @@ describe('refinement and execution budgets',()=>{
       expect(repair).not.toContain('"contractHash"');
     }
     expect(JSON.parse(fs.readFileSync(path.join(root,'.court/procedures',p.id+'-v2.json'),'utf8'))).toEqual(result);
-    expect(fs.existsSync(path.join(root,'.court/procedures/completion-active.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root,'.court/procedures'))?fs.readdirSync(path.join(root,'.court/procedures')).filter(f=>f.startsWith('completion-active')):[]).toEqual([]);
   });
   it('bounds semantic repairs and never saves persistently invalid proposals',async()=>{
     const {proposeRefinement}=await import('../src/adjudication/refine.js');
@@ -606,7 +606,7 @@ describe('refinement and execution budgets',()=>{
     await expect(proposeRefinement(p,packet(),{complete})).rejects.toThrow('exhausted repairs');
     expect(complete).toHaveBeenCalledTimes(3);
     expect(fs.existsSync(path.join(root,'.court/procedures',p.id+'-v2.json'))).toBe(false);
-    expect(fs.existsSync(path.join(root,'.court/procedures/completion-active.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root,'.court/procedures'))?fs.readdirSync(path.join(root,'.court/procedures')).filter(f=>f.startsWith('completion-active')):[]).toEqual([]);
   });
   it.each(['intact','trace-changed','trace-missing','intake-changed','intake-missing','unbound-trace','wrong-case','foreign-intake'])('validates retained referral inputs before refinement: %s',async mode=>{
     const {proposeRefinement}=await import('../src/adjudication/refine.js');

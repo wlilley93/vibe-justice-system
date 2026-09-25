@@ -7,16 +7,16 @@ import {qualificationScope,qualificationEvidenceHash,type SplitSnapshot,type Spl
 import {sizeLatencySample,PILOT_COUNT} from '../../src/adjudication/pilotSizing.js';
 const frames=new Map<string,ReturnType<typeof createReferenceFrame>>();
 export const fixtureRuntime=hash('qualification-test-runtime');
-export function splitReportFor(p:Procedure,policy:Policy=DEFAULT_POLICY):SplitQualification{
+export function splitReportFor(p:Procedure,policy:Policy=DEFAULT_POLICY,model='jev-1.13.0',baselineModel='fixture-baseline-1'):SplitQualification{
  let frame=frames.get(p.family);
  if(!frame){frame=createReferenceFrame(p.family,1800,hash('certificate-'+p.family),[],'2026-01-01T00:00:00.000Z');frames.set(p.family,frame);}
- const baseline={provider:'cli' as const,requestedModel:'fixture-baseline-1',observedModels:['fixture-baseline-1']};
+ const baseline={provider:'cli' as const,requestedModel:baselineModel,observedModels:[baselineModel]};
  const make=(count:number,excluded:string[],date:string,pilot?:SplitSnapshot):SplitSnapshot=>{
   const selected=selectReferenceFrame(frame!,count,hash('selection-'+date),excluded);
   const cases=[...sentinelCases(p.family),...selected.cases];
   const sizing=pilot?sizeLatencySample(pilot.latency.rows):undefined;
   const pilotDigest=pilot?hash({plan:pilot.plan,accuracy:pilot.accuracy,latency:pilot.latency,sizing}):hash('initial');
-  const plan=SplitPlanSchema.parse({version:1,kind:'split-evaluation-plan',binding:binding(p,policy,'jev-1.13.0'),procedureHash:hash(p),model:'jev-1.13.0',runtime:fixtureRuntime,population:frame!.population,baseline,
+  const plan=SplitPlanSchema.parse({version:1,kind:'split-evaluation-plan',binding:binding(p,policy,model),procedureHash:hash(p),model,runtime:fixtureRuntime,population:frame!.population,baseline,
    frozenAt:date,excludedBases:excluded,...(pilot?{pilotEvidence:{id:hash(pilot.plan),evidenceHash:pilotDigest}}:{}),
    frameSelection:{method:selected.method,frameHash:selected.frameHash,frameSize:selected.frameSize,availableSize:selected.availableSize,count,seed:selected.selectionSeed},
    cases:cases.map(c=>({baseId:c.baseId,packetHash:hash(c.packet),expected:c.expected,split:c.split,exactHit:false,mechanical:false})),

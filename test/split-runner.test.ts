@@ -64,7 +64,7 @@ it('benchmarks only the selected subset and reuses each benchmark decision for a
  expect(JSON.parse(fs.readFileSync(path.join(f.directory,'accuracy.json'),'utf8'))).toEqual(accuracy);
  expect(JSON.parse(fs.readFileSync(path.join(f.directory,'latency.json'),'utf8'))).toEqual(latency);
  expect(fs.statSync(path.join(f.directory,'manifest.json')).mode&0o777).toBe(0o600);
- expect(fs.existsSync(path.join(dir,'.court/procedures/scope-active.json'))).toBe(false);
+ expect(fs.existsSync(path.join(dir,'.court/procedures'))?fs.readdirSync(path.join(dir,'.court/procedures')).filter(f=>f.startsWith('scope-active')):[]).toEqual([]);
 });
 it('recovers accuracy interruption without repeating Jev and redacts pending errors',async()=>{
  const f=fixture(),selected=new Set(latencySample(f.plan).map(c=>c.baseId));
@@ -196,7 +196,7 @@ it('collects serving verification checkpoints and invokes automatic activation o
   f.plan.pilotEvidence={id:pilotId,evidenceHash:hash('scripted-pilot')};
   const result=await collectSplitEvaluation(f.plan,f.cases,f.p,f.client,DEFAULT_POLICY,f.provider,f.cfg,{frame:f.frame});
   expect(result.qualification?.qualified).toBe(true);
-  const active=JSON.parse(fs.readFileSync(path.join(dir,'.court/procedures/scope-active.json'),'utf8'));
+  const active=JSON.parse(fs.readFileSync(path.join(dir,'.court/procedures/scope-active-jev-1.13.0.json'),'utf8'));
   const report=JSON.parse(fs.readFileSync(path.join(dir,'.court/procedures/reports',active.report+'.json'),'utf8'));
   expect(report.verification).toHaveLength(2);expect(report.verification.every((v:any)=>v.ms>=0)).toBe(true);
   const before=qualificationSpy.mock.calls.length;

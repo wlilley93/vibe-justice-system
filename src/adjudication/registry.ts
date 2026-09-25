@@ -8,6 +8,13 @@ import {SplitQualificationSchema,assessSplitQualification,type SplitQualificatio
 import { binding } from './engine.js';
 
 const dir=()=>R('.court','procedures');
+/** One activation per family PER decision model, so a qualified cloud-Jev
+ * procedure and a qualified local-model procedure can both be retained and a
+ * deployment chooses between them by configuring its decision model. The
+ * legacy unsuffixed file is still read for older jurisdictions. */
+const modelKey=(model:string)=>{if(typeof model!=='string'||!/^[\x20-\x7e]{1,120}$/.test(model))throw new Error('Invalid decision model identifier');return model.replace(/[^A-Za-z0-9._-]/g,'-');};
+const activeFileFor=(family:Family,model:string)=>R('.court','procedures',`${family}-active-${modelKey(model)}.json`);
+const activeFiles=(family:Family)=>{if(!fs.existsSync(dir()))return [];return fs.readdirSync(dir()).filter(f=>f===`${family}-active.json`||(f.startsWith(`${family}-active-`)&&f.endsWith('.json'))).sort().map(f=>R('.court','procedures',f));};
 const filename=(id:string,version:number)=>{Id.parse(id);if(!Number.isSafeInteger(version)||version<1)throw new Error('Invalid version');return R('.court','procedures',`${id}-v${version}.json`);};
 export function saveCandidate(value:unknown,original?:Procedure):Procedure {
   const p=original?validateRefinement(value,original):validateProcedure(value), file=filename(p.id,p.version);
@@ -26,7 +33,7 @@ export function activateSplit(p:Procedure,policy:Policy,model:string,input:Split
   const report=SplitQualificationSchema.parse(input),assessment=assessSplitQualification(report,p,policy,model,runtime);
   const digest=hash(report);atomicJson(R('.court','procedures','reports',digest+'.json'),report);
   if(assessment.qualified){
-    const activeFile=R('.court','procedures',p.family+'-active.json');
+    const activeFile=activeFileFor(p.family,model);
     const previous=fs.existsSync(activeFile)?JSON.parse(fs.readFileSync(activeFile,'utf8')):null;
     if(previous?.suspended&&previous.report===digest)return {...assessment,qualified:false,reasons:['Suspended qualification requires fresh evidence']};
     if(previous?.id===p.id&&previous.version>p.version)return {...assessment,qualified:false,reasons:['A newer procedure version is already active']};
@@ -36,7 +43,9 @@ export function activateSplit(p:Procedure,policy:Policy,model:string,input:Split
   return assessment;
 }
 export function activeProcedure(family:Family,policy:Policy,model:string,baselineModel:string):Procedure|null {
-  const file=R('.court','procedures',family+'-active.json');if(!fs.existsSync(file))return null;
+  const candidate=[activeFileFor(family,model),...activeFiles(family)];
+  const file=candidate.find(f=>{try{const a=JSON.parse(fs.readFileSync(f,'utf8'));return a&&!a.suspended&&a.model===model;}catch{return false;}});
+  if(!file)return null;
   try{
     const active=JSON.parse(fs.readFileSync(file,'utf8'));if(active.suspended||active.model!==model)return null;
     const p=readProcedure(active.id,active.version);if(p.family!==family||active.binding!==binding(p,policy,model))return null;
@@ -48,8 +57,13 @@ export function activeProcedure(family:Family,policy:Policy,model:string,baselin
   }catch{return null;}
 }
 export function suspend(family:Family,reason:string,expectedBinding?:string):void {
-  const file=R('.court','procedures',family+'-active.json');if(!fs.existsSync(file))return;
-  const active=JSON.parse(fs.readFileSync(file,'utf8'));if(expectedBinding&&active.binding!==expectedBinding)return;atomicJson(file,{...active,suspended:true,reason,suspendedAt:new Date().toISOString()});
+  // A binding pins procedure, policy and decision model together, so suspension
+  // by binding marks exactly the activation the failed evidence belongs to.
+  for(const file of activeFiles(family)){
+    let active;try{active=JSON.parse(fs.readFileSync(file,'utf8'));}catch{continue;}
+    if(expectedBinding&&active?.binding!==expectedBinding)continue;
+    atomicJson(file,{...active,suspended:true,reason,suspendedAt:new Date().toISOString()});
+  }
 }
 export function listProcedures(){
   if(!fs.existsSync(dir()))return [];
