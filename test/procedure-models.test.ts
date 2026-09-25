@@ -58,11 +58,15 @@ it('holds the intake confidence bar in the policy, so a model with a different s
   const cases=referenceFrameCases(createReferenceFrame('completion',4,hash('intake-scale'),[],'2026-01-01T00:00:00.000Z'));
   const test=cases.find(c=>!c.packet.disputedFacts.length)!;
   const p=seed('completion');
-  const hedge:any={type:'choice',choice:'completion',confidence:0.6,probabilities:{completion:0.6,scope:0.2,conditions:0.1,other:0.1}};
+
   const client:any={model:'jev-1.13.0',async ask(_s:unknown,questions:Record<string,unknown>){
     const answers:Record<string,unknown>={};
     for(const [id,q] of Object.entries(questions)){
-      if(id==='intake'){answers[id]=hedge;continue;}
+      if(id==='intake'){
+        const keys=Object.keys((q as any).criteria);const rest=(1-0.6)/(keys.length-1);
+        answers[id]={type:'choice',choice:'completion',confidence:0.6,probabilities:Object.fromEntries(keys.map(k=>[k,k==='completion'?0.6:rest]))};
+        continue;
+      }
       const criteria=Object.keys((q as any).criteria);const choice=criteria.includes('yes')?'yes':criteria.includes('true')?'true':criteria[0];
       answers[id]={type:'choice',choice,confidence:1,probabilities:Object.fromEntries(criteria.map(k=>[k,k===choice?1:0]))};
     }

@@ -13,7 +13,7 @@ import { getProvider, loadConfig, type Config } from '../llm/provider.js';
 import { type CasePacket, type DecisionTrace, type Procedure, type AdjudicationResult, DecisionTraceSchema, CasePacketSchema, substantive, hash, Families } from './types.js';
 import { jevClient, type DecisionClient, validateAnswer, abortable } from './jev.js';
 import { execute, branchAnswer } from './engine.js';
-import { seed, INTAKE, missingEvidence, CONTRACTS, mandatoryReferral } from './procedures.js';
+import { seed, INTAKE, MACHINERY_KEY_PREFIXES, missingEvidence, CONTRACTS, mandatoryReferral } from './procedures.js';
 import { activeProcedure } from './registry.js';
 
 export function authorityContext(packet:CasePacket) {
@@ -106,6 +106,9 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
     atomicJson(requestFile,{requestId,packetHash:identity.packetHash,missing,method,family:procedure?.family,intake:intakeId,trace:trace?.id,traceHash:trace?hash(trace):undefined});
     return {status:'needs_evidence',key,requestId,missing,verified:false,method,trace:trace?.id};
   };
+  // Matter-First: the estate's own machinery is legislated, not litigated. The
+  // known-class screen decides deterministically; the intake class decides the rest.
+  if(MACHINERY_KEY_PREFIXES.some(prefix=>key.startsWith(prefix)))return {status:'instrument_required',key,reason:'Machinery question: legislate, do not litigate',verified:false,method:'mechanical'};
   if(cfg.jev&&!mandatoryReferral(packet)&&!unchangedResubmission){
     const client=deps.client??jevClient(cfg.jev.model), intakeStart=performance.now();
     try{
@@ -116,6 +119,7 @@ export async function adjudicate(input:unknown,explicitKey?:string,deps:Coordina
       intake={question:INTAKE,state:{record:packet,authority:identity.authority},answer,model:response.model,ms:response.ms};
       intakeId=saveIntakeRecord(intake);
       const category=branchAnswer(answer,cfg.jev.policy.intakeThreshold);
+      if(category==='machinery')return {status:'instrument_required',key,reason:'Machinery question: legislate, do not litigate',verified:false,method:'jev',trace:intakeId};
       const parsed=Families.safeParse(category);
       atomicJson(R('.court','intake',identity.packetHash+'.json'),{answer,model:response.model,ms:response.ms,authority:identity.authority,recordId:intakeId});
       if(parsed.success){

@@ -95,8 +95,9 @@ program.command("rule [key]")
     }
     const result=await adjudicate(packet,key,deps,!o.case);
     if(result.status==='resolved')say(`${(result.ruling as any).citation} ${result.method}`);
+    else if(result.status==='instrument_required')say(result.status,result.reason);
     else say(result.status,result.status==='pending'?result.reason:result.missing.join(', '));
-    finish('rule',{subject:result.key,status:result.status,exitCode:result.status==='needs_evidence'?7:result.status==='pending'?8:0,
+    finish('rule',{subject:result.key,status:result.status,exitCode:result.status==='needs_evidence'?7:result.status==='pending'?8:result.status==='instrument_required'?9:0,
       result:{...result,reused:result.status==='resolved'&&result.method==='precedent'}});
   }));
 
@@ -302,6 +303,14 @@ procedures.command('replay <trace>').requiredOption('--id <id>','procedure ID').
     const result=await replayTrace(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')),readProcedure(o.id,Number(o.version)));
     finish('procedures replay',{result});
   });
+
+const law=program.command('law').description('Enact instruments (statutes and notes): law that is not a ruling');
+law.command('enact <file>').description('Validate and enact an instrument through the kernel; refuses unfalsifiable law')
+ .action(mutating('law enact',async(file:string)=>{ 
+  const {enactInstrument}=await import('./kernel/instrument.js');
+  const result=await enactInstrument(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')));
+  say('Enacted '+result.citation);finish('law enact',{result});
+ }));
 
 program.command("doctor").action(async () => {
   const { leanAvailable } = await import("./lean/runner.js");

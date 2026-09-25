@@ -66,6 +66,7 @@ export const AdjudicationResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('resolved'), method: z.enum(['precedent', 'mechanical', 'jev', 'traditional']), ruling: z.unknown(), verified: z.literal(true), key: z.string(), trace: z.string().optional() }),
   z.object({ status: z.literal('needs_evidence'), key: z.string(), requestId: z.string(), missing: z.array(z.string()), verified: z.literal(false), method:z.enum(['mechanical','jev']), trace:z.string().optional() }),
   z.object({ status: z.literal('pending'), key: z.string(), reason: z.string(), verified: z.literal(false), method:z.enum(['jev','traditional']), trace:z.string().optional() }),
+  z.object({ status: z.literal('instrument_required'), key: z.string(), reason: z.string(), verified: z.literal(false), method:z.enum(['mechanical','jev']), trace:z.string().optional() }),
 ]);
 export type AdjudicationResult = z.infer<typeof AdjudicationResultSchema>;
 
