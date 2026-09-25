@@ -40,3 +40,6 @@ archive/v2/dot-vjs-runtime/
 
 # Private exact-key identity maps and original inventory bindings
 .court/projection/
+
+# This session tool directory is local noise, never part of the estate
+.codex/
