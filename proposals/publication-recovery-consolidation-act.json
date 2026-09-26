@@ -1,0 +1,94 @@
+{
+  "kind": "statute",
+  "slug": "publicationRecoveryConsolidation2026",
+  "title": "Publication Recovery Consolidation Act 2026",
+  "summary": "Consolidates and supersedes [2026] VJS 11 and 13-28: projection conditions, retention duty, assent resolution and source of force.",
+  "rule": {
+    "type": "recordRequired",
+    "scope": ".court/original-archives"
+  },
+  "supersedes": [
+    {
+      "year": 2026,
+      "ordinal": 11
+    },
+    {
+      "year": 2026,
+      "ordinal": 13
+    },
+    {
+      "year": 2026,
+      "ordinal": 14
+    },
+    {
+      "year": 2026,
+      "ordinal": 15
+    },
+    {
+      "year": 2026,
+      "ordinal": 16
+    },
+    {
+      "year": 2026,
+      "ordinal": 17
+    },
+    {
+      "year": 2026,
+      "ordinal": 18
+    },
+    {
+      "year": 2026,
+      "ordinal": 19
+    },
+    {
+      "year": 2026,
+      "ordinal": 20
+    },
+    {
+      "year": 2026,
+      "ordinal": 21
+    },
+    {
+      "year": 2026,
+      "ordinal": 22
+    },
+    {
+      "year": 2026,
+      "ordinal": 23
+    },
+    {
+      "year": 2026,
+      "ordinal": 24
+    },
+    {
+      "year": 2026,
+      "ordinal": 25
+    },
+    {
+      "year": 2026,
+      "ordinal": 26
+    },
+    {
+      "year": 2026,
+      "ordinal": 27
+    },
+    {
+      "year": 2026,
+      "ordinal": 28
+    }
+  ],
+  "vectors": {
+    "deny": {
+      "pathsChanged": [
+        ".court/original-archives/example.json"
+      ],
+      "recordsAdded": 0
+    },
+    "allow": {
+      "pathsChanged": [
+        ".court/original-archives/example.json"
+      ],
+      "recordsAdded": 1
+    }
+  }
+}
