@@ -39,13 +39,17 @@ beforeEach(()=>{
   const id=hash(plan),planFile=R('.court','evaluations','prepared',id,'plan.json'),frameFile=R('.court','evaluations','prepared',id,'frame.json');
   atomicJson(planFile,plan);atomicJson(frameFile,frame);return {id,planFile,frameFile,holdoutCount:6,latencyCount:2,purpose:'fixture'};
  });
- vi.mocked(collectSplitEvaluationLocked).mockImplementation(async(plan)=>{
-  expect(fs.existsSync(R('.court-lock','owner.json'))).toBe(true);
-  return {id:hash(plan),directory:'fixture',assessment:{passesMeasuredGates:false,reasons:[],coverage:1,perOutcome:[],jevP95:20,traditionalP95:100},
-   ...(plan.pilotEvidence?{qualification:{qualified:true,reasons:[],passesMeasuredGates:true,coverage:1,perOutcome:[],jevP95:20,traditionalP95:100,scope:'fixture'}}:{})};
- });
+vi.mocked(collectSplitEvaluationLocked).mockImplementation(async(plan)=>{
+ expect(fs.existsSync(R('.court-lock','owner.json'))).toBe(true);
+  return {id:hash(plan),directory:'fixture',assessment:pilotAssessment(),
+   ...(plan.pilotEvidence?{qualification:{...pilotAssessment(),qualified:true,passesMeasuredGates:true,scope:'fixture'}}:{})};
+});
 });
 afterEach(()=>{setRoot(old);fs.rmSync(dir,{recursive:true,force:true});});
+/** A pilot that clears every screen: 20% fast-path P95 and no total regression. */
+const pilotAssessment=(over:Record<string,unknown>={})=>({passesMeasuredGates:false,reasons:[],coverage:1,perOutcome:[],
+ jevP95:20,traditionalP95:100,fastJevP95:20,fastTraditionalP95:100,fastRatio:.2,totalRatio:.2,
+ abstentionRate:0,fallbackOverheadMs:0,resolved:2,unresolved:0,...over});
 function fixture(){
  const p=seed('scope'),cfg=loadConfig(),client={model:'jev-1.13.0',ask:vi.fn()},provider={complete:vi.fn()};
  return {p,cfg,client,provider,run:(resume?:string)=>qualificationWorkflow(p,client,provider,cfg,{development:20,resume})};
@@ -77,7 +81,7 @@ it('retains a prepared pilot across provider failure and rejects configuration d
  await expect(f.run(id)).rejects.toThrow('configuration');
 });
 it('rejects a failed pilot without preparing or running a holdout',async()=>{
- const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:{passesMeasuredGates:false,reasons:[],coverage:.1,perOutcome:[],jevP95:20,traditionalP95:100}});
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({coverage:.1})});
  const r=await f.run();expect(r.status).toBe('rejected');expect(r.assessment.qualified).toBe(false);
  expect(prepareSplitEvaluationLocked).toHaveBeenCalledTimes(1);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(1);
 });
@@ -87,15 +91,16 @@ it('rejects an internal workflow call without owning the jurisdiction lock',asyn
  expect(evaluateDecision).not.toHaveBeenCalled();expect(fs.existsSync(R('.court','evaluations'))).toBe(false);
 });
 
-it.each([81,100,120,Infinity,NaN])('does not spend a holdout after inadequate pilot P95 %s',async(jevP95)=>{
- const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:{passesMeasuredGates:false,reasons:[],coverage:1,perOutcome:[],jevP95,traditionalP95:100}});
+it.each([[.81,.5],[1,.5],[Infinity,.5],[NaN,.5],[.2,1.01],[.2,Infinity],[.2,NaN]])
+('does not spend a holdout after an inadequate pilot speed screen (fast %s, total %s)',async(fastRatio,totalRatio)=>{
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({fastRatio,totalRatio})});
  const r=await f.run();expect(r.status).toBe('rejected');expect(r.assessment.qualified).toBe(false);
- expect(r.assessment.reasons).toContain('Pilot total P95 improvement below 20%; refine before fresh qualification');
+ expect(r.assessment.reasons).toContain('Pilot fast-path or total P95 speed screen failed; refine before fresh qualification');
  expect(r.holdout).toBeUndefined();
  await f.run(r.id);
  expect(prepareSplitEvaluationLocked).toHaveBeenCalledTimes(1);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(1);
 });
-it('permits exactly twenty percent pilot improvement to proceed to independent qualification',async()=>{
- const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:{passesMeasuredGates:false,reasons:[],coverage:1,perOutcome:[],jevP95:80,traditionalP95:100}});
+it('permits exactly twenty percent fast-path improvement and no total regression to proceed',async()=>{
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({fastRatio:.8,totalRatio:1})});
  const r=await f.run();expect(r.status).toBe('completed');expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(2);
 });

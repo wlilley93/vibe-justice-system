@@ -125,7 +125,9 @@ export async function collectSplitEvaluationLocked(input:SplitPlan,caseInput:Ref
   atomicJson(path.join(directory,'accuracy.json'),accuracyReport);atomicJson(path.join(directory,'latency.json'),latencyReport);
   const assessment=assessSplitEvidence(plan,accuracyReport,latencyReport,p,policy,client.model,runtime,frame);
   let qualification:ReturnType<typeof assessSplitQualification>|undefined;
-  if(plan.pilotEvidence)qualification={...assessment,qualified:false,scope:qualificationScope(p)};
+  // Placeholder until serving verification is charged: the fast-path figure is
+  // the measured one, and qualification stays false either way.
+  if(plan.pilotEvidence)qualification={...assessment,fastVerifiedP95:assessment.fastJevP95,qualified:false,scope:qualificationScope(p)};
   if(plan.pilotEvidence&&assessment.passesMeasuredGates&&!fs.existsSync(path.join(directory,'invalidated.json'))){
    const pilotDirectory=R('.court','evaluations','split',plan.pilotEvidence.id);
    if(fs.existsSync(path.join(pilotDirectory,'invalidated.json')))throw new Error('Qualification pilot was invalidated');

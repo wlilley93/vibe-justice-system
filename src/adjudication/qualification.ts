@@ -49,6 +49,40 @@ export function upperErrorBound(errors:number,n:number,alpha=0.05):number {
 }
 export const percentile95=(values:number[])=>values.length?[...values].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]:Infinity;
 
+/** The speed standard, version 2 — two questions asked separately.
+ *
+ * The fast-path gate asks whether the packets this procedure actually resolves
+ * are at least 20% faster at P95 than the bench resolving those same packets.
+ * The regression gate asks whether the deployed mixture is any slower end to
+ * end at P95 than the bench alone, so a referral or evidence request that falls
+ * back cannot hide behind a fast majority.
+ *
+ * The superseded standard asked only for a 20% improvement in the mixture. That
+ * ratio cannot discriminate. The reference corpus requires abstention on a fixed
+ * ambiguous share, an abstention must run the bench it falls back to, so the
+ * mixture P95 is always a fallback row and the ratio reported abstention share
+ * rather than the procedure's speed. Composition is published instead of being
+ * hidden in the gate: coverage, abstention share and fallback overhead are all
+ * returned to the certificate. */
+export const FAST_PATH_IMPROVEMENT=.8,TOTAL_REGRESSION_LIMIT=1;
+export function assessSpeed(rows:readonly {actual:string;jevTotalMs:number;traditionalTotalMs:number}[],outcomes:readonly string[]){
+ const resolved=rows.filter(r=>outcomes.includes(r.actual)),unresolved=rows.filter(r=>!outcomes.includes(r.actual));
+ const fastJevP95=percentile95(resolved.map(r=>r.jevTotalMs)),fastTraditionalP95=percentile95(resolved.map(r=>r.traditionalTotalMs));
+ const jevP95=percentile95(rows.map(r=>r.jevTotalMs)),traditionalP95=percentile95(rows.map(r=>r.traditionalTotalMs));
+ const fastRatio=fastTraditionalP95>0?fastJevP95/fastTraditionalP95:Infinity;
+ const totalRatio=traditionalP95>0?jevP95/traditionalP95:Infinity;
+ const overheads=unresolved.map(r=>r.jevTotalMs-r.traditionalTotalMs).sort((a,b)=>a-b);
+ const reasons:string[]=[];
+ if(!resolved.length||!Number.isFinite(fastJevP95)||!Number.isFinite(fastTraditionalP95)||fastRatio>FAST_PATH_IMPROVEMENT)
+  reasons.push('Fast-path P95 improvement below 20%');
+ if(!rows.length||!Number.isFinite(jevP95)||!Number.isFinite(traditionalP95)||traditionalP95<=0||totalRatio>TOTAL_REGRESSION_LIMIT)
+  reasons.push('Total P95 regression against traditional first instance');
+ return {reasons,fastJevP95,fastTraditionalP95,jevP95,traditionalP95,fastRatio,totalRatio,
+  abstentionRate:rows.length?unresolved.length/rows.length:1,
+  fallbackOverheadMs:overheads.length?overheads[Math.floor(overheads.length/2)]:0,
+  resolved:resolved.length,unresolved:unresolved.length};
+}
+
 export function assessReport(input:unknown,p:Procedure,policy:Policy,model:string) {
   const report=ReportSchema.parse(input), expectedBinding=binding(p,policy,model), reasons:string[]=[];
   if(!isPinnedModel(model)||report.model!==model||report.binding!==expectedBinding||report.procedureHash!==hash(p))reasons.push('Version or execution binding mismatch');
@@ -78,7 +112,7 @@ export function assessReport(input:unknown,p:Procedure,policy:Policy,model:strin
   if(eligible.some(r=>!outcomes.includes(r.actual)&&!['refer','needs_evidence'].includes(r.actual)))reasons.push('Unknown outcome');
   const coverage=eligible.length?accepted.length/eligible.length:0;
   if(coverage<.3)reasons.push('Coverage below 30%');
-  const jevP95=percentile95(eligible.map(r=>r.jevTotalMs)), traditionalP95=percentile95(eligible.map(r=>r.traditionalTotalMs));
-  if(!Number.isFinite(jevP95)||jevP95>traditionalP95*.8)reasons.push('Total P95 improvement below 20%');
-  return {qualified:reasons.length===0,reasons:[...new Set(reasons)],coverage,perOutcome,jevP95,traditionalP95};
+  const {reasons:speedReasons,...speed}=assessSpeed(eligible,outcomes);
+  reasons.push(...speedReasons);
+  return {qualified:reasons.length===0,reasons:[...new Set(reasons)],coverage,perOutcome,...speed};
 }

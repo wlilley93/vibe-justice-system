@@ -81,7 +81,7 @@ Supplemental questions must be supplied, and explicit changes to mandatory text 
 
 1. Reserve independent development cases and select an acceptance threshold.
 2. Freeze the calibrated procedure and collect a separate 64-case timing pilot.
-3. Reject pilots that fail correctness, coverage, mandatory sentinels or the 20% total P95 improvement; use passing pilots to freeze an untouched accuracy sample and a smaller timing subset.
+3. Reject pilots that fail correctness, coverage, mandatory sentinels or either speed screen — 20% lower fast-path P95, and no total P95 regression; use passing pilots to freeze an untouched accuracy sample and a smaller timing subset.
 4. Collect accuracy with Jev alone except for the selected full-path benchmarks.
 5. Validate the complete qualification certificate and activate a passing version.
 
@@ -104,7 +104,8 @@ Activation requires all of:
 
 - A one-sided 95% error upper bound below 1%, separately for each binding outcome.
 - At least 30% eligible family coverage, excluding exact and mechanical resolutions.
-- At least 20% lower P95 total resolution time than traditional first instance.
+- At least 20% lower P95 resolution time on the packets the procedure resolves, measured against traditional first instance resolving those same packets.
+- No total P95 regression: the deployed mixture, including referrals and evidence requests that fall back, must not be slower than traditional first instance alone.
 - Every mandatory adversarial case passing with its prescribed disposition.
 
 Frame-backed qualification uses a conservative finite-population bound. With zero

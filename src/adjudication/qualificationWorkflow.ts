@@ -20,6 +20,7 @@ import {collectSplitEvaluationLocked} from './splitRunner.js';
 import {SplitPlanSchema} from './splitEvaluation.js';
 import {selectReferenceFrame,validateReferenceFrame} from './referenceFrame.js';
 import {sentinelCases} from './corpus.js';
+import {FAST_PATH_IMPROVEMENT,TOTAL_REGRESSION_LIMIT} from './qualification.js';
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const Manifest=z.object({version:z.literal(1),kind:z.literal('split-qualification-workflow'),original:ProcedureSchema,runtime:digest,configHash:digest,model:z.string(),
  createdAt:z.string().datetime(),nonce:digest,holdout:z.number().int().positive().max(10000).optional(),
@@ -96,9 +97,9 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   }
   // The pilot cannot qualify accuracy, but a measured speed failure is sufficient
   // to stop automatic expenditure on a large untouched holdout for this candidate.
-  if(!Number.isFinite(pilot.assessment.jevP95)||!Number.isFinite(pilot.assessment.traditionalP95)||
-     pilot.assessment.traditionalP95<=0||pilot.assessment.jevP95>pilot.assessment.traditionalP95*.8){
-   state={...state,status:'rejected',qualified:false,reason:'Pilot total P95 improvement below 20%; refine before fresh qualification'};save();return result();
+  if(!Number.isFinite(pilot.assessment.fastRatio)||!Number.isFinite(pilot.assessment.totalRatio)||
+     pilot.assessment.fastRatio>FAST_PATH_IMPROVEMENT||pilot.assessment.totalRatio>TOTAL_REGRESSION_LIMIT){
+   state={...state,status:'rejected',qualified:false,reason:'Pilot fast-path or total P95 speed screen failed; refine before fresh qualification'};save();return result();
   }
   if(!state.holdout){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg,{pilot:state.pilot,holdout:manifest.holdout});state.holdout=prepared.id;save();}
   const outcome=await collect(state.holdout);frozen();

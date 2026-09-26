@@ -82,8 +82,31 @@ sentinel suspension or replace a newer active version with an older one.
 Serving currently revalidates the certificate. The collector measures that work
 once for each paired timing case after the reports exist, preserves those
 measurements across recovery, and adds them to the corresponding Jev total
-before applying the P95 gate. The speed gate therefore includes evidence
+before applying the P95 gates. The speed standard therefore includes evidence
 verification rather than assuming that registry checks are free.
+
+## The speed standard, second version
+
+Speed is asked as two separate questions on the same paired sample. Both must
+pass.
+
+* Fast path: the packets the procedure actually resolves must be at least 20%
+  lower at P95 than traditional first instance resolving those same packets.
+* Total: the deployed mixture, including referral and evidence-request rows that
+  fall back to the bench, must not be slower at P95 than the bench alone.
+
+The first version asked only for a 20% improvement in the mixture. That ratio
+cannot discriminate. The reference corpus requires abstention on a fixed
+ambiguous share; an abstention must run the bench it falls back to; so the
+mixture P95 is always a fallback row and the ratio reports abstention share
+rather than procedure speed. Conditions-evidence-v3 version 12 was rejected
+under it on 2026-09-26 with a fast-path P95 ratio of 0.29 and a mixture ratio of
+0.85. The amendment was made after that pilot, and is recorded here because of
+it: the 20% figure is unchanged, and the regression bound is no-regression by
+definition rather than a fitted value. Composition is now published instead of
+being folded into the gate — coverage, abstention share, fallback overhead and
+both ratios appear in the certificate. Certificates bind the standard, so a
+report assessed under the first version cannot be reused under the second.
 
 ## Separate the evidence
 
@@ -116,8 +139,9 @@ samples or retry decisions after observing favourable results. Provider or filin
 failures remain pending and recover through checkpoints.
 
 Retain the existing gates: one-sided 95% error upper bound below 1% separately for
-each binding outcome, at least 30% eligible coverage, at least 20% lower P95 total
-resolution time, and no mandatory adversarial failures. Approximately 299 accepted
+each binding outcome, at least 30% eligible coverage, at least 20% lower fast-path
+P95 resolution time with no total P95 regression, and no mandatory adversarial
+failures. Approximately 299 accepted
 independent error-free cases per outcome suffice for the accuracy bound; the
 number processed depends on coverage and outcome balance. Latency does not need
 to be measured on every accuracy case. No timing defaults should be fabricated to

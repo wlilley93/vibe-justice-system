@@ -46,7 +46,7 @@ export async function prepareSplitEvaluationLocked(input:Procedure,provider:LLMP
    if(hash(plan)!==options.pilot||manifest.configHash!==hash(cfg))throw new Error('Timing pilot binding changed');
    const accuracy=AccuracyReportSchema.parse(read(directory+'/accuracy.json')),latency=LatencyReportSchema.parse(read(directory+'/latency.json'));
    const assessment=assessSplitEvidence(plan,accuracy,latency,p,jev.policy,jev.model,runtime,manifest.frame);
-   const allowed=['Error bound unqualified for ','Total P95 improvement below 20%'];
+   const allowed=['Error bound unqualified for ','Fast-path P95 improvement below 20%','Total P95 regression against traditional first instance'];
    if(assessment.reasons.some(r=>!allowed.some(prefix=>r.startsWith(prefix)))||assessment.perOutcome.some(o=>o.errors))throw new Error('Pilot failed correctness, coverage or evidence checks; refine before qualification');
    sizing=sizeLatencySample(latency.rows);
    if(!sizing.adequate)throw new Error('Timing pilot too variable for the bounded sample schedule');

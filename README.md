@@ -202,7 +202,8 @@ The included configuration is shadow with **no qualified seeds**. Traditional fi
 instance remains authoritative. Auto mode can use only versions that pass every gate.
 
 Qualification requires <1% one-sided 95% error upper bound separately per binding outcome,
-≥30% coverage, ≥20% P95 end-to-end improvement and all mandatory adversarial cases passing.
+≥30% coverage, ≥20% fast-path P95 improvement with no total P95 regression, and all
+mandatory adversarial cases passing.
 Evaluation calibrates on development cases, runs a separate 64-case timing pilot,
 then freezes an untouched accuracy sample and a smaller full-path timing subset.
 It uses live models and verified filing in disposable jurisdictions; it may be costly.

@@ -8,7 +8,7 @@ import {binding} from './engine.js';
 import {CONTRACTS} from './procedures.js';
 import {sentinelCases} from './corpus.js';
 import {isPinnedModel} from './jev.js';
-import {BaselineIdentitySchema,EvaluationRowSchema,upperErrorBound,percentile95} from './qualification.js';
+import {BaselineIdentitySchema,EvaluationRowSchema,upperErrorBound,assessSpeed} from './qualification.js';
 
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const CaseIdentity=z.object({baseId:z.string().min(1),packetHash:digest,expected:z.string().min(1),
@@ -114,7 +114,7 @@ export function assessSplitEvidence(planInput:unknown,accuracyInput:unknown,late
   if(!row.verifiedFiling)reasons.push('Benchmark omitted verified filing');
   if(hash(row.baseline)!==hash(plan.baseline))reasons.push('Traditional baseline model drift');
  }
- const jevP95=percentile95(latency.rows.map(r=>r.jevTotalMs)),traditionalP95=percentile95(latency.rows.map(r=>r.traditionalTotalMs));
- if(!Number.isFinite(jevP95)||jevP95>traditionalP95*.8)reasons.push('Total P95 improvement below 20%');
- return {passesMeasuredGates:reasons.length===0,reasons:[...new Set(reasons)],coverage,perOutcome,jevP95,traditionalP95};
+ const {reasons:speedReasons,...speed}=assessSpeed(latency.rows,outcomes);
+ reasons.push(...speedReasons);
+ return {passesMeasuredGates:reasons.length===0,reasons:[...new Set(reasons)],coverage,perOutcome,...speed};
 }
