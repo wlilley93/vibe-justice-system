@@ -20,7 +20,7 @@
     "modelProvider": "openai",
     "endpoint": "ws://127.0.0.1:10500",
     "effort": "low",
-    "timeoutMs": 120000,
+    "timeoutMs": 300000,
     "instructionPinsFile": ".court/runtime/codex-instruction-pins.json"
   }
 }
