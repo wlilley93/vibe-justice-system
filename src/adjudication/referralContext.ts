@@ -67,5 +67,10 @@ export function referralContext(input:Record<string,unknown>,policy?:Policy):Rec
 
 /** One bench envelope for production referrals and measured qualification legs. */
 export function benchReferralContext(authority:unknown,referral:string,trace:DecisionTrace|undefined,policy?:Policy,intake?:IntakeRecord):string {
- return JSON.stringify(referralContext({authority,jev:{referral,trace:referralTrace(trace,policy),...(intake?{intake}:{})}},policy),null,2);
+ // Serialised without indentation. The envelope is a lossless encoding whose
+ // reconstruction rules are carried inside it, and every referral asks the
+ // bench to read it as well as the packet: measured on the conditions pilot the
+ // pretty-printed form was 91 KB against a 16 KB plain payload, and that prefill
+ // is what lifted the mixed-path P95 above the bench on abstained cases.
+ return JSON.stringify(referralContext({authority,jev:{referral,trace:referralTrace(trace,policy),...(intake?{intake}:{})}},policy));
 }

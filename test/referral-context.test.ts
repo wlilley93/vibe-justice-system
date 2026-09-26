@@ -48,7 +48,11 @@ it('preserves legacy inputs and avoids enlarging small contexts',()=>{
 it('uses the production envelope for complete benchmark traces and referral reasons',()=>{
  const f=fixture();
  const serialized=benchReferralContext(f.authority,'uncertain',f.trace,policy);
- expect(serialized).toBe(JSON.stringify(referralContext(f.context,policy),null,2));
+ expect(serialized).toBe(JSON.stringify(referralContext(f.context,policy)));
+ // Indentation is not information: the envelope is read on every referral, so
+ // the measured prompt must stay close to the encoded content.
+ expect(serialized).not.toContain('\n');
+ expect(serialized.length).toBeLessThan(JSON.stringify(referralContext(f.context,policy),null,2).length);
  const restored=expandReferralContext(JSON.parse(serialized));
  expect((restored.jev as any).referral).toBe('uncertain');
  expect(expandTrace((restored.jev as any).trace)).toEqual(f.trace);
