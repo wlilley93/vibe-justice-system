@@ -9,6 +9,14 @@ import Vjs.Book
 namespace Vjs
 open Vps
 
+-- [2026] VJS 29 (Publication Recovery Consolidation Act 2026): deny vector
+example : gate { pathsChanged := [".court/original-archives/example.json"], recordsAdded := 0 }
+    = .deny [publicationRecoveryConsolidation2026.cite] := by native_decide
+
+-- [2026] VJS 29: allow vector
+example : gate { pathsChanged := [".court/original-archives/example.json"], recordsAdded := 1 }
+    = .allow := by native_decide
+
 -- [2026] VJS 2 (Judgment Integrity Act): deny vector
 example : gate { pathsChanged := [".justice/judgments/first-instance/001-x.md"], recordsAdded := 0 }
     = .deny [actJudgmentIntegrity.cite] := by native_decide
