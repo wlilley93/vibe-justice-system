@@ -108,8 +108,10 @@ export async function collectSplitEvaluationLocked(input:SplitPlan,caseInput:Ref
      atomicJson(path.join(directory,'invalidated.json'),{reason:'Mandatory sentinel failed',baseId:identity.baseId});
      break;
     }
-   }catch{
+   }catch(error){
+    // Silent failures cost whole runs: keep the message privately beside the state.
     atomicJson(path.join(directory,'progress.json'),{state:'pending',completed:accuracy.length,baseId:identity.baseId});
+    try{atomicJson(path.join(directory,'failure.json'),{baseId:identity.baseId,message:error instanceof Error?error.message:String(error),at:new Date().toISOString()});}catch{}
     throw pending();
    }
   }

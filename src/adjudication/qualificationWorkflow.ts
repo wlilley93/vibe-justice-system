@@ -58,7 +58,9 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
  state.status='running';delete state.reason;save();
  try{
   if(!state.procedure){
-   const thresholds=[.4,.5,.6,.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.4};
+   // The floor matches ProcedureSchema (threshold >= 0.5): the permissive variant
+   // must itself be a valid procedure or the development loop cannot run at all.
+   const thresholds=[.5,.6,.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.5};
    const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
    for(const test of manifest.development){
     frozen();const journal=new EvaluationJournal(directory+'/development/'+hash(test.baseId)+'.json',hash({id,test}));
@@ -106,7 +108,9 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   if(['Timing pilot too variable','Pilot does not support','Pilot failed correctness','Semantic population exhausted'].some(prefix=>message.startsWith(prefix))){
    state={...state,status:'rejected',qualified:false,reason:'Pilot or reference population cannot support qualification'};save();return result();
   }
-  state.status='pending';state.reason='Qualification workflow pending; existing checkpoints retained';save();
+  state.status='pending';state.reason='Qualification workflow pending; existing checkpoints retained';
+  try{atomicJson(directory+'/pending.json',{message:error instanceof Error?error.message:String(error),at:new Date().toISOString()});}catch{}
+  save();
   throw Object.assign(new Error('Qualification workflow pending; resume '+id),{code:8});
  }
 }

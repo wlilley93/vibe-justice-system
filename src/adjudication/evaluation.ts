@@ -169,7 +169,7 @@ export async function qualifyProcedure(original:Procedure,client:DecisionClient,
   const {development,holdout,population}=qualificationCorpus(original.family,options.development,options.holdout,salt,excludedBases);
   const developmentDirectory=R('.court','evaluations',hash({kind:'development',salt,procedure:original,model:client.model}));
   atomicJson(path.join(developmentDirectory,'development.json'),{version:1,bases:development.map(c=>c.baseId),salt,procedure:original,model:client.model});
-  const thresholds=[.4,.5,.6,.7,.8,.85,.9,.95,.98];
+  const thresholds=[.5,.6,.7,.8,.85,.9,.95,.98];
   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
   // Record at the most permissive threshold. Higher thresholds can only shorten
   // these routes, so exact question/state replay supplies their development runs.
