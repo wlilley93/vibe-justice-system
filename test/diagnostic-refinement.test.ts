@@ -37,7 +37,7 @@ it('supplies both counterexamples and preserved successes with recomputed packet
  if(result.status!=='candidate')throw new Error('Expected candidate');
  const provenance=JSON.parse(fs.readFileSync(path.join(dir,'.court/procedures/refinements',hash(result.candidate)+'.json'),'utf8'));
  expect(provenance.sourceHash).toBe(hash(f.report));expect(provenance.originalHash).toBe(hash(f.p));
- expect(result.observations).toBe(50);expect(fs.existsSync(path.join(dir,'.court/procedures'))?fs.readdirSync(path.join(dir,'.court/procedures')).filter(f=>f.startsWith('conditions-active')):[]).toEqual([]);
+ expect(result.observations).toBe(90);expect(fs.existsSync(path.join(dir,'.court/procedures'))?fs.readdirSync(path.join(dir,'.court/procedures')).filter(f=>f.startsWith('conditions-active')):[]).toEqual([]);
 });
 it.each(['label','packet','base','order','missing row','extra row','model','binding','procedure','pending','unknown actual'])(
  'rejects changed diagnostic %s without calling the bench',async change=>{

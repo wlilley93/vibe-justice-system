@@ -138,6 +138,25 @@ export function scenarioDiagnostics(family?:Family):ReferenceCase[]{
  for(const expression of [{all:[{atom:'tests'},{atom:'approval'}]},{any:[{atom:'tests'},{atom:'approval'}]},{not:{atom:'tests'}}]){
   for(const tests of [true,false,null])for(const approval of [true,false,null])worlds.push({family:'conditions',expression,values:{tests,approval}});
  }
+ // Shapes the qualification population uses and the binary set above cannot
+ // express: n-ary and nested connectives. One established true disjunct settles
+ // an OR however many other terms are unverified, and one established false
+ // conjunct settles an AND. Refinement from diagnostics was blind to these
+ // shapes, so candidates that only mis-handled them looked clean here.
+ for(const expression of [
+  {any:[{atom:'tests'},{atom:'approval'},{atom:'receipt'}]},
+  {all:[{atom:'tests'},{atom:'approval'},{atom:'receipt'}]},
+  {any:[{atom:'tests'},{not:{atom:'approval'}},{atom:'receipt'}]},
+  {all:[{any:[{atom:'tests'},{atom:'approval'}]},{all:[{atom:'receipt'},{atom:'review'}]}]},
+  {any:[{all:[{atom:'tests'},{atom:'approval'}]},{all:[{atom:'receipt'},{atom:'review'}]}]},
+ ]){
+  for(const values of [
+   {tests:true,approval:null,receipt:false,review:null},
+   {tests:null,approval:null,receipt:false,review:false},
+   {tests:true,approval:true,receipt:null,review:null},
+   {tests:null,approval:null,receipt:null,review:null},
+  ])worlds.push({family:'conditions',expression,values});
+ }
  for(const base of [{family:'completion',stage:'delivery',result:'confirmed'},scope,{family:'conditions',expression:{atom:'tests'},values:{tests:true}}])
   for(const change of [{identity:'different'},{identity:'unknown'},{disputed:true},{ambiguous:true}])worlds.push({...base,...change});
  const unique=new Map(worlds.map(w=>[scenarioCase(w,'development').baseId,w]));
