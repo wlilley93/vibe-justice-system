@@ -25,12 +25,15 @@ describe('calibration projects the standard the holdout enforces',()=>{
   // estimate, which is why the rate rule selected it, and outside it as a bound.
   for(const p of eight.projected)expect(p.errors).toBeGreaterThan(0);
  });
- it('refuses one error in a projected outcome sample',()=>{
+ it('refuses one development error once it projects beyond the sample it buys',()=>{
+  // The target is what decides this. Eight hundred accepted certifies two errors
+  // in the rarer outcome (0.96%) and three at 1.17%: one development error in the
+  // development sample of one hundred and ninety-seven scales to four in eight
+  // hundred and four, which is 1.37%, so it is refused. A sample that measured
+  // clean at the same threshold is what the extra cases are bought to certify.
   const eightFive=project(scores.find(s=>s.threshold===.85)!);
   expect(eightFive.admissible).toBe(false);
   for(const p of eightFive.projected)expect(p.n).toBeGreaterThanOrEqual(QUALIFICATION_TARGET_PER_OUTCOME-1);
-  // A single development error lands as one or two errors in a sample of about
-  // three hundred and sixty, and that alone carries the bound past one per cent.
   expect(eightFive.projected.reduce((sum,p)=>sum+p.errors,0)).toBeGreaterThan(0);
   expect(eightFive.projected.some(p=>p.upper>=.01)).toBe(true);
  });

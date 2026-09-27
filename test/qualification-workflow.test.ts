@@ -106,16 +106,31 @@ it('rejects an internal workflow call without owning the jurisdiction lock',asyn
  expect(evaluateDecision).not.toHaveBeenCalled();expect(fs.existsSync(R('.court','evaluations'))).toBe(false);
 });
 
-it.each([[.81,.5],[1,.5],[Infinity,.5],[NaN,.5],[.2,1.06],[.2,Infinity],[.2,NaN]])
-('does not spend a holdout after an inadequate pilot speed screen (fast %s, total %s)',async(fastRatio,totalRatio)=>{
- const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({fastRatio,totalRatio})});
+it.each([['Fast-path P95 improvement below 20%'],['Typical packet not 20% faster than the bench'],
+ ['Referral overhead above a quarter of the bench time']])
+('does not spend a holdout after an inadequate pilot speed screen (%s)',async(reason)=>{
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({reasons:[reason]})});
  const r=await f.run();expect(r.status).toBe('rejected');expect(r.assessment.qualified).toBe(false);
  expect(r.assessment.reasons).toContain('Pilot fast-path or total P95 speed screen failed; refine before fresh qualification');
  expect(r.holdout).toBeUndefined();
  await f.run(r.id);
  expect(prepareSplitEvaluationLocked).toHaveBeenCalledTimes(1);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(1);
 });
-it('permits exactly twenty percent fast-path improvement and no total regression to proceed',async()=>{
- const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({fastRatio:.8,totalRatio:1})});
+it('proceeds when the pilot carries no speed reason',async()=>{
+ const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({fastRatio:.8,mixtureRatio:.8,totalRatio:1})});
  const r=await f.run();expect(r.status).toBe('completed');expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(2);
+});
+it('honours a pinned threshold and records the projection beside it',async()=>{
+ const f=fixture(),r=await qualificationWorkflow(f.p,f.client,f.provider,f.cfg,{development:20,threshold:.95});
+ expect(r.status).toBe('completed');expect(r.procedure.threshold).toBe(.95);
+ const calibration=JSON.parse(fs.readFileSync(R('.court','evaluations','workflows',r.id,'calibration.json'),'utf8'));
+ expect(calibration.pinned).toBe(true);expect(calibration.selected).toBe(.95);
+ expect(calibration.projection.threshold).toBe(.95);
+ // A pin buys nothing else: the pilot still screened and the holdout still decided.
+ expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(2);
+ expect(evaluateDecision).toHaveBeenCalledTimes(20);
+});
+it('refuses a pin that is not a calibration step',async()=>{
+ const f=fixture();
+ await expect(qualificationWorkflow(f.p,f.client,f.provider,f.cfg,{development:20,threshold:.83})).rejects.toThrow('Pinned threshold');
 });

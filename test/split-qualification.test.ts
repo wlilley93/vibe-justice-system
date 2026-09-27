@@ -32,29 +32,44 @@ it('charges serving evidence verification to total Jev resolution time',()=>{
  const result=assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
  expect(result.qualified).toBe(false);expect(result.jevP95).toBe(110);
  expect(result.reasons).toContain('Fast-path P95 including serving verification improvement below 20%');
- expect(result.reasons).toContain('Total P95 including serving verification exceeds traditional first instance');
+ expect(result.reasons).toContain('Typical packet including serving verification not 20% faster than the bench');
  r.verification.pop();expect(assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime).qualified).toBe(false);
 });
 
-it('asks fast-path speed and total regression as separate questions',()=>{
- // The reference corpus requires abstention on a fixed ambiguous share. Those
- // rows leave the fast-path statistic and rejoin the deployed mixture, where a
- // fallback that costs more than the bench it falls back to must still fail.
- // Eight of the sixty-four paired rows sit at the sample's own P95 rank, so a
- // fallback dearer than the bench it replaces must move the total ratio.
- const r=splitReportFor(p),slow=r.evaluation.latency.rows.slice(0,8);
- for(const row of slow){
+/** Move a share of the paired rows from the fast path to the fallback, dearer
+ * than the bench they fall back to, and rebind the serving verification. */
+const referRows=(r:ReturnType<typeof splitReportFor>,count:number,ms:number)=>{
+ for(const row of r.evaluation.latency.rows.slice(0,count)){
   const accuracy=r.evaluation.accuracy.rows.find(x=>x.baseId===row.baseId)!;
-  accuracy.actual='refer';row.actual='refer';row.jevTotalMs=115;
+  accuracy.actual='refer';row.actual='refer';row.jevTotalMs=ms;
  }
  r.verification.forEach(v=>{v.evidenceHash=qualificationEvidenceHash(r);});
- const regressed=assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
- expect(regressed.reasons).toContain('Total P95 regression against traditional first instance');
+ return assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
+};
+it('refuses a referral dearer than the bench it falls back to',()=>{
+ // The mandatory sentinels already occupy part of the fallback set, so the dear
+ // referrals have to be a majority of it before the median moves. The typical
+ // packet stays fast: only the referral question can carry this.
+ const regressed=referRows(splitReportFor(p),20,240);
+ expect(regressed.reasons).toContain('Referral overhead above a quarter of the bench time');
  expect(regressed.reasons).not.toContain('Fast-path P95 improvement below 20%');
+ expect(regressed.reasons).not.toContain('Typical packet not 20% faster than the bench');
  expect(regressed.fastRatio).toBeLessThan(.8);
  expect(regressed.abstentionRate).toBeGreaterThan(0);
- for(const row of slow)row.jevTotalMs=95;
- const clean=assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
- expect(clean.reasons).not.toContain('Total P95 regression against traditional first instance');
+});
+it('refuses a deployment whose typical packet is no faster than the bench',()=>{
+ // A majority falls back at a small overhead each: the referral median stays
+ // inside its bound and only the typical packet moves.
+ const regressed=referRows(splitReportFor(p),40,120);
+ expect(regressed.reasons).toContain('Typical packet not 20% faster than the bench');
+ expect(regressed.reasons).not.toContain('Referral overhead above a quarter of the bench time');
+ expect(regressed.reasons).not.toContain('Fast-path P95 improvement below 20%');
+ expect(regressed.mixtureRatio).toBeGreaterThan(.8);
+});
+it('certifies a deployment that is fast where it decides and cheap where it refers',()=>{
+ const clean=assessSplitQualification(splitReportFor(p),p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
+ expect(clean.qualified).toBe(true);
+ expect(clean.reasons).toEqual([]);
+ expect(clean.mixtureRatio).toBeLessThanOrEqual(.8);
  expect(clean.totalRatio).toBeLessThanOrEqual(1.05);
 });

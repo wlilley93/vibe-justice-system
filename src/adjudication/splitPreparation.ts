@@ -14,7 +14,7 @@ import {createReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
 import {evaluationRuntimeDigest,previouslyExposedBases} from './evaluationRun.js';
 import {SplitPlanSchema,AccuracyReportSchema,LatencyReportSchema,assessSplitEvidence,validateSplitPlan} from './splitEvaluation.js';
 import {PILOT_COUNT,sizeLatencySample} from './pilotSizing.js';
-import {QUALIFICATION_TARGET_PER_OUTCOME} from './qualification.js';
+import {QUALIFICATION_TARGET_PER_OUTCOME,SPEED_REASONS} from './qualification.js';
 const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
 
 /** Freeze evaluator-owned inputs. No holdout model calls or activation occur.
@@ -47,7 +47,7 @@ export async function prepareSplitEvaluationLocked(input:Procedure,provider:LLMP
    if(hash(plan)!==options.pilot||manifest.configHash!==hash(cfg))throw new Error('Timing pilot binding changed');
    const accuracy=AccuracyReportSchema.parse(read(directory+'/accuracy.json')),latency=LatencyReportSchema.parse(read(directory+'/latency.json'));
    const assessment=assessSplitEvidence(plan,accuracy,latency,p,jev.policy,jev.model,runtime,manifest.frame);
-   const allowed=['Error bound unqualified for ','Fast-path P95 improvement below 20%','Total P95 regression against traditional first instance'];
+   const allowed=['Error bound unqualified for ',...SPEED_REASONS];
    // Same rule as the workflow screen and the calibration: judge the rate the
    // holdout enforces, not the presence of a single error. One error in 244
    // accepted decisions is 0.41%, well inside the 1% bound, and refusing it here

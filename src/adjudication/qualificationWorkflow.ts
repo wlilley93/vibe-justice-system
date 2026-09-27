@@ -20,23 +20,29 @@ import {collectSplitEvaluationLocked} from './splitRunner.js';
 import {SplitPlanSchema} from './splitEvaluation.js';
 import {selectReferenceFrame,validateReferenceFrame} from './referenceFrame.js';
 import {sentinelCases} from './corpus.js';
-import {FAST_PATH_IMPROVEMENT,TOTAL_REGRESSION_LIMIT,projectThreshold} from './qualification.js';
+import {projectThreshold,SPEED_REASONS} from './qualification.js';
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const Manifest=z.object({version:z.literal(1),kind:z.literal('split-qualification-workflow'),original:ProcedureSchema,runtime:digest,configHash:digest,model:z.string(),
  createdAt:z.string().datetime(),nonce:digest,holdout:z.number().int().positive().max(10000).optional(),
  development:z.array(z.object({baseId:z.string(),split:z.literal('development'),packet:CasePacketSchema,expected:z.string()}).strict()).min(1).max(1000)}).strict();
 const State=z.object({procedure:ProcedureSchema.optional(),pilot:digest.optional(),holdout:digest.optional(),status:z.enum(['running','pending','rejected','completed']),
  reason:z.string().optional(),qualified:z.boolean().optional()}).strict();
+const CALIBRATION_THRESHOLDS=[.5,.6,.7,.8,.85,.9,.95,.98];
 
 const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
-export async function qualificationWorkflow(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,options:{development?:number;holdout?:number;resume?:string;waitMs?:number}={}){
+export async function qualificationWorkflow(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,options:{development?:number;holdout?:number;resume?:string;threshold?:number;waitMs?:number}={}){
  return withLock('qualification workflow',()=>qualificationWorkflowLocked(original,client,provider,cfg,options),{waitMs:options.waitMs});
 }
 /** Internal entry point for CLI/refinement that already owns the court lock. */
 export async function qualificationWorkflowLocked(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,
- options:{development?:number;holdout?:number;resume?:string}={}){
- assertLockHeld();recoverFilings();const p=validateProcedure(original),jev=cfg.jev,runtime=evaluationRuntimeDigest();
+ options:{development?:number;holdout?:number;resume?:string;threshold?:number}={}){
+  assertLockHeld();recoverFilings();const p=validateProcedure(original),jev=cfg.jev,runtime=evaluationRuntimeDigest();
  if(!jev||cfg.provider==='mock'||!isPinnedModel(client.model)||client.model!==jev.model||hash(cfg)!==hash(loadConfig()))throw new Error('Live pinned workflow configuration required');
+ // Validated before the workflow's own failure handling: a bad pin is the
+ // caller's error and must be reported as one, not filed as a pending run.
+ const pinned=options.threshold;
+ if(pinned!==undefined&&!(pinned>=p.threshold&&pinned<=1&&CALIBRATION_THRESHOLDS.includes(pinned)))
+  throw new Error('Pinned threshold must be one of the calibration steps at or above the procedure threshold');
  let manifest:z.infer<typeof Manifest>,id:string;
  if(options.resume){
   id=digest.parse(options.resume);manifest=Manifest.parse(read(R('.court','evaluations','workflows',id,'manifest.json')));
@@ -61,7 +67,7 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   if(!state.procedure){
    // The floor matches ProcedureSchema (threshold >= 0.5): the permissive variant
    // must itself be a valid procedure or the development loop cannot run at all.
-   const thresholds=[.5,.6,.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.5};
+   const thresholds=CALIBRATION_THRESHOLDS,permissive={...p,threshold:.5};
    const outcomes:readonly string[]=CONTRACTS[p.family].outcomes;
    type Cell={accepted:number;errors:number};
    const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0,
@@ -93,9 +99,17 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
    // rather than after it.
    const considered=thresholds.map(threshold=>projectThreshold(threshold,scores.get(threshold)!.perOutcome,outcomes,manifest.development.length));
    const acceptable=considered.filter(c=>c.admissible).sort((a,b)=>scores.get(b.threshold)!.accepted-scores.get(a.threshold)!.accepted||b.threshold-a.threshold);
-   atomicJson(directory+'/calibration.json',{scores:Object.fromEntries(scores),considered,selected:acceptable[0]?.threshold??null});
-   if(!acceptable.length){state={...state,status:'rejected',reason:'No development threshold projects an error bound the holdout could certify',qualified:false};save();return result();}
-   const threshold=acceptable[0].threshold,version=threshold===p.threshold?p.version:Math.max(p.version,...listProcedures().filter(x=>x.id===p.id).map(x=>x.version))+1;
+   // An operator may pin the threshold. The pin is recorded with the projection
+   // that would have refused it, and it buys nothing else: the pilot still screens
+   // and the holdout still decides. It exists because a six hundred case
+   // development sample cannot see a rate of a few tenths of one per cent, so the
+   // choice between two thresholds that both measure clean there has to be made
+   // on the pilot's evidence, and the workflow buys one pilot rather than two.
+   const projected=considered.find(c=>c.threshold===pinned);
+   atomicJson(directory+'/calibration.json',{scores:Object.fromEntries(scores),considered,
+    selected:pinned??acceptable[0]?.threshold??null,...(pinned===undefined?{}:{pinned:true,projection:projected})});
+   if(pinned===undefined&&!acceptable.length){state={...state,status:'rejected',reason:'No development threshold projects an error bound the holdout could certify',qualified:false};save();return result();}
+   const threshold=pinned??acceptable[0].threshold,version=threshold===p.threshold?p.version:Math.max(p.version,...listProcedures().filter(x=>x.id===p.id).map(x=>x.version))+1;
    state.procedure=saveCandidate({...p,threshold,version});save();
   }
   const candidate=state.procedure;
@@ -123,8 +137,9 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   }
   // The pilot cannot qualify accuracy, but a measured speed failure is sufficient
   // to stop automatic expenditure on a large untouched holdout for this candidate.
-  if(!Number.isFinite(pilot.assessment.fastRatio)||!Number.isFinite(pilot.assessment.totalRatio)||
-     pilot.assessment.fastRatio>FAST_PATH_IMPROVEMENT||pilot.assessment.totalRatio>TOTAL_REGRESSION_LIMIT){
+  // Read the assessment's own reasons rather than restating the arithmetic here:
+  // a second copy of a rule is how a standard and its gate drift apart.
+  if(pilot.assessment.reasons.some(r=>SPEED_REASONS.some(prefix=>r.startsWith(prefix)))){
    state={...state,status:'rejected',qualified:false,reason:'Pilot fast-path or total P95 speed screen failed; refine before fresh qualification'};save();return result();
   }
   if(!state.holdout){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg,{pilot:state.pilot,holdout:manifest.holdout});state.holdout=prepared.id;save();}

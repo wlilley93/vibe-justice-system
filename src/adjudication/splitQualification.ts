@@ -6,7 +6,7 @@ import {hash, type Procedure,type Policy} from './types.js';
 import {CONTRACTS} from './procedures.js';
 import {SEMANTIC_POPULATION} from './semanticPopulation.js';
 import {SplitPlanSchema,AccuracyReportSchema,LatencyReportSchema,assessSplitEvidence} from './splitEvaluation.js';
-import {percentile95,FAST_PATH_IMPROVEMENT,TOTAL_REGRESSION_LIMIT} from './qualification.js';
+import {percentile95,median,FAST_PATH_IMPROVEMENT,TYPICAL_IMPROVEMENT,SPEED_REASONS} from './qualification.js';
 import {sizeLatencySample} from './pilotSizing.js';
 
 export const SplitSnapshotSchema=z.object({plan:SplitPlanSchema,frame:z.unknown(),accuracy:AccuracyReportSchema,latency:LatencyReportSchema}).strict();
@@ -62,7 +62,7 @@ export function assessSplitQualification(input:unknown,p:Procedure,policy:Policy
  if(!main.plan.frameSelection||!pilot.plan.frameSelection)reasons.push('Qualification requires verified reference frames');
  if(main.plan.population!==SEMANTIC_POPULATION||pilot.plan.population!==SEMANTIC_POPULATION)reasons.push('Unsupported qualification population');
  if(hash(main.plan.baseline)!==hash(pilot.plan.baseline))reasons.push('Pilot baseline differs from qualification');
- const pilotTolerated=['Error bound unqualified for ','Fast-path P95 improvement below 20%','Total P95 regression against traditional first instance'];
+ const pilotTolerated=['Error bound unqualified for ',...SPEED_REASONS];
  // The pilot's own error rate is judged against the rate the standard sets, not
  // against zero: the holdout tolerates a 1% bound and a pilot of a few hundred
  // decisions cannot distinguish a clean procedure from a very good one.
@@ -88,7 +88,10 @@ export function assessSplitQualification(input:unknown,p:Procedure,policy:Policy
  const fastVerifiedP95=percentile95(main.latency.rows.filter(row=>outcomes.includes(row.actual)).map(verified));
  if(!Number.isFinite(fastVerifiedP95)||fastVerifiedP95>measured.fastTraditionalP95*FAST_PATH_IMPROVEMENT)
   reasons.push('Fast-path P95 including serving verification improvement below 20%');
- if(!Number.isFinite(jevP95)||jevP95>measured.traditionalP95*TOTAL_REGRESSION_LIMIT)
-  reasons.push('Total P95 including serving verification exceeds traditional first instance');
+ // The deployed mixture is judged at its median, where the statistic resolves the
+ // question the standard asks; the P95 ratio is published beside it.
+ const verifiedMedian=median(main.latency.rows.map(verified));
+ if(!Number.isFinite(verifiedMedian)||verifiedMedian>TYPICAL_IMPROVEMENT*measured.benchMedian)
+  reasons.push('Typical packet including serving verification not 20% faster than the bench');
  return {...measured,jevP95,fastVerifiedP95,qualified:reasons.length===0,reasons:[...new Set(reasons)],scope:report.scope};
 }

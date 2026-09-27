@@ -193,13 +193,15 @@ procedures.command('list').action(async()=>{
 });
 procedures.command('evaluate <id>').option('--version <n>','candidate version','1')
   .option('--development <n>','independent development cases','120').option('--holdout <n>','held-out cases; default estimated from pilot')
+  .option('--threshold <n>','pin the acceptance threshold; the projection is recorded beside it and the pilot and holdout remain decisive')
   .action(mutating('procedures evaluate',async(id:string,o:any)=>{
     const {readProcedure}=await import('./adjudication/registry.js');
     const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
     const {jevClient}=await import('./adjudication/jev.js');
     const {qualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');
     const result=await qualificationWorkflowLocked(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),await getProvider(cfg),cfg,
-      {development:Number(o.development),holdout:o.holdout===undefined?undefined:Number(o.holdout)});
+      {development:Number(o.development),holdout:o.holdout===undefined?undefined:Number(o.holdout),
+       threshold:o.threshold===undefined?undefined:Number(o.threshold)});
     say(result.assessment.qualified?'QUALIFIED — activated automatically':'UNQUALIFIED — existing authority unchanged');
     finish('procedures evaluate',{result});
   }));
