@@ -20,7 +20,7 @@ import {collectSplitEvaluationLocked} from './splitRunner.js';
 import {SplitPlanSchema} from './splitEvaluation.js';
 import {selectReferenceFrame,validateReferenceFrame} from './referenceFrame.js';
 import {sentinelCases} from './corpus.js';
-import {FAST_PATH_IMPROVEMENT,TOTAL_REGRESSION_LIMIT} from './qualification.js';
+import {FAST_PATH_IMPROVEMENT,TOTAL_REGRESSION_LIMIT,projectThreshold} from './qualification.js';
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const Manifest=z.object({version:z.literal(1),kind:z.literal('split-qualification-workflow'),original:ProcedureSchema,runtime:digest,configHash:digest,model:z.string(),
  createdAt:z.string().datetime(),nonce:digest,holdout:z.number().int().positive().max(10000).optional(),
@@ -62,27 +62,40 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
    // The floor matches ProcedureSchema (threshold >= 0.5): the permissive variant
    // must itself be a valid procedure or the development loop cannot run at all.
    const thresholds=[.5,.6,.7,.8,.85,.9,.95,.98],permissive={...p,threshold:.5};
-   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0}]));
+   const outcomes:readonly string[]=CONTRACTS[p.family].outcomes;
+   type Cell={accepted:number;errors:number};
+   const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0,
+    perOutcome:Object.fromEntries(outcomes.map(outcome=>[outcome,{accepted:0,errors:0}])) as Record<string,Cell>}]));
    for(const test of manifest.development){
     frozen();const journal=new EvaluationJournal(directory+'/development/'+hash(test.baseId)+'.json',hash({id,test}));
     const observed=await journal.step('jev-decision','jev',async()=>journal.interruptedDecision()?{actual:'refer',model:client.model,reason:'Interrupted development decision'}:
      evaluateDecision(test,permissive,client,jev.policy),v=>Decision.parse(v));
     if(observed.model!==client.model)throw new Error('Development model changed');
     for(const threshold of thresholds){const actual=outcomeAtThreshold(observed,permissive,threshold),score=scores.get(threshold)!;
-     if((CONTRACTS[p.family].outcomes as readonly string[]).includes(actual)){score.accepted++;if(actual!==test.expected)score.errors++;}}
+     if(outcomes.includes(actual)){score.accepted++;const cell=score.perOutcome[actual];cell.accepted++;
+      if(actual!==test.expected){score.errors++;cell.errors++;}}}
    }
    frozen();
-   // Select on the rate the standard sets, not on zero errors. Conditions at
-   // threshold 0.9 carries a true error rate near a third of one per cent, so a
-   // six hundred case sample contains an error at that threshold about two times
-   // in three: the old rule then stepped up to 0.95, which fails the mandatory
-   // sentinel for wrong-object evidence and aborted the pilot at case five. The
-   // holdout still enforces the bound; calibration chooses where to start.
-   const observedRate=(s:{accepted:number;errors:number})=>s.accepted?s.errors/s.accepted:1;
-   const acceptable=thresholds.filter(t=>observedRate(scores.get(t)!)<=.01&&scores.get(t)!.accepted>0).sort((a,b)=>scores.get(b)!.accepted-scores.get(a)!.accepted||b-a);
-   atomicJson(directory+'/calibration.json',{scores:Object.fromEntries(scores),selected:acceptable[0]??null});
-   if(!acceptable.length){state={...state,status:'rejected',reason:'No development threshold retained error-free binding coverage',qualified:false};save();return result();}
-   const threshold=acceptable[0],version=threshold===p.threshold?p.version:Math.max(p.version,...listProcedures().filter(x=>x.id===p.id).map(x=>x.version))+1;
+   // Choose the threshold the holdout could actually certify, not the one with
+   // the best point estimate. The gate is a one-sided 95% upper bound below one
+   // per cent per binding outcome, and splitPreparation sizes the holdout so its
+   // rarest binding outcome carries QUALIFICATION_TARGET_PER_OUTCOME accepted
+   // decisions. A single error inside a sample that size already implies a bound
+   // near one and a quarter per cent, so a threshold whose measured rate is a
+   // few tenths of a per cent per outcome cannot pass however long the holdout
+   // runs. Judging on the observed rate alone therefore selected 0.8 - four
+   // errors in 432 accepted is 0.93%, inside one per cent as a point estimate and
+   // outside it as a bound at holdout scale - and spent the pilot on a candidate
+   // the standard could not certify. The rate the standard sets is judged where
+   // it is measured: on the holdout, with the bound. Calibration projects the
+   // development scores onto the holdout the pilot will size and applies the
+   // same bound, so a threshold that cannot certify is refused before the pilot
+   // rather than after it.
+   const considered=thresholds.map(threshold=>projectThreshold(threshold,scores.get(threshold)!.perOutcome,outcomes,manifest.development.length));
+   const acceptable=considered.filter(c=>c.admissible).sort((a,b)=>scores.get(b.threshold)!.accepted-scores.get(a.threshold)!.accepted||b.threshold-a.threshold);
+   atomicJson(directory+'/calibration.json',{scores:Object.fromEntries(scores),considered,selected:acceptable[0]?.threshold??null});
+   if(!acceptable.length){state={...state,status:'rejected',reason:'No development threshold projects an error bound the holdout could certify',qualified:false};save();return result();}
+   const threshold=acceptable[0].threshold,version=threshold===p.threshold?p.version:Math.max(p.version,...listProcedures().filter(x=>x.id===p.id).map(x=>x.version))+1;
    state.procedure=saveCandidate({...p,threshold,version});save();
   }
   const candidate=state.procedure;

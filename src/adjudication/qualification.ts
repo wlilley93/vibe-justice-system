@@ -5,6 +5,35 @@ import { CONTRACTS } from './procedures.js';
 import { binding } from './engine.js';
 import { isPinnedModel } from './jev.js';
 import { sentinelCases, sentinelIds } from './corpus.js';
+import {finiteErrorUpperBound} from './finiteSampling.js';
+
+/** Accepted decisions the rarest binding outcome must reach on the holdout, so
+ * that a zero-error sample can certify a bound below one per cent. The
+ * calibration projects onto the same target before choosing a threshold. */
+export const QUALIFICATION_TARGET_PER_OUTCOME=360;
+
+export type OutcomeCounts=Record<string,{accepted:number;errors:number}>;
+/** Project development counts onto the holdout this pilot would size, and apply
+ * the bound the holdout gate applies. Calibration selects on this rather than on
+ * the observed rate: the rate is measured on a few hundred development cases,
+ * while the gate is a one-sided 95% bound per binding outcome on a holdout
+ * carrying QUALIFICATION_TARGET_PER_OUTCOME accepted decisions each. One error
+ * inside that sample already implies a bound near one and a quarter per cent, so
+ * a threshold with a rate of a few tenths of a per cent per outcome can never
+ * certify, however many cases the holdout runs. */
+export function projectThreshold(threshold:number,counts:OutcomeCounts,outcomes:readonly string[],eligible:number){
+ const size=eligible>0?eligible:1;
+ const covered=outcomes.every(outcome=>counts[outcome]!==undefined);
+ const rate=covered?Math.min(...outcomes.map(outcome=>counts[outcome].accepted/size)):0;
+ if(!covered||!(rate>0))return {threshold,admissible:false,reason:'No binding coverage for every outcome',projected:[] as Array<{outcome:string;n:number;errors:number;upper:number}>};
+ const holdout=Math.ceil(QUALIFICATION_TARGET_PER_OUTCOME/rate);
+ const projected=outcomes.map(outcome=>{
+  const cell=counts[outcome],n=Math.round(cell.accepted*holdout/size),errors=Math.round(cell.errors*holdout/size);
+  return {outcome,n,errors,upper:finiteErrorUpperBound(errors,n)};
+ });
+ return {threshold,holdout,projected,admissible:projected.every(p=>p.upper<.01),
+  reason:projected.some(p=>p.upper>=.01)?'Projected error bound at holdout scale is not below one per cent':'Cannot size a holdout from this threshold'};
+}
 
 export const BaselineIdentitySchema=z.object({provider:z.enum(['cli','api','codex']),requestedModel:z.string().min(1),observedModels:z.array(z.string().min(1)).nonempty(),fallbackModel:FallbackModelSchema.optional(),codex:z.object({modelProvider:z.string().min(1),server:z.string().min(1),effort:z.enum(['low','medium','high']),instructionDigests:z.array(z.string().regex(/^[a-f0-9]{64}$/))}).strict().optional()}).strict()
   .refine(b=>(b.provider==='codex')===(b.codex!==undefined),'Codex baseline requires server route identity')

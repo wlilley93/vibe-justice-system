@@ -14,6 +14,7 @@ import {createReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
 import {evaluationRuntimeDigest,previouslyExposedBases} from './evaluationRun.js';
 import {SplitPlanSchema,AccuracyReportSchema,LatencyReportSchema,assessSplitEvidence,validateSplitPlan} from './splitEvaluation.js';
 import {PILOT_COUNT,sizeLatencySample} from './pilotSizing.js';
+import {QUALIFICATION_TARGET_PER_OUTCOME} from './qualification.js';
 const read=(file:string)=>JSON.parse(fs.readFileSync(file,'utf8'));
 
 /** Freeze evaluator-owned inputs. No holdout model calls or activation occur.
@@ -57,7 +58,7 @@ export async function prepareSplitEvaluationLocked(input:Procedure,provider:LLMP
    if(!sizing.adequate)throw new Error('Timing pilot too variable for the bounded sample schedule');
    const eligible=accuracy.rows.filter(r=>r.split==='holdout'&&!r.exactHit&&!r.mechanical);
    const minimumRate=Math.min(...CONTRACTS[p.family].outcomes.map(outcome=>eligible.filter(r=>r.actual===outcome).length/eligible.length));
-   const estimated=Math.ceil(360/minimumRate); // planning cushion; measured bound remains decisive
+   const estimated=Math.ceil(QUALIFICATION_TARGET_PER_OUTCOME/minimumRate); // planning cushion; measured bound remains decisive
    count=options.holdout??Math.max(estimated,sizing.count);
    if(!Number.isSafeInteger(count)||count>10000||count<sizing.count)throw new Error('Pilot does not support the requested bounded qualification size');
    latencyCount=sizing.count;pilotDigest=hash({plan,accuracy,latency,sizing});rationale=JSON.stringify({method:sizing.method,pilot:options.pilot,sizing});priorBaseline=plan.baseline;
