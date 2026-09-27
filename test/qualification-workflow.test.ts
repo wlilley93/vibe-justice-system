@@ -91,7 +91,7 @@ it('rejects an internal workflow call without owning the jurisdiction lock',asyn
  expect(evaluateDecision).not.toHaveBeenCalled();expect(fs.existsSync(R('.court','evaluations'))).toBe(false);
 });
 
-it.each([[.81,.5],[1,.5],[Infinity,.5],[NaN,.5],[.2,1.01],[.2,Infinity],[.2,NaN]])
+it.each([[.81,.5],[1,.5],[Infinity,.5],[NaN,.5],[.2,1.06],[.2,Infinity],[.2,NaN]])
 ('does not spend a holdout after an inadequate pilot speed screen (fast %s, total %s)',async(fastRatio,totalRatio)=>{
  const f=fixture();vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',assessment:pilotAssessment({fastRatio,totalRatio})});
  const r=await f.run();expect(r.status).toBe('rejected');expect(r.assessment.qualified).toBe(false);

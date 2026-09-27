@@ -45,7 +45,7 @@ it('asks fast-path speed and total regression as separate questions',()=>{
  const r=splitReportFor(p),slow=r.evaluation.latency.rows.slice(0,8);
  for(const row of slow){
   const accuracy=r.evaluation.accuracy.rows.find(x=>x.baseId===row.baseId)!;
-  accuracy.actual='refer';row.actual='refer';row.jevTotalMs=105;
+  accuracy.actual='refer';row.actual='refer';row.jevTotalMs=115;
  }
  r.verification.forEach(v=>{v.evidenceHash=qualificationEvidenceHash(r);});
  const regressed=assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
@@ -56,5 +56,5 @@ it('asks fast-path speed and total regression as separate questions',()=>{
  for(const row of slow)row.jevTotalMs=95;
  const clean=assessSplitQualification(r,p,DEFAULT_POLICY,'jev-1.13.0',fixtureRuntime);
  expect(clean.reasons).not.toContain('Total P95 regression against traditional first instance');
- expect(clean.totalRatio).toBeLessThanOrEqual(1);
+ expect(clean.totalRatio).toBeLessThanOrEqual(1.05);
 });

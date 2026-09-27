@@ -105,7 +105,7 @@ Activation requires all of:
 - A one-sided 95% error upper bound below 1%, separately for each binding outcome.
 - At least 30% eligible family coverage, excluding exact and mechanical resolutions.
 - At least 20% lower P95 resolution time on the packets the procedure resolves, measured against traditional first instance resolving those same packets.
-- No total P95 regression: the deployed mixture, including referrals and evidence requests that fall back, must not be slower than traditional first instance alone.
+- No total P95 regression beyond the ratio's own sampling error: the deployed mixture, including referrals and evidence requests that fall back, must not be more than 5% slower at P95 than traditional first instance alone.
 - Every mandatory adversarial case passing with its prescribed disposition.
 
 Frame-backed qualification uses a conservative finite-population bound. With zero

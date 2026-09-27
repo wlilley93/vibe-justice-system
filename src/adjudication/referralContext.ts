@@ -1,7 +1,7 @@
 import type {IntakeRecord} from './intakeRecord.js';
 import {z} from 'zod';
 import {hash,type Policy,type DecisionTrace} from './types.js';
-import {referralTrace} from './traceContext.js';
+import {referralTrace,findingsTrace} from './traceContext.js';
 
 const Spec='[Shared governing text: authorityText]';
 const Fact='[Court-supplied authority: context.authority]';
@@ -45,7 +45,9 @@ export function expandReferralContext(input:unknown):Record<string,unknown>{
 /** Deduplicate only exact copies, retaining the original private trace. The
  * explicit policy opt-in changes qualification binding; legacy prompts stay put. */
 export function referralContext(input:Record<string,unknown>,policy?:Policy):Record<string,unknown>{
- if(policy?.referralTraceEncoding!=='shared-authority-v2')return input;
+ // Both encodings share the authority deduplication; they differ only in how the
+ // trace is represented, which benchReferralContext selects.
+ if(policy?.referralTraceEncoding!=='shared-authority-v2'&&policy?.referralTraceEncoding!=='trace-findings-v3')return input;
  const original=JSON.parse(JSON.stringify(input)),authority=original.authority;
  if(!authority||typeof authority.spec!=='string'||authority.spec.length<128)return input;
  const authorityText=authority.spec,fact=Prefix+JSON.stringify(authority),context=JSON.parse(JSON.stringify(original));
@@ -66,11 +68,13 @@ export function referralContext(input:Record<string,unknown>,policy?:Policy):Rec
 }
 
 /** One bench envelope for production referrals and measured qualification legs. */
+const benchTrace=(trace:DecisionTrace|undefined,policy?:Policy)=>
+ trace&&policy?.referralTraceEncoding==='trace-findings-v3'?findingsTrace(trace):referralTrace(trace,policy);
 export function benchReferralContext(authority:unknown,referral:string,trace:DecisionTrace|undefined,policy?:Policy,intake?:IntakeRecord):string {
  // Serialised without indentation. The envelope is a lossless encoding whose
  // reconstruction rules are carried inside it, and every referral asks the
  // bench to read it as well as the packet: measured on the conditions pilot the
  // pretty-printed form was 91 KB against a 16 KB plain payload, and that prefill
  // is what lifted the mixed-path P95 above the bench on abstained cases.
- return JSON.stringify(referralContext({authority,jev:{referral,trace:referralTrace(trace,policy),...(intake?{intake}:{})}},policy));
+ return JSON.stringify(referralContext({authority,jev:{referral,trace:benchTrace(trace,policy),...(intake?{intake}:{})}},policy));
 }
