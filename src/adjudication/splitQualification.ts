@@ -1,4 +1,7 @@
 import {z} from 'zod';
+import fs from 'node:fs';
+import {R} from '../paths.js';
+import {atomicJson} from '../court/transaction.js';
 import {hash, type Procedure,type Policy} from './types.js';
 import {CONTRACTS} from './procedures.js';
 import {SEMANTIC_POPULATION} from './semanticPopulation.js';
@@ -20,6 +23,34 @@ export const qualificationScope=(p:Procedure)=>hash({version:2,family:p.family,c
  inference:'frozen-reference-frame',deployment:'existing-family-contract-with-mandatory-applicability-findings',model:'exact-pinned-provider-release'});
 
 export const qualificationEvidenceHash=(report:SplitQualification)=>{const {verification,...evidence}=report;return hash(evidence);};
+
+/** Serving must answer "may this procedure decide?" on every adjudication, and
+ * recomputing the certificate costs about twenty-four seconds: parsing a ten
+ * megabyte report, regenerating the reference frame, re-validating fifteen
+ * hundred rows and running the sizing bootstrap. Every input that decision
+ * depends on is already content-addressed - the report by its own hash, the
+ * procedure by the active pointer, the policy and model by the binding - so the
+ * verdict is a pure function of those hashes and can be recorded once at
+ * activation and looked up thereafter. A changed input changes the key and the
+ * lookup refuses. */
+const ServingVerdictSchema=z.object({version:z.literal(1),kind:z.literal('serving-verdict'),key:z.string().regex(/^[a-f0-9]{64}$/),
+ qualified:z.boolean(),reasons:z.array(z.string())}).strict();
+export type ServingVerdictInput={report:string;procedure:string;binding:string;model:string;baseline:string};
+/** Only the five content-addressed inputs. A verdict's own fields must never
+ * enter the key, or writing it would change the key its lookup computes. */
+export const servingVerdictKey=(input:ServingVerdictInput)=>hash({version:1,report:input.report,procedure:input.procedure,
+ binding:input.binding,model:input.model,baseline:input.baseline});
+export const servingVerdictFile=(report:string)=>R('.court','procedures','reports',report+'.serving.json');
+export function writeServingVerdict(input:ServingVerdictInput&{qualified:boolean;reasons:string[]}):void{
+ atomicJson(servingVerdictFile(input.report),{version:1,kind:'serving-verdict',key:servingVerdictKey(input),qualified:input.qualified,reasons:input.reasons});
+}
+export function servingQualified(input:ServingVerdictInput):boolean{
+ const file=servingVerdictFile(input.report);
+ if(!fs.existsSync(file))return false;
+ try{const verdict=ServingVerdictSchema.parse(JSON.parse(fs.readFileSync(file,'utf8')));
+  return verdict.key===servingVerdictKey(input)&&verdict.qualified;}
+ catch{return false;}
+}
 
 export function assessSplitQualification(input:unknown,p:Procedure,policy:Policy,model:string,runtime?:string){
  const report=SplitQualificationSchema.parse(input),main=report.evaluation,pilot=report.pilot;

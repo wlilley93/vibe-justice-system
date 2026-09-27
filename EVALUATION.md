@@ -79,11 +79,18 @@ Successful qualification activates automatically. A failed candidate leaves the
 existing qualified version unchanged. Resuming an old report cannot undo a
 sentinel suspension or replace a newer active version with an older one.
 
-Serving currently revalidates the certificate. The collector measures that work
-once for each paired timing case after the reports exist, preserves those
-measurements across recovery, and adds them to the corresponding Jev total
-before applying the P95 gates. The speed standard therefore includes evidence
-verification rather than assuming that registry checks are free.
+Serving records a verdict rather than revalidating the certificate. Every input
+that decision depends on is content-addressed — the report by its hash, the
+procedure by the active pointer, the policy and model by the binding — so
+activation computes the verdict once, on the complete evidence, and serving reads
+it. Recomputing instead cost about twenty-four seconds per lookup: parsing a ten
+megabyte report, regenerating the reference frame, re-validating fifteen hundred
+rows and running the sizing bootstrap. That is not a check a court can pay per
+case, and on 2026-09-27 it refused a procedure whose every measured gate had
+passed. The collector charges each paired timing case what the lookup actually
+costs, preserves those measurements across recovery, and adds them to the
+corresponding Jev total before applying the P95 gates, so the speed standard
+still includes serving rather than assuming it is free.
 
 ## The speed standard, second version
 

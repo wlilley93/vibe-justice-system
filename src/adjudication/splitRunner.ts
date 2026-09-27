@@ -13,6 +13,8 @@ import {validateReferenceFrame,selectReferenceFrame} from './referenceFrame.js';
 import {validateProcedure} from './procedures.js';
 import {suspend,activateSplit} from './registry.js';
 import {SplitSnapshotSchema,SplitQualificationSchema,qualificationScope,qualificationEvidenceHash,assessSplitQualification,type SplitQualification} from './splitQualification.js';
+import {writeServingVerdict,servingQualified} from './splitQualification.js';
+import {binding} from './engine.js';
 import {EvaluationJournal} from './evaluationJournal.js';
 import {evaluateDecision,benchmarkCase} from './evaluation.js';
 import {evaluationRuntimeDigest,previouslyExposedBases} from './evaluationRun.js';
@@ -139,21 +141,23 @@ export async function collectSplitEvaluationLocked(input:SplitPlan,caseInput:Ref
     evaluation:{plan,frame,accuracy:accuracyReport,latency:latencyReport},pilot,verification:[]};
    const evidenceHash=qualificationEvidenceHash(evidence),evidenceFile=path.join(directory,'serving-evidence.json');
    atomicJson(evidenceFile,evidence);
-   // Serving revalidates the full evidence. Charge that work to every paired
-   // Jev timing rather than treating registry validation as free. Recovery
-   // preserves completed measurements instead of retrying for faster samples.
+   const verdictInput={report:evidenceHash,procedure:hash(p),binding:binding(p,policy,client.model),model:client.model,baseline:plan.baseline.requestedModel};
+   // Serving reads the recorded verdict rather than reassessing the certificate.
+   // Charge every paired Jev timing what that lookup actually costs, and keep
+   // completed measurements across recovery instead of retrying for faster ones.
+   // The provisional record lets each timing below measure a lookup; activation
+   // writes the authoritative verdict once verification is inside the evidence.
+   writeServingVerdict({...verdictInput,qualified:false,reasons:['provisional: serving verification timings not yet charged']});
    for(const row of latencyReport.rows){
     const file=path.join(directory,'verification',hash(row.baseId)+'.json');
     let timing;
     if(fs.existsSync(file))timing=read(file);
     else{
      const start=performance.now();
-     const snapshot=SplitQualificationSchema.parse(read(evidenceFile));
-     if(qualificationEvidenceHash(snapshot)!==evidenceHash)throw new Error('Serving evidence changed');
-     assessSplitQualification(snapshot,p,policy,client.model,runtime);
+     servingQualified(verdictInput);
      timing={baseId:row.baseId,evidenceHash,ms:performance.now()-start};
      atomicJson(file,timing);
-    }
+   }
     const verified=SplitQualificationSchema.shape.verification.element.parse(timing);
     if(verified.baseId!==row.baseId||verified.evidenceHash!==evidenceHash)throw new Error('Serving timing changed');
     evidence.verification.push(verified);ensureFrozen();

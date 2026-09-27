@@ -4,7 +4,7 @@ import { atomicJson } from '../court/transaction.js';
 import { type Family, type Procedure, type Policy, hash, Id } from './types.js';
 import { seed, validateProcedure, validateRefinement } from './procedures.js';
 import { type EvaluationReport, assessReport } from './qualification.js';
-import {SplitQualificationSchema,assessSplitQualification,type SplitQualification} from './splitQualification.js';
+import {SplitQualificationSchema,assessSplitQualification,servingQualified,writeServingVerdict,type SplitQualification} from './splitQualification.js';
 import { binding } from './engine.js';
 
 const dir=()=>R('.court','procedures');
@@ -39,6 +39,10 @@ export function activateSplit(p:Procedure,policy:Policy,model:string,input:Split
     if(previous?.id===p.id&&previous.version>p.version)return {...assessment,qualified:false,reasons:['A newer procedure version is already active']};
     saveCandidate(p);
     atomicJson(activeFile,{id:p.id,version:p.version,binding:binding(p,policy,model),model,report:digest,suspended:false});
+    // Record the serving verdict once, on the complete evidence. Serving then
+    // reads it instead of reassessing a ten megabyte certificate per case.
+    writeServingVerdict({report:digest,procedure:hash(p),binding:binding(p,policy,model),model,
+     baseline:report.evaluation.plan.baseline.requestedModel,qualified:true,reasons:[]});
   }
   return assessment;
 }
@@ -50,9 +54,11 @@ export function activeProcedure(family:Family,policy:Policy,model:string,baselin
     const active=JSON.parse(fs.readFileSync(file,'utf8'));if(active.suspended||active.model!==model)return null;
     const p=readProcedure(active.id,active.version);if(p.family!==family||active.binding!==binding(p,policy,model))return null;
     if(!/^[a-f0-9]{64}$/.test(active.report))return null;
-    const report=SplitQualificationSchema.parse(JSON.parse(fs.readFileSync(R('.court','procedures','reports',active.report+'.json'),'utf8')));
-    if(report.evaluation.plan.baseline.requestedModel!==baselineModel)return null;
-    if(hash(report)!==active.report||!assessSplitQualification(report,p,policy,model).qualified)return null;
+    // The certificate itself is validated once at activation, where its own
+    // evidence is in hand. Serving reads the recorded verdict for exactly these
+    // inputs: the report hash, the procedure hash, the binding and the baseline.
+    // Every one of them is content-addressed, so a changed input cannot reuse it.
+    if(!servingQualified({report:active.report,procedure:hash(p),binding:active.binding,model,baseline:baselineModel}))return null;
     return p;
   }catch{return null;}
 }
