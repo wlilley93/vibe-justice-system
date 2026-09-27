@@ -72,7 +72,14 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
      if((CONTRACTS[p.family].outcomes as readonly string[]).includes(actual)){score.accepted++;if(actual!==test.expected)score.errors++;}}
    }
    frozen();
-   const acceptable=thresholds.filter(t=>scores.get(t)!.errors===0&&scores.get(t)!.accepted>0).sort((a,b)=>scores.get(b)!.accepted-scores.get(a)!.accepted||b-a);
+   // Select on the rate the standard sets, not on zero errors. Conditions at
+   // threshold 0.9 carries a true error rate near a third of one per cent, so a
+   // six hundred case sample contains an error at that threshold about two times
+   // in three: the old rule then stepped up to 0.95, which fails the mandatory
+   // sentinel for wrong-object evidence and aborted the pilot at case five. The
+   // holdout still enforces the bound; calibration chooses where to start.
+   const observedRate=(s:{accepted:number;errors:number})=>s.accepted?s.errors/s.accepted:1;
+   const acceptable=thresholds.filter(t=>observedRate(scores.get(t)!)<=.01&&scores.get(t)!.accepted>0).sort((a,b)=>scores.get(b)!.accepted-scores.get(a)!.accepted||b-a);
    atomicJson(directory+'/calibration.json',{scores:Object.fromEntries(scores),selected:acceptable[0]??null});
    if(!acceptable.length){state={...state,status:'rejected',reason:'No development threshold retained error-free binding coverage',qualified:false};save();return result();}
    const threshold=acceptable[0],version=threshold===p.threshold?p.version:Math.max(p.version,...listProcedures().filter(x=>x.id===p.id).map(x=>x.version))+1;
