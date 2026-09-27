@@ -92,7 +92,13 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   };
   if(!state.pilot){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg);state.pilot=prepared.id;save();}
   const pilot=await collect(state.pilot);
-  if(pilot.assessment.coverage<.3||pilot.assessment.perOutcome.some(o=>o.errors)||pilot.assessment.reasons.some(r=>r.startsWith('Mandatory sentinel'))){
+  // The pilot screens; the holdout qualifies. Demanding no error at all here is
+  // stricter than the standard being screened for: at a few hundred accepted
+  // decisions it rejects a candidate whose true error rate is a third of one per
+  // cent more often than it passes one, while the holdout tolerates a one per
+  // cent bound. Screen on the rate the standard actually sets.
+  const observedErrorRate=(o:{n:number;errors:number})=>o.n?o.errors/o.n:1;
+  if(pilot.assessment.coverage<.3||pilot.assessment.perOutcome.some(o=>observedErrorRate(o)>.01)||pilot.assessment.reasons.some(r=>r.startsWith('Mandatory sentinel'))){
    state={...state,status:'rejected',qualified:false,reason:'Pilot failed correctness, coverage or mandatory sentinels'};save();return result();
   }
   // The pilot cannot qualify accuracy, but a measured speed failure is sufficient

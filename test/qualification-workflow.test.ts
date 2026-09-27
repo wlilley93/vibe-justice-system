@@ -85,6 +85,21 @@ it('rejects a failed pilot without preparing or running a holdout',async()=>{
  const r=await f.run();expect(r.status).toBe('rejected');expect(r.assessment.qualified).toBe(false);
  expect(prepareSplitEvaluationLocked).toHaveBeenCalledTimes(1);expect(collectSplitEvaluationLocked).toHaveBeenCalledTimes(1);
 });
+it('screens the pilot on the rate the standard sets, not on a single error',async()=>{
+ const f=fixture();
+ // 1 error in 149 accepted is 0.67%: under the 1% the holdout enforces, so the
+ // pilot must let it through and let the holdout decide.
+ vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',
+  assessment:pilotAssessment({perOutcome:[{outcome:'satisfied',n:81,errors:0,upper:0.036},{outcome:'unsatisfied',n:149,errors:1,upper:0.038}]})});
+ const r=await f.run();expect(r.status).toBe('completed');
+});
+it('refuses a pilot whose error rate exceeds the bound',async()=>{
+ const f=fixture();
+ vi.mocked(collectSplitEvaluationLocked).mockResolvedValueOnce({id:hash('pilot'),directory:'fixture',
+  assessment:pilotAssessment({perOutcome:[{outcome:'satisfied',n:80,errors:4,upper:0.1},{outcome:'unsatisfied',n:120,errors:0,upper:0.03}]})});
+ const r=await f.run();expect(r.status).toBe('rejected');
+ expect(r.assessment.reasons).toContain('Pilot failed correctness, coverage or mandatory sentinels');
+});
 it('rejects an internal workflow call without owning the jurisdiction lock',async()=>{
  const f=fixture(),{qualificationWorkflowLocked}=await import('../src/adjudication/qualificationWorkflow.js');
  await expect(qualificationWorkflowLocked(f.p,f.client,f.provider,f.cfg,{development:20})).rejects.toThrow('must own');

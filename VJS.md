@@ -81,7 +81,7 @@ Supplemental questions must be supplied, and explicit changes to mandatory text 
 
 1. Reserve independent development cases and select an acceptance threshold.
 2. Freeze the calibrated procedure and collect a separate 64-case timing pilot.
-3. Reject pilots that fail correctness, coverage, mandatory sentinels or either speed screen — 20% lower fast-path P95, and no total P95 regression; use passing pilots to freeze an untouched accuracy sample and a smaller timing subset.
+3. Reject pilots that fail coverage, mandatory sentinels, either speed screen — 20% lower fast-path P95, and no total P95 regression — or an observed per-outcome error rate above the 1% the holdout enforces. A pilot screens; the holdout qualifies. Demanding no error at all at pilot size is stricter than the standard being screened for. Use passing pilots to freeze an untouched accuracy sample and a smaller timing subset.
 4. Collect accuracy with Jev alone except for the selected full-path benchmarks.
 5. Validate the complete qualification certificate and activate a passing version.
 
