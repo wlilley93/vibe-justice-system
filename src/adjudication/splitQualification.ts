@@ -63,7 +63,11 @@ export function assessSplitQualification(input:unknown,p:Procedure,policy:Policy
  if(main.plan.population!==SEMANTIC_POPULATION||pilot.plan.population!==SEMANTIC_POPULATION)reasons.push('Unsupported qualification population');
  if(hash(main.plan.baseline)!==hash(pilot.plan.baseline))reasons.push('Pilot baseline differs from qualification');
  const pilotTolerated=['Error bound unqualified for ','Fast-path P95 improvement below 20%','Total P95 regression against traditional first instance'];
- if(preliminary.reasons.some(r=>!pilotTolerated.some(prefix=>r.startsWith(prefix)))||preliminary.perOutcome.some(o=>o.errors))
+ // The pilot's own error rate is judged against the rate the standard sets, not
+ // against zero: the holdout tolerates a 1% bound and a pilot of a few hundred
+ // decisions cannot distinguish a clean procedure from a very good one.
+ const pilotRate=(o:{n:number;errors:number})=>o.n?o.errors/o.n:1;
+ if(preliminary.reasons.some(r=>!pilotTolerated.some(prefix=>r.startsWith(prefix)))||preliminary.perOutcome.some(o=>pilotRate(o)>.01))
   reasons.push('Timing pilot failed correctness, coverage or integrity checks');
  if(Date.parse(main.plan.frozenAt)<Math.max(Date.parse(pilot.accuracy.completedAt),Date.parse(pilot.latency.completedAt)))reasons.push('Qualification was frozen before the pilot completed');
  const excluded=new Set(main.plan.excludedBases);

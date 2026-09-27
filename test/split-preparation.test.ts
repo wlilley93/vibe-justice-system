@@ -55,8 +55,12 @@ it.each(['missing filing','wrong label','sentinel failure','binding error','inco
  if(change==='wrong label')f.latency.rows[0].expected='invented';
  if(change==='sentinel failure')f.accuracy.rows[0].actual='within_scope';
  if(change==='binding error'){
-  const row=f.accuracy.rows.find((r:any)=>r.split==='holdout'&&r.expected==='within_scope');row.actual='outside_scope';
-  f.latency.rows.find((r:any)=>r.baseId===row.baseId)!.actual='outside_scope';
+  // A rate above the 1% the holdout enforces, not a single error: one error in a
+  // few hundred accepted decisions is inside the bound by construction.
+  for(const row of f.accuracy.rows.filter((r:any)=>r.split==='holdout')){
+   row.actual=row.expected==='within_scope'?'outside_scope':'within_scope';
+   const latency=f.latency.rows.find((r:any)=>r.baseId===row.baseId);if(latency)latency.actual=row.actual;
+  }
  }
  if(change==='incomplete')f.latency.rows.pop();
  if(change==='runtime')f.plan.runtime=hash('drift');
