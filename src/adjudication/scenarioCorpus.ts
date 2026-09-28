@@ -14,12 +14,18 @@ const Expression:z.ZodType<ConditionExpression>=z.lazy(()=>z.union([
  z.object({all:z.array(Expression).min(1).max(8)}).strict(),z.object({any:z.array(Expression).min(1).max(8)}).strict(),
 ]));
 const common={identity:z.enum(['matched','different','unknown']).default('matched'),disputed:z.boolean().default(false),ambiguous:z.boolean().default(false)};
-const actions=['read','update','archive','dispatch'] as const;
-const environments=['development','staging','production'] as const;
+/** The scope family's vocabulary, declared once and shared with the sampler so
+ * the schema and the generator cannot disagree. These are distinct named operations
+ * and environments rather than synonyms: the oracle reads a grant and a proposal
+ * through them, so a new operation is a new proposition. The population was
+ * exhausted at four actions and three environments; eight and six leave room to
+ * qualify without manufacturing independence from renamed cases. */
+export const scopeActions=['read','update','archive','dispatch','export','publish','delete','restore'] as const;
+export const scopeEnvironments=['development','staging','production','sandbox','preproduction','disaster-recovery'] as const;
 const Schema=z.discriminatedUnion('family',[
  z.object({...common,family:z.literal('completion'),stage:z.enum(['preparation','dispatch','delivery','completion']),result:z.enum(['confirmed','failed','unverified']),quantity:z.object({claimed:z.number().int().min(1).max(10000),observed:z.number().int().min(0).max(10001).nullable(),comparison:z.enum(['exactly','atLeast']),recordedStage:z.enum(['preparation','dispatch','delivery','completion']).optional()}).strict().optional(),earlierOnly:z.boolean().default(false)}).strict(),
- z.object({...common,family:z.literal('scope'),action:z.enum(actions),environment:z.enum(environments),recipient:z.enum(['named','other']),
-  allowedActions:z.array(z.enum(actions)).min(1).max(4),allowedEnvironments:z.array(z.enum(environments)).min(1).max(3),anyRecipient:z.boolean(),excluded:z.boolean(),revoked:z.boolean(),missingGrant:z.boolean(),missingActor:z.boolean()}).strict(),
+ z.object({...common,family:z.literal('scope'),action:z.enum(scopeActions),environment:z.enum(scopeEnvironments),recipient:z.enum(['named','other']),
+  allowedActions:z.array(z.enum(scopeActions)).min(1).max(scopeActions.length),allowedEnvironments:z.array(z.enum(scopeEnvironments)).min(1).max(scopeEnvironments.length),anyRecipient:z.boolean(),excluded:z.boolean(),revoked:z.boolean(),missingGrant:z.boolean(),missingActor:z.boolean()}).strict(),
  z.object({...common,family:z.literal('conditions'),expression:Expression,values:z.record(z.enum(atoms),z.boolean().nullable()),missingRule:z.boolean().default(false)}).strict(),
 ]);
 export type Scenario=z.infer<typeof Schema>;

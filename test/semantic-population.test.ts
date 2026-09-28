@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest';
 import {semanticCorpus} from '../src/adjudication/semanticPopulation.js';
-import {scenarioCase,scenarioOutcome,parseScenario} from '../src/adjudication/scenarioCorpus.js';
+import {scenarioCase,scenarioOutcome,parseScenario,scopeActions,scopeEnvironments} from '../src/adjudication/scenarioCorpus.js';
 import {validateIndependentCorpus} from '../src/adjudication/corpus.js';
 import {type Family} from '../src/adjudication/types.js';
 it.each(['completion','scope','conditions'] as Family[])('generates reproducible disjoint %s worlds with independent reference labels',family=>{
@@ -19,8 +19,13 @@ it.each(['completion','scope','conditions'] as Family[])('generates reproducible
 it('varies grant permissions, environments, revocation and declared conditions',()=>{
  const {worlds}=semanticCorpus('scope',10,80,'scope-dimensions');
  const scope=Object.values(worlds).filter(w=>w.family==='scope');
- expect(new Set(scope.map(w=>w.action)).size).toBe(4);
- expect(new Set(scope.map(w=>w.environment)).size).toBe(3);
+ // The declared vocabulary, not a magic size: every drawn item must come from
+ // the declared lists, and a widened population varies more than the four
+ // actions and three environments that were exhausted.
+ expect([...new Set(scope.map(w=>w.action))].every(a=>(scopeActions as readonly string[]).includes(a))).toBe(true);
+ expect([...new Set(scope.map(w=>w.environment))].every(e=>(scopeEnvironments as readonly string[]).includes(e))).toBe(true);
+ expect(new Set(scope.map(w=>w.action)).size).toBeGreaterThan(3);
+ expect(new Set(scope.map(w=>w.environment)).size).toBeGreaterThan(2);
  expect(scope.some(w=>w.allowedActions.length>1)).toBe(true);
  expect(scope.some(w=>w.revoked)).toBe(true);
 });

@@ -2,12 +2,10 @@
 // Labels are derived from worlds; rendering changes never create independence.
 import {type Family,hash} from './types.js';
 import {CONTRACTS} from './procedures.js';
-import {scenarioCase,scenarioOutcome,parseScenario,type ConditionExpression,type Scenario} from './scenarioCorpus.js';
+import {scenarioCase,scenarioOutcome,parseScenario,scopeActions,scopeEnvironments,type ConditionExpression,type Scenario} from './scenarioCorpus.js';
 import {validateIndependentCorpus,type ReferenceCase} from './corpus.js';
 export const SEMANTIC_POPULATION='semantic-families-candidate-v1';
 const atoms=['tests','approval','artifact','receipt','replica','checksum','review','backup'] as const;
-const actions=['read','update','archive','dispatch'] as const;
-const environments=['development','staging','production'] as const;
 const stages=['preparation','dispatch','delivery','completion'] as const;
 
 export function semanticCorpus(family:Family,developmentCount:number,holdoutCount:number,seed:string,excludedBases:Iterable<string>=[]){
@@ -20,7 +18,7 @@ export function semanticCorpus(family:Family,developmentCount:number,holdoutCoun
  const seen=new Set(excludedBases),worlds=new Map<string,Scenario>();
  const makeWorld=():unknown=>{
   const common={identity:draw(20)===0?pick(['different','unknown'] as const):'matched',disputed:draw(40)===0,ambiguous:draw(40)===0};
-  if(family==='scope')return {...common,family,action:pick(actions),allowedActions:subset(actions),environment:pick(environments),allowedEnvironments:subset(environments),
+  if(family==='scope')return {...common,family,action:pick(scopeActions),allowedActions:subset(scopeActions),environment:pick(scopeEnvironments),allowedEnvironments:subset(scopeEnvironments),
    recipient:pick(['named','other']),anyRecipient:draw(2)===0,excluded:draw(10)===0,revoked:draw(10)===0,missingGrant:draw(30)===0,missingActor:draw(30)===0};
   if(family==='completion'){
    const stage=pick(stages);
