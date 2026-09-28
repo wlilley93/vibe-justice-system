@@ -21,11 +21,12 @@ import {SplitPlanSchema} from './splitEvaluation.js';
 import {selectReferenceFrame,validateReferenceFrame} from './referenceFrame.js';
 import {sentinelCases} from './corpus.js';
 import {projectThreshold,SPEED_REASONS} from './qualification.js';
+import {replayPilot,selectStepUp} from './pilotReplay.js';
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const Manifest=z.object({version:z.literal(1),kind:z.literal('split-qualification-workflow'),original:ProcedureSchema,runtime:digest,configHash:digest,model:z.string(),
  createdAt:z.string().datetime(),nonce:digest,holdout:z.number().int().positive().max(10000).optional(),
  development:z.array(z.object({baseId:z.string(),split:z.literal('development'),packet:CasePacketSchema,expected:z.string()}).strict()).min(1).max(1000)}).strict();
-const State=z.object({procedure:ProcedureSchema.optional(),pilot:digest.optional(),holdout:digest.optional(),status:z.enum(['running','pending','rejected','completed']),
+const State=z.object({procedure:ProcedureSchema.optional(),pilot:digest.optional(),holdout:digest.optional(),stepUps:z.number().int().nonnegative().optional(),status:z.enum(['running','pending','rejected','completed']),
  reason:z.string().optional(),qualified:z.boolean().optional()}).strict();
 const CALIBRATION_THRESHOLDS=[.5,.6,.7,.8,.85,.9,.95,.98];
 
@@ -37,6 +38,7 @@ export async function qualificationWorkflow(original:Procedure,client:DecisionCl
 export async function qualificationWorkflowLocked(original:Procedure,client:DecisionClient,provider:LLMProvider,cfg:Config,
  options:{development?:number;holdout?:number;resume?:string;threshold?:number}={}){
   assertLockHeld();recoverFilings();const p=validateProcedure(original),jev=cfg.jev,runtime=evaluationRuntimeDigest();
+ const outcomes:readonly string[]=CONTRACTS[p.family].outcomes;
  if(!jev||cfg.provider==='mock'||!isPinnedModel(client.model)||client.model!==jev.model||hash(cfg)!==hash(loadConfig()))throw new Error('Live pinned workflow configuration required');
  // Validated before the workflow's own failure handling: a bad pin is the
  // caller's error and must be reported as one, not filed as a pending run.
@@ -68,7 +70,6 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
    // The floor matches ProcedureSchema (threshold >= 0.5): the permissive variant
    // must itself be a valid procedure or the development loop cannot run at all.
    const thresholds=CALIBRATION_THRESHOLDS,permissive={...p,threshold:.5};
-   const outcomes:readonly string[]=CONTRACTS[p.family].outcomes;
    type Cell={accepted:number;errors:number};
    const scores=new Map(thresholds.map(t=>[t,{accepted:0,errors:0,
     perOutcome:Object.fromEntries(outcomes.map(outcome=>[outcome,{accepted:0,errors:0}])) as Record<string,Cell>}]));
@@ -114,7 +115,10 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   }
   const candidate=state.procedure;
   const calibration=read(directory+'/calibration.json');
-  if(calibration.selected!==candidate.threshold||hash({...candidate,threshold:p.threshold,version:p.version})!==hash(p))throw new Error('Calibrated procedure changed');
+  // A stepped-up threshold is recorded beside the calibrated one, so this check
+  // accepts exactly the thresholds this workflow itself chose and nothing else.
+  const chosen=[calibration.selected,calibration.stepUp?.to].filter((value:unknown):value is number=>typeof value==='number');
+  if(!chosen.includes(candidate.threshold)||hash({...candidate,threshold:p.threshold,version:p.version})!==hash(p))throw new Error('Calibrated procedure changed');
   for(const evaluation of [state.pilot,state.holdout])if(evaluation&&fs.existsSync(R('.court','evaluations','split',evaluation,'invalidated.json'))){
    state={...state,status:'rejected',qualified:false,reason:'Evaluation invalidated; fresh qualification required'};save();return result();
   }
@@ -132,7 +136,7 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   // cent more often than it passes one, while the holdout tolerates a one per
   // cent bound. Screen on the rate the standard actually sets.
   const observedErrorRate=(o:{n:number;errors:number})=>o.n?o.errors/o.n:1;
-  if(pilot.assessment.coverage<.3||pilot.assessment.perOutcome.some(o=>observedErrorRate(o)>.01)||pilot.assessment.reasons.some(r=>r.startsWith('Mandatory sentinel'))){
+  if(pilot.assessment.coverage<.3||pilot.assessment.reasons.some(r=>r.startsWith('Mandatory sentinel'))){
    state={...state,status:'rejected',qualified:false,reason:'Pilot failed correctness, coverage or mandatory sentinels'};save();return result();
   }
   // The pilot cannot qualify accuracy, but a measured speed failure is sufficient
@@ -141,6 +145,31 @@ export async function qualificationWorkflowLocked(original:Procedure,client:Deci
   // a second copy of a rule is how a standard and its gate drift apart.
   if(pilot.assessment.reasons.some(r=>SPEED_REASONS.some(prefix=>r.startsWith(prefix)))){
    state={...state,status:'rejected',qualified:false,reason:'Pilot fast-path or total P95 speed screen failed; refine before fresh qualification'};save();return result();
+  }
+  // The development sample cannot see a sub-one-per-cent rate, so the pilot's own
+  // recorded decisions decide whether this threshold is the one to buy a holdout
+  // for. A threshold the pilot cannot support is raised before the holdout is paid
+  // for, and the raised threshold gets its own pilot: the certificate binds the
+  // pilot's procedure, so a step-up cannot reuse the pilot that found it.
+  if((state.stepUps??0)<2){
+   const pilotPlan=SplitPlanSchema.parse(read(R('.court','evaluations','prepared',state.pilot,'plan.json')));
+   const eligible=pilotPlan.cases.filter(c=>c.split==='holdout');
+   const replayed=replayPilot(R('.court','evaluations','split',state.pilot),eligible,candidate,calibration.considered.map((c:{threshold:number})=>c.threshold));
+   const raised=selectStepUp(replayed.replays,calibration.considered.filter((c:{admissible:boolean})=>c.admissible).map((c:{threshold:number})=>c.threshold),candidate.threshold,outcomes,eligible.length);
+   if(raised!==null){
+    const version=Math.max(candidate.version,...listProcedures().filter(x=>x.id===candidate.id).map(x=>x.version))+1;
+    state.procedure=saveCandidate({...candidate,threshold:raised,version});
+    state.pilot=undefined;state.holdout=undefined;state.stepUps=(state.stepUps??0)+1;
+    atomicJson(directory+'/calibration.json',{...calibration,stepUp:{from:candidate.threshold,to:raised,version}});
+    save();return result();
+   }
+  }
+  // A per-outcome rate above the one per cent the pilot screens on fails the
+  // projected bound as well, so the step-up above has already had its chance to
+  // raise the threshold; a failure here means no admitted threshold could carry
+  // this pilot.
+  if(pilot.assessment.perOutcome.some(o=>observedErrorRate(o)>.01)){
+   state={...state,status:'rejected',qualified:false,reason:'Pilot failed correctness, coverage or mandatory sentinels'};save();return result();
   }
   if(!state.holdout){const prepared=await prepareSplitEvaluationLocked(candidate,provider,cfg,{pilot:state.pilot,holdout:manifest.holdout});state.holdout=prepared.id;save();}
   const outcome=await collect(state.holdout);frozen();
