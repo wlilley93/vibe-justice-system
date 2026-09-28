@@ -12,7 +12,7 @@ import {finiteErrorUpperBound} from './finiteSampling.js';
  * against it. Three hundred and sixty is the smallest sample that certifies a
  * perfect run (0.83% at zero errors, 1.59% at one), and sizing to it makes the
  * certificate a coin toss: a single unlucky decision in the rarer outcome ends
- * the holdout with nothing. Eight hundred certifies zero errors at 0.36%, one at
+ * the holdout with nothing. Eight hundred certifies zero errors at 0.37%, one at
  * 0.72% and two at 0.96%, so a procedure whose true rate is near a tenth of one
  * per cent can still be certified after an unlucky decision. The calibration
  * projects onto the same target before choosing a threshold. */
@@ -104,7 +104,7 @@ export const median=(values:number[])=>{const sorted=[...values].sort((a,b)=>a-b
  * the ratio moves with the abstention share and with the bench's own run-to-run
  * tail rather than with anything the procedure does. The same three hundred and
  * eighty-four packets, partitioned by case parity, measured 1.042 and 1.050;
- * pooled they measured 1.082. The referral's paired cost was a median of 101ms,
+ * pooled they measured 1.082. The referral's paired cost was a median of 91ms,
  * sixty-seven of the one hundred and forty-two referred packets had a faster
  * bench call inside the Jev leg than in the bench leg, and the penalty did not
  * correlate with the referral payload at all - the third with the smallest
