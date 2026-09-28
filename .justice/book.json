@@ -1,6 +1,26 @@
 [
   {
     "year": 2026,
+    "ordinal": 31,
+    "slug": "filedRecordNonBlocking2026",
+    "kind": "statute",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": true,
+    "supersedes": [],
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Filed Record Non-Blocking Act 2026",
+    "summary": "No subordinate validation may void, exclude or block a filed record; a defect is surfaced, flagged and routed for correction. Withholding publication clearance is not voiding the record."
+  },
+  {
+    "year": 2026,
     "ordinal": 30,
     "slug": "matterFirst2026",
     "kind": "statute",

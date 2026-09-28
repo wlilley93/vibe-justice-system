@@ -270,6 +270,15 @@ def matterFirst2026 : Instrument :=
   , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
+/-- [2026] VJS 31 — Filed Record Non-Blocking Act 2026. No subordinate validation may void, exclude or block a filed record; a defect is surfaced, flagged and routed for correction. Withholding publication clearance is not voiding the record. -/
+def filedRecordNonBlocking2026 : Instrument :=
+  { cite := ⟨2026, 31⟩
+  , kind := .statute
+  , rule := .free
+  , entrenched := true
+  , supersedes := []
+  , authority := .derived ⟨2026, 1⟩ }
+
 /-- **This jurisdiction's sovereign digest** -- the sha256 of law/genesis.md.
     The engine is a pinned dependency and contributes no digest of its own; this is
     the only thing this repository adds to legitimacy. Changing it is an Article 10
@@ -278,11 +287,11 @@ def digest : String := "sha256:c07a29e3b65699dd19a71f9a9c5b98fb67008d9f5b7eef38c
 
 /-- The book, newest first. -/
 def theBook : List Instrument :=
-  [matterFirst2026, publicationRecoveryConsolidation2026, ruling2026N28, ruling2026N27, ruling2026N26, ruling2026N25, ruling2026N24, ruling2026N23, ruling2026N22, ruling2026N21, ruling2026N20, ruling2026N19, ruling2026N18, ruling2026N17, ruling2026N16, ruling2026N15, ruling2026N14, ruling2026N13, publicationCompetence2026, ruling2026N11, ruling2026N10, ruling2026N9, ruling2026N8, ruling2026N7, ruling2026N6, actJudgmentIntegrity, actCitatorIntegrity, actRecordDiscipline, actGateIntegrity, genesisInstrument digest]
+  [filedRecordNonBlocking2026, matterFirst2026, publicationRecoveryConsolidation2026, ruling2026N28, ruling2026N27, ruling2026N26, ruling2026N25, ruling2026N24, ruling2026N23, ruling2026N22, ruling2026N21, ruling2026N20, ruling2026N19, ruling2026N18, ruling2026N17, ruling2026N16, ruling2026N15, ruling2026N14, ruling2026N13, publicationCompetence2026, ruling2026N11, ruling2026N10, ruling2026N9, ruling2026N8, ruling2026N7, ruling2026N6, actJudgmentIntegrity, actCitatorIntegrity, actRecordDiscipline, actGateIntegrity, genesisInstrument digest]
 
 /-- The book's legitimacy is a compile-time theorem (§21.5). -/
 theorem book_lawful : Lawful digest theBook :=
-  Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact Lawful.genesis (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)
+  Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact Lawful.genesis (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)
 
 /-- The gate as deployed: the compiled book applied to facts. -/
 def gate (f : Facts) : Verdict :=
