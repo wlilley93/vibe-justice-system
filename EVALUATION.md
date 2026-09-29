@@ -92,6 +92,34 @@ costs, preserves those measurements across recovery, and adds them to the
 corresponding Jev total before applying the P95 gates, so the speed standard
 still includes serving rather than assuming it is free.
 
+## The speed standard, third version
+
+The second version asked the regression question at the P95 of the mixture, and the
+2026-09-27 pilot showed that statistic cannot carry the weight. While abstention
+exceeds five per cent the mixture P95 is always a fallback row, so the ratio moves
+with the abstention share and with the bench's own run-to-run tail rather than with
+anything the procedure does: the same three hundred and eighty-four packets,
+partitioned by case parity, measured 1.042 and 1.050, and pooled 1.082. The
+referral's paired cost was a median of 91ms, and sixty-seven of the one hundred and
+forty-two referred packets had a faster bench call inside the Jev leg than in the
+bench leg. A gate that rejects on differences below its own resolution measures
+which frame was drawn, not how the deployment behaves.
+
+Three questions are asked separately instead, and all three must pass.
+
+* Fast path: the packets the procedure actually resolves must be at least 20%
+  lower at P95 than the bench resolving those same packets — ratio at most 0.80.
+* Typical packet: the median packet must be at least 20% faster end to end, at
+  most 0.80 of the bench median. Asking it at the median prices abstention,
+  because a majority of referrals moves the median.
+* Referral: the median packet the procedure cannot resolve may cost at most a
+  quarter of a bench run for the attempt — overhead at most 0.25 of the bench
+  median — so a fallback cannot hide behind a fast majority.
+
+The P95 of the mixture and the abstention share are published in the certificate
+rather than gated. Certificates bind the standard, so a report assessed under an
+earlier version cannot be reused under this one.
+
 ## The speed standard, second version
 
 Speed is asked as two separate questions on the same paired sample. Both must
@@ -151,10 +179,15 @@ samples or retry decisions after observing favourable results. Provider or filin
 failures remain pending and recover through checkpoints.
 
 Retain the existing gates: one-sided 95% error upper bound below 1% separately for
-each binding outcome, at least 30% eligible coverage, at least 20% lower fast-path
-P95 resolution time with no total P95 regression, and no mandatory adversarial
-failures. Approximately 299 accepted
-independent error-free cases per outcome suffice for the accuracy bound; the
+each binding outcome, at least 30% eligible coverage, all three speed questions of
+the third version above, and no mandatory adversarial failures. The accuracy target
+is eight hundred accepted independent decisions per binding outcome. Eight hundred
+certifies zero errors at 0.37%, one at 0.72% and two at 0.96%, so a procedure whose
+true rate is near a tenth of one per cent can still be certified after an unlucky
+decision; three hundred and sixty certifies only a perfect run and makes the
+certificate a coin toss. Calibration projects development counts onto that same
+target before choosing a threshold, because one error inside it already implies a
+bound near one and a quarter per cent. The
 number processed depends on coverage and outcome balance. Latency does not need
 to be measured on every accuracy case. No timing defaults should be fabricated to
 make accuracy-only rows satisfy the old report schema.

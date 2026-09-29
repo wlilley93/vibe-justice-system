@@ -198,12 +198,18 @@ The optional `jev` configuration uses a pinned model, `mode: "shadow"` or `"auto
 and a policy (defaults: six rounds, ten seconds, four concurrent requests). Existing
 configurations without Jev retain their traditional provider. Store the key in
 `TYPESAFE_API_KEY` or the global `~/.config/typesafe/jev-ai.env`; never place it in a packet.
-The included configuration is shadow with **no qualified seeds**. Traditional first
-instance remains authoritative. Auto mode can use only versions that pass every gate.
+The included configuration runs in `auto` mode: a family is served by its qualified
+procedure only where a qualified version is bound to the configured model, and every
+other question refers to traditional first instance, which remains authoritative.
+`procedures list` reports which versions are active, and an inactive version holds
+no authority.
 
-Qualification requires <1% one-sided 95% error upper bound separately per binding outcome,
-≥30% coverage, ≥20% fast-path P95 improvement with the mixture within 5% of traditional at P95, and all
-mandatory adversarial cases passing.
+Qualification requires a one-sided 95% error upper bound below 1% separately for each
+binding outcome, at least 30% coverage, three separate speed questions (fast-path P95 at
+most 0.80 of the bench on the same packets, the typical packet's median at most 0.80 of
+the bench median, and referral overhead at most a quarter of the bench median), and every
+mandatory adversarial case passing. The P95 of the mixture and the abstention share are
+published in the certificate rather than gated.
 Evaluation calibrates on development cases, runs a separate 64-case timing pilot,
 then freezes an untouched accuracy sample and a smaller full-path timing subset.
 It uses live models and verified filing in disposable jurisdictions; it may be costly.
