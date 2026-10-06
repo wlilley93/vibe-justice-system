@@ -173,3 +173,27 @@ export function markOverturned(citation: string, byCitation: string): void {
   const src = fs.readFileSync(p, "utf8");
   fs.writeFileSync(p, src.replace(/^status: standing$/m, `status: overturned:${byCitation}`));
 }
+
+/** Record that a later ruling supersedes an earlier one. In full: status becomes `superseded:<by>`.
+ * In part: the ruling stays standing and gains a `## Superseded in part` entry naming the part and the later ruling.
+ * Idempotent; never rewrites the original ruling text. */
+export function markSuperseded(citation: string, byCitation: string, part?: string): { changed: boolean } {
+  const row = readIndex().find(r => r.citation === citation);
+  if (!row) throw new Error(`citation not found: ${citation}`);
+  if (!readIndex().some(r => r.citation === byCitation)) throw new Error(`citation not found: ${byCitation}`);
+  if (citation === byCitation) throw new Error("A ruling cannot supersede itself");
+  const p = justice(row.file);
+  let src = fs.readFileSync(p, "utf8");
+  if (!part) {
+    if (new RegExp(`^status: superseded:${byCitation.replace(/[[\]]/g, "\\$&")}$`, "m").test(src)) return { changed: false };
+    if (!/^status: standing$/m.test(src)) throw new Error(`${citation} is not standing`);
+    fs.writeFileSync(p, src.replace(/^status: standing$/m, `status: superseded:${byCitation}`));
+    return { changed: true };
+  }
+  if (/[\r\n]/.test(part)) throw new Error("The superseded part must be one line");
+  const entry = `- ${part} — superseded by ${byCitation}`;
+  if (src.includes(entry)) return { changed: false };
+  if (!/\n## Superseded in part\n/.test(src)) src = src.replace(/\n*$/, "\n\n## Superseded in part\n");
+  fs.writeFileSync(p, src.replace(/\n*$/, "\n") + entry + "\n");
+  return { changed: true };
+}

@@ -43,3 +43,17 @@ describe('recorded decisions',()=>{
     expect(op.ruling.endsWith('.')).toBe(true); expect(long.startsWith(op.ruling)).toBe(true);
   });
 });
+import {markSuperseded} from '../src/court/store.js';
+describe('supersession',()=>{
+  it('records partial supersession without ending the ruling, and full supersession by status',async()=>{
+    const a=await fileRuling(interimAllocator('D3'),'recorded','jellytot:p-del-3:a','m',input);
+    const b=await fileRuling(interimAllocator('D3'),'recorded','jellytot:p-del-3:b','m',input);
+    expect(markSuperseded(a.citation,b.citation,'Item 1').changed).toBe(true);
+    expect(markSuperseded(a.citation,b.citation,'Item 1').changed).toBe(false);
+    const src=fs.readFileSync(path.join(dir,'.justice',a.file),'utf8');
+    expect(src).toMatch(/^status: standing$/m); expect(src).toContain(`## Superseded in part\n- Item 1 — superseded by ${b.citation}\n`);
+    expect(lookup('jellytot:p-del-3:a')?.citation).toBe(a.citation);
+    markSuperseded(a.citation,b.citation); expect(fs.readFileSync(path.join(dir,'.justice',a.file),'utf8')).toMatch(new RegExp(`^status: superseded:\\[`,'m'));
+    expect(()=>markSuperseded(a.citation,'[2026] D3 99')).toThrow(/not found/);
+  });
+});

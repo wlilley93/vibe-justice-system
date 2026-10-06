@@ -151,6 +151,17 @@ program.command("record <key>")
     finish("record", { subject: key, result: { citation: r.citation, file: r.file } });
   }));
 
+program.command("supersede <citation>")
+  .description("record that a later ruling supersedes this one, in full or (with --part) in part; a part-superseded ruling stays standing")
+  .requiredOption("--by <citation>", "the later ruling").option("--part <text>", "the part superseded (one line)")
+  .action(mutating("supersede", async (cit: string, o: any) => {
+    if (await linked()) throw new Error("A linked jurisdiction is read-only here");
+    const { markSuperseded } = await import("./court/store.js");
+    const r = markSuperseded(cit, o.by, o.part);
+    say(`${cit} ${o.part ? "superseded in part" : "superseded"} by ${o.by}${r.changed ? "" : " (already recorded)"}`);
+    finish("supersede", { subject: cit, result: { citation: cit, by: o.by, part: o.part ?? null, changed: r.changed } });
+  }));
+
 program.command("appeal <citation>")
   .description("challenge a standing ruling; three benches and a synthesis")
   .requiredOption("--grounds <g>")

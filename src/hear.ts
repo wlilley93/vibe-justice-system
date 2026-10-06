@@ -41,7 +41,7 @@ FULL (claimant + defendant submissions and rebuttals; 3-judge Sol panel; majorit
 - Costly to reverse
 - Cross-project or organisation-wide
 - Touches client data handling, or anything near reserved matters (the court still cannot decide
-  reserved matters: client-facing copy, spend, L0 — escalate those to Will via Grok Bot)
+  reserved matters: client-facing copy, spend, L0 — escalate those to Will via Head of Delivery)
 `;
 
 type Tier = 'first' | 'appeal' | 'supreme';
