@@ -4,6 +4,7 @@ import fs from "node:fs";
 import {resolveProjectionKey,projectionKeyAliases} from '../publication/projectionRuntime.js';
 import path from "node:path";
 import { justice } from "../paths.js";
+import { judgmentDir } from "../jurisdiction.js";
 import { assertRecordReadable, filingTransaction } from './transaction.js';
 import type {Update} from '../publication/permit.js';
 import {assertOpinionLength} from './opinion.js';
@@ -107,17 +108,18 @@ export function interimAllocator(courtCode: string): Allocator {
     async allocate() {
       const rows = readIndex();
       const year = new Date().getFullYear();
+      // Each citation series counts on its own (one citator, many jurisdictions).
       const max = rows
-        .map(r => r.citation.match(/^\[(\d+)\]\s+\S+\s+(\d+)$/))
-        .filter((m): m is RegExpMatchArray => !!m)
-        .reduce((a, m) => Math.max(a, Number(m[2])), 0);
+        .map(r => r.citation.match(/^\[(\d+)\]\s+(\S+)\s+(\d+)$/))
+        .filter((m): m is RegExpMatchArray => !!m && m[2] === courtCode)
+        .reduce((a, m) => Math.max(a, Number(m[3])), 0);
       return `[${year}] ${courtCode} ${max + 1}`;
     }
   };
 }
 
 export async function fileRuling(
-  alloc: Allocator, court: "first-instance" | "appeals-court" | "supreme-court",
+  alloc: Allocator, court: "first-instance" | "appeals-court" | "supreme-court" | "recorded",
   questionKey: string, caseId: string, input: FileRulingInput
 ): Promise<Ruling> {
   questionKey=canonicalCourtKey(questionKey);
@@ -129,7 +131,7 @@ export async function fileRuling(
   const citation = await alloc.allocate(court, questionKey, caseId);
   const nnn = citation.match(/(\d+)$/)![1].padStart(3, "0");
   const slug = questionKey.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 48);
-  const rel = path.join("judgments", court, `${nnn}-${slug}.md`);
+  const rel = path.join(judgmentDir(court, citation.match(/^\[\d+\]\s+(\S+)\s+\d+$/)![1]), `${nnn}-${slug}.md`);
   const date = new Date().toISOString().slice(0, 10);
   const body = `---
 citation: "${citation}"

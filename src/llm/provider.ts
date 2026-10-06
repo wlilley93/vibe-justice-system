@@ -1,4 +1,5 @@
 // LLM provider interface + factory (§8.1). Every call logged to cases/<id>/llm.log.jsonl.
+import { codeOverride } from "../jurisdiction.js";
 import {CodexConfigSchema,type CodexConfig} from "./codexServer.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -40,6 +41,8 @@ export function loadConfig(): Config {
     if(cfg.traditionalFallbackModel===cfg.model||!["auto","cli","mock"].includes(cfg.provider))throw new Error("Refusal fallback requires a distinct pinned CLI model");
   }
   if (cfg.provider === "codex") cfg.codex = CodexConfigSchema.parse(cfg.codex);
+  // One court, many jurisdictions: new filings take the selected jurisdiction's series.
+  const series = codeOverride(); if (series) cfg.citationCourtCode = series;
   if (cfg.jev) {
     if (typeof cfg.jev.model !== 'string' || !['shadow','auto'].includes(cfg.jev.mode)) throw new Error('Invalid Jev configuration');
     cfg.jev.policy = PolicySchema.parse(cfg.jev.policy ?? {});

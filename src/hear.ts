@@ -20,6 +20,7 @@ import {loadConfig, getProvider} from './llm/provider.js';
 import {completeJson} from './llm/json.js';
 import {renderPrompt} from './prompts.js';
 import {OPINION_WORD_LIMIT, opinionRepairMessage, opinionWordCount} from './court/opinion.js';
+import {jurisdiction, registry, jurisdictionOfCitation} from './jurisdiction.js';
 
 export const ROUTE_CRITERIA = `Route selection criteria (Will, 6 Oct 2026 14:16). The court covers every decision
 not already settled by the plan or the acceptance criteria.
@@ -43,13 +44,16 @@ FULL (claimant + defendant submissions and rebuttals; 3-judge Sol panel; majorit
   reserved matters: client-facing copy, spend, L0 — escalate those to Will via Grok Bot)
 `;
 
+type Tier = 'first' | 'appeal' | 'supreme';
 interface Hearing {
-  version: 1; scope: string; key: string; question: string; slug: string; linear: string | null;
+  /** scope = the jurisdiction (first instance) or the affected jurisdiction (appellate). */
+  version: 1; scope: string; tier?: Tier; folder?: string; appealOf?: string; grounds?: string; key: string; question: string; slug: string; linear: string | null;
   plan: string[]; acceptance: string[]; askKeys: string[]; evidence: string[]; requestedRoute: string | null;
   runDir: string; root: string; createdAt: string; status: 'open' | 'settled' | 'heard' | 'failed';
   settled?: {source: string; pointer: string; reason: string; by: 'ask' | 'clerk'};
-  route?: {route: 'quick' | 'full'; reason: string};
-  citation?: string; judgment?: string; readable?: string | null;
+  route?: {route: 'quick' | 'full' | 'appeal' | 'supreme'; reason: string};
+  outcome?: {upheld: boolean; replacement?: string};
+  citation?: string; judgment?: string; readable?: string | null; tmuxWindow?: string;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -58,7 +62,12 @@ export const slugify = (s: string, n = 40) => (s.toLowerCase().replace(/[^a-z0-9
 const abs = (p: string) => path.resolve(invocationCwd, p.replace(/^~(?=$|\/)/, os.homedir()));
 const write = (p: string, s: string) => { fs.mkdirSync(path.dirname(p), {recursive: true}); fs.writeFileSync(p, s.endsWith('\n') ? s : s + '\n'); };
 const readMaybe = (p: string, limit = 8000) => fs.existsSync(p) ? fs.readFileSync(p, 'utf8').slice(0, limit) : '';
-const scopeOf = () => loadConfig().jellytot?.scope ?? path.basename(root());
+const scopeOf = () => jurisdiction()?.key ?? loadConfig().jellytot?.scope ?? path.basename(root());
+/** The jurisdiction's project folder (judgments/, ledger view, court/runs); the court root for ORG. */
+const folderOf = (key: string) => jurisdiction(key)?.folder ?? root();
+const tierOf = (h: Hearing): Tier => h.tier ?? 'first';
+/** Where the clerk session and the Sol roles start: the project folder at first instance, the court root on appeal. */
+export const sessionDir = (h: Hearing) => tierOf(h) === 'first' ? (h.folder ?? h.root) : h.root;
 const stateFile = (dir: string) => path.join(dir, 'hearing.json');
 export function readHearing(dir: string): Hearing {
   const f = stateFile(abs(dir));
@@ -69,11 +78,17 @@ export function readHearing(dir: string): Hearing {
 }
 const saveHearing = (h: Hearing) => write(stateFile(h.runDir), JSON.stringify(h, null, 2));
 
-function appendLedger(row: string) {
-  const f = R('ledger', 'INDEX.md');
-  if (!fs.existsSync(f)) write(f, `# Decision ledger — ${scopeOf()}\n\n| Date | Id / path | Question / decision | Linear | Status |\n|---|---|---|---|---|\n`);
+function appendLedgerAt(dir: string, title: string, row: string) {
+  const f = path.join(dir, 'ledger', 'INDEX.md');
+  if (!fs.existsSync(f)) write(f, `# Decision ledger — ${title}\n\n| Date | Id / path | Question / decision | Linear | Status |\n|---|---|---|---|---|\n`);
   let t = fs.readFileSync(f, 'utf8'); if (!t.endsWith('\n')) t += '\n';
   fs.writeFileSync(f, t + row + '\n');
+}
+/** Master ledger at the court root; the jurisdiction's folder keeps its own view. */
+function appendLedger(row: string, h?: Hearing) {
+  const folder = h ? (h.folder ?? h.root) : root();
+  appendLedgerAt(root(), 'Jellytot court (master)', folder === root() ? row : row.replace(/^\| ([^|]+) \| /, `| $1 | [${h!.scope}] `));
+  if (folder !== root()) appendLedgerAt(folder, h!.scope, row);
 }
 function appendJournal(entry: string) {
   const f = R('journal', `${today()}.md`);
@@ -82,32 +97,47 @@ function appendJournal(entry: string) {
 }
 const cell = (s: string, n: number) => s.replace(/\|/g, '/').replace(/\s+/g, ' ').slice(0, n);
 
+const TIER_NAME: Record<Tier, string> = {first: 'first instance', appeal: 'Court of Appeal', supreme: 'Supreme Court'};
 function clerkPrompt(h: Hearing): string {
-  const vjs = `${path.join(os.homedir(), ".local/bin/vjs")} --root '${h.root}' --json --wait 300 hear`;
+  const tier = tierOf(h);
+  const vjs = `${path.join(os.homedir(), ".local/bin/vjs")} --root '${h.root}' --jurisdiction ${h.scope} --json --wait 300 hear`;
   const clerkMd = path.join(os.homedir(), 'Projects/Jellytot/skills/operating-system/L3-workers/court/clerk.md');
-  return `# System Prompt
-
-## Role
-You are the clerk of the ${h.scope} court (Vibe Justice System) for one hearing.
-You run as a Codex session in tmux window court-${h.scope}-${h.slug} of session jellytot.
-Your project folder (Codex -C and working directory) is:
-${h.root}
-
-## Read first
-1. ${clerkMd}
-2. ${h.runDir}/case.md
-3. ${h.runDir}/settled-check.md
-
-## Rules
+  const where = tier === 'first'
+    ? `jurisdiction ${h.scope} of the Jellytot court (court root ${h.root})`
+    : `${TIER_NAME[tier]} of the Jellytot court (court root ${h.root}), hearing an appeal from jurisdiction ${h.scope}`;
+  const rules = `## Rules
 - You prepare and run the hearing; you never decide the case yourself.
 - Write only ${h.runDir}/brief.md. Change no other file; do not commit.
 - Start no agents, sub-agents or dispatches yourself. The only workers are the Sol 6.1 roles
   that \`vjs hear run\` starts (one level; they cannot start workers of their own).
 - Client-facing copy, spend and L0 matters are reserved to Will: if the question is one,
-  write ${h.runDir}/ESCALATE.md (one paragraph why), skip to step 4.
+  write ${h.runDir}/ESCALATE.md (one paragraph why), skip to the last step.
 - Run every command below from your project folder, with a command timeout of at least
-  1800000 ms (a full hearing takes several minutes).
+  1800000 ms (a hearing takes several minutes).`;
+  const head = `# System Prompt
 
+## Role
+You are the clerk of the ${where} (Vibe Justice System) for one hearing.
+You run as a Codex session in tmux window ${h.tmuxWindow ?? `court-${h.scope}-${h.slug}`} of session jellytot.
+Your project folder (Codex -C and working directory) is:
+${sessionDir(h)}
+
+## Read first
+1. ${clerkMd}
+2. ${h.runDir}/case.md
+${tier === 'first' ? `3. ${h.runDir}/settled-check.md\n` : ''}
+${rules}
+`;
+  if (tier !== 'first') return head + `
+# Request
+1. Write ${h.runDir}/brief.md (under 400 words): ## Ruling appealed (${h.appealOf}) /
+   ## Grounds / ## What the ${TIER_NAME[tier]} must decide / ## Reserved matters check (none | escalate)
+2. Run:
+   ${vjs} run --run '${h.runDir}' --route ${tier} --reason "<one sentence: why this appeal is properly before the ${TIER_NAME[tier]}>"
+3. Run: touch '${h.runDir}/CLERK_DONE'
+   Then reply with three lines: outcome (upheld / overturned with new citation / escalated), tier, judgment path.
+`;
+  return head + `
 ${ROUTE_CRITERIA}
 # Request
 1. Settled-check (always first). Decide from settled-check.md whether the plan, the
@@ -125,6 +155,42 @@ ${ROUTE_CRITERIA}
 `;
 }
 
+/** Court of Appeal / Supreme Court: Jellytot-level benches; run folders under the court root. */
+function appealOpen(tier: Tier, o: OpenOpts): Hearing {
+  if (!o.appealOf) throw new Error('--appeal-of <citation> is required for an appeal');
+  if (!o.grounds?.trim()) throw new Error('--grounds is required for an appeal');
+  const row = readIndex().find(r => r.citation === o.appealOf);
+  if (!row) throw new Error('citation not found in citator: ' + o.appealOf);
+  const scope = jurisdictionOfCitation(o.appealOf) ?? o.scope ?? scopeOf();
+  const slug = o.slug ? slugify(o.slug) : slugify(`${o.appealOf.replace(/^\[\d+\]\s+/, '')} appeal`);
+  const base = path.join(root(), 'court', 'runs', tier === 'appeal' ? 'appeals' : 'supreme', ...(o.test ? ['_tests'] : []));
+  let runDir = path.join(base, `${today()}-${slug}`);
+  for (let n = 2; fs.existsSync(runDir); n++) runDir = path.join(base, `${today()}-${slug}-${n}`);
+  fs.mkdirSync(path.join(runDir, 'roles'), {recursive: true});
+  const question = o.question?.trim() || `Appeal of ${o.appealOf} (${row.questionKey})`;
+  const h: Hearing = {version: 1, scope, tier, folder: folderOf(scope), appealOf: o.appealOf, grounds: o.grounds.trim(), key: row.questionKey,
+    question, slug, linear: o.linear ?? null, plan: [], acceptance: [], askKeys: [], evidence: o.evidence ?? [], requestedRoute: tier,
+    runDir, root: root(), createdAt: new Date().toISOString(), status: 'open', tmuxWindow: o.window ?? `court-${tier === 'appeal' ? 'CA' : 'SC'}-${slug}`};
+  const j = lookup(row.questionKey);
+  write(path.join(runDir, 'case.md'), `# ${TIER_NAME[tier]} — appeal of ${o.appealOf}
+
+- **Date:** ${today()}
+- **From jurisdiction:** ${scope}
+- **Ruling appealed:** ${o.appealOf} (\`.justice/${row.file}\`, ${row.court})
+- **Question key:** \`${row.questionKey}\`
+- **Linear:** ${h.linear ?? '—'}
+- **Run:** \`${runDir}\`
+
+## Grounds
+${h.grounds}
+
+## The ruling appealed
+${j && j.citation === o.appealOf ? `**Question:** ${j.question}\n\n**Ruling:** ${j.ruling}\n\n**Reasoning:** ${j.reasoning}` : '_See the judgment file._'}`);
+  saveHearing(h);
+  write(path.join(runDir, 'clerk-prompt.md'), clerkPrompt(h));
+  return h;
+}
+
 function settle(h: Hearing, s: NonNullable<Hearing['settled']>) {
   h.status = 'settled'; h.settled = s;
   write(path.join(h.runDir, 'route.md'), `# Route: settled (no hearing)
@@ -138,9 +204,9 @@ The court only hears decisions not already settled by the plan, the acceptance c
 or an existing ruling. No hearing was held and no new judgment was filed.
 
 ${ROUTE_CRITERIA}`);
-  appendLedger(`| ${today()} | \`${path.relative(h.root, h.runDir)}/route.md\` | Settled, no hearing: ${cell(h.question, 80)} → ${cell(s.pointer, 120)} | ${h.linear ?? '—'} | settled |`);
-  appendJournal(`## ${hm()} court settled-check — ${h.slug}
-- **Context:** scope ${h.scope}; run \`${h.runDir}\`.
+  appendLedger(`| ${today()} | \`${path.relative(h.folder ?? h.root, h.runDir)}/route.md\` | Settled, no hearing: ${cell(h.question, 80)} → ${cell(s.pointer, 120)} | ${h.linear ?? '—'} | settled |`, h);
+  appendJournal(`## ${hm()} court settled-check [${h.scope}] — ${h.slug}
+- **Context:** jurisdiction ${h.scope}; run \`${h.runDir}\`.
 - **Belief:** already settled by ${s.source}.
 - **Decision:** no hearing held; pointer ${s.pointer}.
 - **Confidence:** 80%.
@@ -152,21 +218,26 @@ ${ROUTE_CRITERIA}`);
   write(path.join(h.runDir, 'RESULT_READY'), `settled: ${s.pointer}`);
 }
 
-export interface OpenOpts { question: string; slug?: string; scope?: string; plan?: string[]; acceptance?: string[]; askKey?: string[]; evidence?: string[]; linear?: string; route?: string; test?: boolean }
+export interface OpenOpts { window?: string; tier?: Tier; appealOf?: string; grounds?: string; question: string; slug?: string; scope?: string; plan?: string[]; acceptance?: string[]; askKey?: string[]; evidence?: string[]; linear?: string; route?: string; test?: boolean }
 export function hearOpen(keyArg: string | undefined, o: OpenOpts) {
+  const tier: Tier = o.tier ?? 'first';
+  if (tier !== 'first') return appealOpen(tier, o);
   if (!o.question?.trim()) throw new Error('--question is required');
   if (o.route && !['quick', 'full'].includes(o.route)) throw new Error('--route must be quick or full');
   const scope = o.scope ?? scopeOf();
+  if (registry() && !jurisdiction(scope)) throw new Error('Unknown jurisdiction: ' + scope);
+  const folder = folderOf(scope);
   const slug = o.slug ? slugify(o.slug) : slugify(o.question);
   const key = keyArg ?? `jellytot:${scope.toLowerCase()}:${slug}`;
-  const base = o.test ? R('court', 'runs', '_tests') : R('court', 'runs'); // test/smoke hearings: [2026] D3 2
+  // First instance sits in the jurisdiction: run folders live with the project. Test/smoke: _tests ([2026] D3 2).
+  const base = o.test ? path.join(folder, 'court', 'runs', '_tests') : path.join(folder, 'court', 'runs');
   let runDir = path.join(base, `${today()}-${slug}`);
   for (let n = 2; fs.existsSync(runDir); n++) runDir = path.join(base, `${today()}-${slug}-${n}`);
   fs.mkdirSync(path.join(runDir, 'roles'), {recursive: true});
   const files = (xs?: string[]) => (xs ?? []).map(abs);
-  const h: Hearing = {version: 1, scope, key, question: o.question.trim(), slug, linear: o.linear ?? null,
+  const h: Hearing = {version: 1, scope, tier: 'first', folder, key, question: o.question.trim(), slug, linear: o.linear ?? null,
     plan: files(o.plan), acceptance: files(o.acceptance), askKeys: o.askKey ?? [], evidence: o.evidence ?? [],
-    requestedRoute: o.route ?? null, runDir, root: root(), createdAt: new Date().toISOString(), status: 'open'};
+    requestedRoute: o.route ?? null, runDir, root: root(), createdAt: new Date().toISOString(), status: 'open', tmuxWindow: o.window};
   for (const f of [...h.plan, ...h.acceptance]) if (!fs.existsSync(f)) throw new Error('Settled-check source not found: ' + f);
   const ev = h.evidence.map((e, i) => { const p = abs(e); return `### E${i + 1}: ${e}\n${fs.existsSync(p) && fs.statSync(p).isFile() ? readMaybe(p, 4000) : e}`; }).join('\n\n');
   write(path.join(runDir, 'case.md'), `# Case — ${scope}
@@ -206,14 +277,14 @@ ${src('Plan', h.plan)}
 ## Acceptance criteria
 ${src('Acceptance criteria', h.acceptance)}
 
-## VJS rulings on the record (${loadConfig().citationCourtCode})
+## VJS rulings on the record (single citator, all jurisdictions; this one files as ${loadConfig().citationCourtCode})
 ${rulings}
 
-## Readable judgments (judgments/INDEX.md)
-${readMaybe(R('judgments', 'INDEX.md'), 6000) || '_None._'}
-
-## Decision ledger (ledger/INDEX.md, latest rows)
-${readMaybe(R('ledger', 'INDEX.md'), 100000).split('\n').slice(-40).join('\n') || '_None._'}
+## Readable judgments of ${scope} (${path.join(folder, 'judgments', 'INDEX.md')})
+${readMaybe(path.join(folder, 'judgments', 'INDEX.md'), 6000) || '_None._'}
+${folder !== root() ? `\n## Organisation judgments (bind every jurisdiction; ${R('judgments', 'INDEX.md')})\n${readMaybe(R('judgments', 'INDEX.md'), 6000) || '_None._'}\n` : ''}
+## Decision ledger of ${scope} (latest rows)
+${readMaybe(path.join(folder, 'ledger', 'INDEX.md'), 100000).split('\n').slice(-40).join('\n') || '_None._'}
 `);
   write(path.join(runDir, 'clerk-prompt.md'), clerkPrompt(h));
   return h;
@@ -222,6 +293,7 @@ ${readMaybe(R('ledger', 'INDEX.md'), 100000).split('\n').slice(-40).join('\n') |
 export function hearSettle(dir: string, o: {source: string; pointer: string; reason: string}) {
   const h = readHearing(dir);
   if (h.status !== 'open') throw new Error(`Hearing is already ${h.status}`);
+  if (tierOf(h) !== 'first') throw new Error('An appeal is never settled by the clerk: run it');
   if (!['plan', 'acceptance', 'ruling'].includes(o.source)) throw new Error('--source must be plan, acceptance or ruling');
   if (!o.pointer?.trim() || !o.reason?.trim()) throw new Error('--pointer and --reason are required');
   if (o.source === 'plan' && !h.plan.some(f => o.pointer.includes(path.basename(f)))) throw new Error('A plan pointer must name one of the supplied plan files');
@@ -243,6 +315,7 @@ const PanelOpinion = z.object({vote: z.enum(['claimant', 'defendant']), ruling: 
 export async function hearRun(dir: string, o: {route: string; reason: string; brief?: string}) {
   const h = readHearing(dir);
   if (h.status !== 'open') throw new Error(`Hearing is already ${h.status}`);
+  if (tierOf(h) !== 'first') return appealRun(h, o);
   if (!['quick', 'full'].includes(o.route)) throw new Error('--route must be quick or full');
   if (!o.reason?.trim()) throw new Error('--reason is required: route.md always records why');
   const briefFile = o.brief ? abs(o.brief) : path.join(h.runDir, 'brief.md');
@@ -257,8 +330,8 @@ export async function hearRun(dir: string, o: {route: string; reason: string; br
 ${h.requestedRoute ? `- **Requested by filer:** ${h.requestedRoute}\n` : ''}
 ${ROUTE_CRITERIA}`);
   const cfg = loadConfig();
-  const {setDispatchOutDir} = await import('./llm/dispatchProvider.js');
-  setDispatchOutDir(h.runDir);
+  const {setDispatchOutDir, setDispatchCwd} = await import('./llm/dispatchProvider.js');
+  setDispatchOutDir(h.runDir); setDispatchCwd(sessionDir(h));
   const provider = await getProvider(cfg);
   const evidence = readMaybe(path.join(h.runDir, 'case.md'), 6000);
   const t0 = Date.now(); const phases: {phase: string; ms: number}[] = [];
@@ -314,7 +387,7 @@ ${ROUTE_CRITERIA}`);
   // Readable judgment, judgments/INDEX and ledger through court-file (the readable record).
   const courtFile = path.join(os.homedir(), '.local/bin/court-file');
   const cf = spawnSync('/usr/bin/python3', [courtFile, '--scope', h.scope, '--question', h.question, '--decision', ruling.ruling,
-    '--title', h.question.slice(0, 80), '--slug', h.slug, '--status', 'binding', '--filed-by', 'vjs hear (clerk)',
+    '--title', h.question.slice(0, 80), '--slug', h.slug, '--status', h.runDir.includes('/_tests/') ? 'test' : 'binding', '--filed-by', 'vjs hear (clerk)',
     '--ruled-by', `Court (${route} route, ${ruling.citation})`, '--citation', ruling.citation, '--run', h.runDir,
     ...(h.linear ? ['--linear-ref', h.linear] : []), '--json'], {encoding: 'utf8'});
   let readable: string | null = null;
@@ -336,8 +409,8 @@ ${ruling.ruling}
 
 ${ruling.reasoning}
 ${dissents.length ? `\n## Dissent\n\n${dissents.map(d => d.ruling + ' — ' + d.reasoning).join('\n\n')}\n` : ''}`);
-  appendJournal(`## ${hm()} court hearing — ${h.slug}
-- **Context:** scope ${h.scope}; route ${route}; run \`${h.runDir}\`.
+  appendJournal(`## ${hm()} court hearing [${h.scope}] — ${h.slug}
+- **Context:** jurisdiction ${h.scope}; route ${route}; run \`${h.runDir}\`.
 - **Belief:** heard by VJS (${cfg.model} via ${cfg.provider}); clerk was the Codex session.
 - **Decision:** ${ruling.citation}: ${cell(ruling.ruling, 300)}
 - **Confidence:** 70%.
@@ -353,6 +426,67 @@ ${dissents.length ? `\n## Dissent\n\n${dissents.map(d => d.ruling + ' — ' + d.
     citation: ruling.citation, judgment: h.judgment, readable, runDir: h.runDir, provider: cfg.provider, model: cfg.model, roles: roleManifests,
     totalMs: Date.now() - t0, phases, finishedAt: new Date().toISOString()}, null, 2));
   write(path.join(h.runDir, 'RESULT_READY'), `${ruling.citation} ${readable ?? h.judgment}`);
-  setDispatchOutDir(null);
+  setDispatchOutDir(null); setDispatchCwd(null);
+  return h;
+}
+
+async function appealRun(h: Hearing, o: {route: string; reason: string; brief?: string}): Promise<Hearing> {
+  const tier = tierOf(h) as 'appeal' | 'supreme';
+  if (o.route !== tier) throw new Error(`--route must be ${tier} for this run folder`);
+  if (!o.reason?.trim()) throw new Error('--reason is required: route.md always records why');
+  const briefFile = o.brief ? abs(o.brief) : path.join(h.runDir, 'brief.md');
+  if (!fs.existsSync(briefFile)) throw new Error('Clerk brief not found: ' + briefFile);
+  h.route = {route: tier, reason: o.reason.trim()}; saveHearing(h);
+  write(path.join(h.runDir, 'route.md'), `# Route: ${TIER_NAME[tier]}\n\n- **Appeal of:** ${h.appealOf} (jurisdiction ${h.scope})\n- **Bench:** ${tier === 'supreme' ? 'five Sol judges and a synthesis; binds every jurisdiction' : 'three Sol judges and a synthesis'}\n- **Reason:** ${o.reason.trim()}\n`);
+  const cfg = loadConfig();
+  const {setDispatchOutDir, setDispatchCwd} = await import('./llm/dispatchProvider.js');
+  setDispatchOutDir(h.runDir); setDispatchCwd(sessionDir(h));
+  const t0 = Date.now();
+  const {runAppeal} = await import('./appeal.js');
+  let out;
+  try { out = await runAppeal(h.appealOf!, h.grounds!, {supreme: tier === 'supreme'}); }
+  catch (e) { h.status = 'failed'; saveHearing(h); write(path.join(h.runDir, 'result.md'), `# Result\n\nNot decided: ${e instanceof Error ? e.message : e}`); setDispatchOutDir(null); setDispatchCwd(null); throw e; }
+  h.outcome = {upheld: out.upheld, replacement: out.replacement};
+  const filed = out.replacement ? readIndex().find(r => r.citation === out.replacement) : null;
+  h.citation = out.replacement ?? h.appealOf; h.judgment = filed ? path.join(root(), '.justice', filed.file) : undefined;
+  const decision = out.upheld ? `Appeal dismissed; ${h.appealOf} stands. ${out.ruling ?? ''}`.trim() : (out.ruling ?? '');
+  // Readable copies: Jellytot judgments/ (the appellate benches sit there) and the affected jurisdiction's judgments/.
+  const courtFile = path.join(os.homedir(), '.local/bin/court-file');
+  const cf = spawnSync('/usr/bin/python3', [courtFile, '--scope', registry()?.orgKey ?? 'ORG', ...(h.scope !== (registry()?.orgKey ?? 'ORG') ? ['--also-scope', h.scope] : []),
+    '--question', `${TIER_NAME[tier]}: ${h.question}`, '--decision', decision, '--title', `${TIER_NAME[tier]}: appeal of ${h.appealOf}`.slice(0, 80), '--slug', h.slug,
+    '--status', h.runDir.includes('/_tests/') ? 'test' : 'binding', '--filed-by', `vjs hear (${TIER_NAME[tier]} clerk)`,
+    '--ruled-by', `${TIER_NAME[tier]} (${out.upheld ? 'upheld ' + h.appealOf : h.appealOf + ' overturned by ' + out.replacement})`,
+    ...(out.replacement ? ['--citation', out.replacement] : []), '--run', h.runDir, ...(h.linear ? ['--linear-ref', h.linear] : []), '--json'], {encoding: 'utf8'});
+  let readable: string | null = null;
+  for (const line of (cf.stdout ?? '').split('\n')) { if (line.startsWith('{')) { try { readable = JSON.parse(line).path ?? readable; } catch { /* text */ } } }
+  h.readable = readable; h.status = 'heard'; saveHearing(h);
+  write(path.join(h.runDir, 'result.md'), `# Result — ${TIER_NAME[tier]}: appeal of ${h.appealOf}
+
+- **Outcome:** ${out.upheld ? `upheld — ${h.appealOf} stands` : `overturned — superseded by ${out.replacement}`}
+- **VJS judgment:** \`${h.judgment ?? '(no new ruling; the original stands)'}\`
+- **Readable judgment:** \`${readable ?? 'court-file failed: ' + (cf.stderr ?? '').slice(0, 300)}\`
+- **Bench:** ${tier === 'supreme' ? 'five' : 'three'} Sol judges and a synthesis (${cfg.model} via ${cfg.provider}); clerk is the Codex session at the court root
+
+## Ruling
+
+${out.ruling ?? ''}
+
+## Reasoning
+
+${out.reasoning ?? ''}
+`);
+  // court-file wrote the ledger rows (master and the jurisdiction's view).
+  appendJournal(`## ${hm()} ${TIER_NAME[tier]} — appeal of ${h.appealOf} [${h.scope}]
+- **Context:** run \`${h.runDir}\`; grounds: ${cell(h.grounds ?? '', 200)}
+- **Decision:** ${out.upheld ? 'upheld' : 'overturned → ' + out.replacement}: ${cell(out.ruling ?? '', 300)}
+- **Links:** ${h.appealOf}${out.replacement ? ', ' + out.replacement : ''}; judgment ${readable ?? h.judgment ?? '—'}; linear ${h.linear ?? '—'}.`);
+  const roleManifests = fs.readdirSync(path.join(h.runDir, 'roles')).filter(f => f.endsWith('.manifest.json')).map(f => {
+    const m = JSON.parse(fs.readFileSync(path.join(h.runDir, 'roles', f), 'utf8'));
+    return {file: f, verdict: m.verdict, resolved_model: m.resolved_model, dispatch_depth: m.dispatch_depth, cwd: m.cwd, tools: m.tools};
+  });
+  write(path.join(h.runDir, 'run.json'), JSON.stringify({ok: true, tier, scope: h.scope, appealOf: h.appealOf, outcome: h.outcome, judgment: h.judgment, readable,
+    runDir: h.runDir, provider: cfg.provider, model: cfg.model, roles: roleManifests, totalMs: Date.now() - t0, finishedAt: new Date().toISOString()}, null, 2));
+  write(path.join(h.runDir, 'RESULT_READY'), `${out.upheld ? 'upheld ' + h.appealOf : out.replacement} ${readable ?? ''}`);
+  setDispatchOutDir(null); setDispatchCwd(null);
   return h;
 }

@@ -5,6 +5,7 @@ import type { Config, LLMProvider } from "../llm/provider.js";
 import { completeJson } from "../llm/json.js";
 import { renderPrompt } from "../prompts.js";
 import { justice } from "../paths.js";
+import { APPEAL_PERSONAS } from "./personas.js";
 import {OPINION_WORD_LIMIT,opinionRepairMessage,opinionWordCount,wordCount} from './opinion.js';
 
 const FIRuling = z.object({ ruling: z.string(), reasoning: z.string(), lawApplied: z.array(z.string()) })
@@ -31,9 +32,9 @@ export type AppealOutT = z.infer<typeof AppealOut>;
 
 export async function appeal(
   provider: LLMProvider, cfg: Config, caseId: string,
-  original: { citation: string; question: string; ruling: string; facts?: string; reasoning?: string; lawApplied?: string[]; trace?: string; intake?: string }, grounds: string
+  original: { citation: string; question: string; ruling: string; facts?: string; reasoning?: string; lawApplied?: string[]; trace?: string; intake?: string }, grounds: string,
+  personas: string[] = APPEAL_PERSONAS
 ): Promise<AppealOutT> {
-  const personas = ["textualist", "purposivist", "pragmatist"];
   const opinions: string[] = [];
   for (const persona of personas) {
     const { system, user } = renderPrompt("judge-appeal", {

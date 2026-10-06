@@ -41,7 +41,8 @@ program
   .option("--config <path>", "path to vjs.config.json")
   .option("--provider <p>", "llm provider: cli | api | mock")
   .option("--wait <seconds>", "wait for the jurisdiction lock instead of failing fast", "0")
-  .option("--json", "emit one machine-readable envelope on stdout");
+  .option("--json", "emit one machine-readable envelope on stdout")
+  .option("--jurisdiction <key>", "jurisdiction of a multi-jurisdiction court (e.g. P-DEL-3, ORG, LXB, or a citation code)");
 
 program.hook("preSubcommand", (cmd) => {
   const o = cmd.opts();
@@ -49,7 +50,29 @@ program.hook("preSubcommand", (cmd) => {
   if (o.provider) process.env.VJS_PROVIDER = o.provider;
   if (o.json) setOutMode("json");
   setRoot(resolveRoot(o.root));
+  if (o.jurisdiction) process.env.VJS_JURISDICTION = String(o.jurisdiction).toUpperCase();
 });
+
+/** A linked jurisdiction (e.g. LXB) is another court's record, read only through that court's own wrapper. */
+async function linked(): Promise<{ key: string; wrapper: string } | null> {
+  const { jurisdiction } = await import("./jurisdiction.js");
+  const j = process.env.VJS_JURISDICTION ? jurisdiction(process.env.VJS_JURISDICTION) : null;
+  return j?.linked ? { key: j.key, wrapper: j.linked.wrapper.replace(/^~(?=\/)/, process.env.HOME ?? "") } : null;
+}
+async function readLinked(args: string[]): Promise<any> {
+  const l = (await linked())!;
+  const { spawnSync } = await import("node:child_process");
+  const r = spawnSync(l.wrapper, ["--json", ...args], { encoding: "utf8", timeout: 120000 });
+  try { return JSON.parse(r.stdout); } catch { throw new Error(`Linked jurisdiction ${l.key} did not answer: ${(r.stderr || r.stdout || "").slice(0, 300)}`); }
+}
+/** Citation codes visible from the selected jurisdiction: its own series, the organisation's and the Supreme Court's. */
+async function seriesFilter(): Promise<((citation: string) => boolean) | null> {
+  const { registry, jurisdiction } = await import("./jurisdiction.js");
+  const reg = registry(); if (!reg || !process.env.VJS_JURISDICTION) return null;
+  const j = jurisdiction(process.env.VJS_JURISDICTION)!;
+  const codes = new Set([j.code, reg.jurisdictions[reg.orgKey]?.code, reg.supremeCode].filter(Boolean));
+  return (c: string) => codes.has(c.match(/^\[\d+\]\s+(\S+)\s+\d+$/)?.[1] ?? "");
+}
 
 const mutating = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<void> | void) =>
   async (...a: A) => {
@@ -63,6 +86,12 @@ const mutating = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<vo
 program.command("ask <key>")
   .description("has this question been decided? (exact key — this is res judicata, not search)")
   .action(async (key: string) => {
+    if (await linked()) {
+      const env = await readLinked(["ask", key]);
+      const r = env?.result?.standing ?? null;
+      say(r ? `${r.citation}  ${r.court}  ${r.status}  (linked jurisdiction, read-only)` : `open: no standing ruling on ${key}`);
+      finish("ask", { result: { key, standing: r, linked: (await linked())!.key } });
+    }
     const { lookup } = await import("./court/store.js");
     const r = lookup(key);
     if (!r) { say(`open: no standing ruling on ${key}`); finish("ask", { result: { key, standing: null } }); }
@@ -101,13 +130,34 @@ program.command("rule [key]")
       result:{...result,reused:result.status==='resolved'&&result.method==='precedent'}});
   }));
 
+program.command("record <key>")
+  .description("enter a recorded decision (filed with court-file, not heard by the bench) on the docket, in the jurisdiction's series")
+  .requiredOption("--question <q>").requiredOption("--decision <d>")
+  .option("--ruled-by <r>", "who decided", "Court").option("--readable <path>", "readable judgment path").option("--matter <m>", "Linear issue or matter", "recorded")
+  .action(mutating("record", async (key: string, o: any) => {
+    if (await linked()) throw new Error("A linked jurisdiction is read-only here");
+    const { fileRuling, lookup, interimAllocator } = await import("./court/store.js");
+    const { loadConfig } = await import("./llm/provider.js");
+    const prior = lookup(key);
+    if (prior) { say(`${prior.citation} already standing on ${key}`); finish("record", { subject: key, result: { citation: prior.citation, reused: true, standing: prior } }); }
+    const will = /\bWill\b/.test(o.ruledBy);
+    const r = await fileRuling(interimAllocator(loadConfig().citationCourtCode), "recorded", key, o.matter, {
+      question: o.question, facts: `Recorded decision filed with court-file${o.readable ? ': ' + o.readable : ''}.`, ruling: o.decision,
+      reasoning: `Recorded decision (ruled by ${o.ruledBy}); readable judgment ${o.readable ?? '—'}.`, lawApplied: [],
+      execution: { method: will ? "recorded-will" : "recorded", verified: false } });
+    say(r.citation);
+    finish("record", { subject: key, result: { citation: r.citation, file: r.file } });
+  }));
+
 program.command("appeal <citation>")
   .description("challenge a standing ruling; three benches and a synthesis")
   .requiredOption("--grounds <g>")
+  .option("--supreme", "further appeal from the Court of Appeal to the Supreme Court (five judges; binds every jurisdiction)")
   .action(mutating("appeal", async (cit: string, o: any) => {
+    if (await linked()) throw new Error("A linked jurisdiction is read-only here: appeal through its own court");
     const { runAppeal } = await import("./appeal.js");
     try {
-      const result=await runAppeal(cit, o.grounds);
+      const result=await runAppeal(cit, o.grounds, { supreme: !!o.supreme });
       finish("appeal", { result });
     } catch(error) {
       if((error as any)?.code!==8)throw error;
@@ -123,16 +173,20 @@ const hear = program.command("hear").description("hold a hearing: settled-check 
 const collect = (v: string, prev: string[]) => [...prev, v];
 hear.command("open [key]")
   .description("open a run folder and run the settled-check's exact lookups")
-  .requiredOption("--question <q>")
+  .option("--question <q>")
   .option("--slug <s>").option("--scope <s>").option("--linear <id>").option("--route <r>", "requested route (quick|full)")
   .option("--plan <file>", "plan file for the settled-check", collect, [])
   .option("--acceptance <file>", "acceptance-criteria file for the settled-check", collect, [])
   .option("--ask-key <key>", "exact vjs ask key for the settled-check", collect, [])
   .option("--evidence <e>", "evidence file or note", collect, [])
   .option("--test", "test/smoke hearing: run folder under court/runs/_tests/")
+  .option("--tier <t>", "first (default) | appeal (Court of Appeal) | supreme (Supreme Court)")
+  .option("--appeal-of <citation>", "ruling appealed (appeal and supreme tiers)")
+  .option("--grounds <g>", "grounds of appeal")
+  .option("--window <name>", "tmux window of the clerk session (court-hear sets it)")
   .action(mutating("hear", async (key: string | undefined, o: any) => {
     const { hearOpen } = await import("./hear.js");
-    const h = hearOpen(key, { question: o.question, slug: o.slug, scope: o.scope, plan: o.plan, acceptance: o.acceptance, askKey: o.askKey, evidence: o.evidence, linear: o.linear, route: o.route, test: !!o.test });
+    const h = hearOpen(key, { question: o.question, slug: o.slug, scope: o.scope, plan: o.plan, acceptance: o.acceptance, askKey: o.askKey, evidence: o.evidence, linear: o.linear, route: o.route, test: !!o.test, tier: o.tier, appealOf: o.appealOf, grounds: o.grounds, window: o.window });
     say(`${h.status}  ${h.runDir}`); if (h.settled) say(`settled: ${h.settled.pointer}`);
     finish("hear", { subject: h.key, status: h.status, result: h });
   }));
@@ -147,7 +201,7 @@ hear.command("settle")
   }));
 hear.command("run")
   .description("hold the hearing on the clerk's brief and file the ruling")
-  .requiredOption("--run <dir>").requiredOption("--route <r>", "quick | full").requiredOption("--reason <r>")
+  .requiredOption("--run <dir>").requiredOption("--route <r>", "quick | full | appeal | supreme").requiredOption("--reason <r>")
   .option("--brief <file>", "clerk brief (default <run>/brief.md)")
   .action(mutating("hear", async (o: any) => {
     const { hearRun } = await import("./hear.js");
@@ -182,8 +236,11 @@ program.command("docket")
   .description("every ruling on the record")
   .option("--grep <g>")
   .action(async (o: any) => {
+    if (await linked()) { const env = await readLinked(["docket", ...(o.grep ? ["--grep", o.grep] : [])]); const rows = env?.result?.rulings ?? [];
+      for (const r of rows) say(`${r.citation}  ${r.court}  ${r.questionKey}`); finish("docket", { result: { rulings: rows, linked: true } }); }
     const { readIndex } = await import("./court/store.js");
-    const rows = readIndex().filter(r => !o.grep || `${r.citation} ${r.court} ${r.questionKey}`.includes(o.grep));
+    const sf = await seriesFilter();
+    const rows = readIndex().filter(r => (!sf || sf(r.citation)) && (!o.grep || `${r.citation} ${r.court} ${r.questionKey}`.includes(o.grep)));
     for (const r of rows) say(`${r.citation}  ${r.court}  ${r.questionKey}`);
     finish("docket", { result: { rulings: rows } });
   });
@@ -193,6 +250,17 @@ program.command("docket")
 program.command("book")
   .description("the statute book in force")
   .action(async () => {
+    if (await linked()) { const env = await readLinked(["book"]); const entries = env?.result ?? [];
+      say(`${entries.length} entries (linked jurisdiction, read-only)`); finish("book", { result: { entries, linked: true } }); }
+    const { leanFree } = await import("./kernel/bridge.js");
+    if (leanFree()) {
+      // Lean-free courts have no statute book: the record is the citator, by series.
+      const { readIndex, readJudgment } = await import("./court/store.js");
+      const sf = await seriesFilter();
+      const rows = readIndex().filter(r => !sf || sf(r.citation)).map(r => ({ ...r, status: readJudgment(r.file)?.status ?? "unknown" }));
+      for (const r of rows) say(`${r.citation}  ${r.court}  ${r.status}  — ${r.questionKey}`);
+      finish("book", { result: rows });
+    }
     const { readBook, citeOf } = await import("./kernel/book.js");
     const entries = readBook();
     for (const e of entries) {

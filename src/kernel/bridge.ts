@@ -41,7 +41,9 @@ export async function enactOverturn(originalCitation: string, questionKey: strin
   const { enact } = await import("./enact.js");
   const m = originalCitation.match(/^\[(\d+)\]\s+\S+\s+(\d+)$/);
   if (!m) throw new Error("bad citation: " + originalCitation);
-  if (leanFree()) return interimAllocator(loadConfig().citationCourtCode).allocate("appeals-court", questionKey, "appeal");
+  // Lean-free courts: the Court of Appeal files in the original ruling's own series, so a
+  // jurisdiction-limited ruling stays limited ([2026] D3 1 -> [2026] D3 3).
+  if (leanFree()) return interimAllocator(originalCitation.match(/^\[\d+\]\s+(\S+)\s+\d+$/)![1]).allocate("appeals-court", questionKey, "appeal");
   const entries = readBook();
   const year = new Date().getFullYear();
   const ordinal = nextOrdinal(entries);
