@@ -141,9 +141,11 @@ program.command("record <key>")
     const prior = lookup(key);
     if (prior) { say(`${prior.citation} already standing on ${key}`); finish("record", { subject: key, result: { citation: prior.citation, reused: true, standing: prior } }); }
     const will = /\bWill\b/.test(o.ruledBy);
+    const { recordedOpinion } = await import("./court/recorded.js");
+    const op = recordedOpinion(o.decision, o.ruledBy);
     const r = await fileRuling(interimAllocator(loadConfig().citationCourtCode), "recorded", key, o.matter, {
-      question: o.question, facts: `Recorded decision filed with court-file${o.readable ? ': ' + o.readable : ''}.`, ruling: o.decision,
-      reasoning: `Recorded decision (ruled by ${o.ruledBy}); readable judgment ${o.readable ?? '—'}.`, lawApplied: [],
+      question: o.question, facts: `Recorded decision filed with court-file${o.readable ? ': ' + o.readable : ''}.\n\nFull decision as filed:\n${o.decision}`,
+      ruling: op.ruling, reasoning: op.reasoning, lawApplied: [],
       execution: { method: will ? "recorded-will" : "recorded", verified: false } });
     say(r.citation);
     finish("record", { subject: key, result: { citation: r.citation, file: r.file } });

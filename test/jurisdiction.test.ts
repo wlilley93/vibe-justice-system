@@ -32,3 +32,14 @@ describe('one court, many jurisdictions',()=>{
     expect(supremeEligible(c.citation,'appeals-court')).toBe(true); expect(supremeEligible(b.citation,'first-instance')).toBe(false);
   });
 });
+import {recordedOpinion} from '../src/court/recorded.js';
+import {opinionWordCount,OPINION_WORD_LIMIT} from '../src/court/opinion.js';
+describe('recorded decisions',()=>{
+  it('keeps short decisions whole and shortens long ones at sentence boundaries within the limit',()=>{
+    expect(recordedOpinion('Use A.','Court')).toMatchObject({ruling:'Use A.',shortened:false});
+    const long=Array.from({length:30},(_,i)=>`Sentence ${i} has exactly seven words here.`).join(' ');
+    const op=recordedOpinion(long,'Court');
+    expect(op.shortened).toBe(true); expect(opinionWordCount(op)).toBeLessThanOrEqual(OPINION_WORD_LIMIT);
+    expect(op.ruling.endsWith('.')).toBe(true); expect(long.startsWith(op.ruling)).toBe(true);
+  });
+});
