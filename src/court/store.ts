@@ -36,7 +36,7 @@ export function readIndex(): Ruling[] {
 export function parseIndex(source:string):Ruling[] {
   const rows: Ruling[] = [];
   for (const line of source.split("\n")) {
-    const m = line.match(/^\|\s*\[([^\]]+)\]\s+([A-Z]+)\s+(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|/);
+    const m = line.match(/^\|\s*\[([^\]]+)\]\s+([A-Z][A-Z0-9]*)\s+(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|/);
     if (!m) continue;
     rows.push({
       citation: `[${m[1]}] ${m[2]} ${m[3]}`, court: m[4].trim(), questionKey: m[5].trim(),

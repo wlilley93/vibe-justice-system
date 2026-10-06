@@ -117,6 +117,48 @@ program.command("appeal <citation>")
     }
   }));
 
+// ---------------------------------------------------------------- hearings (Jellytot)
+
+const hear = program.command("hear").description("hold a hearing: settled-check first, then quick or full route (clerk = Codex session)");
+const collect = (v: string, prev: string[]) => [...prev, v];
+hear.command("open [key]")
+  .description("open a run folder and run the settled-check's exact lookups")
+  .requiredOption("--question <q>")
+  .option("--slug <s>").option("--scope <s>").option("--linear <id>").option("--route <r>", "requested route (quick|full)")
+  .option("--plan <file>", "plan file for the settled-check", collect, [])
+  .option("--acceptance <file>", "acceptance-criteria file for the settled-check", collect, [])
+  .option("--ask-key <key>", "exact vjs ask key for the settled-check", collect, [])
+  .option("--evidence <e>", "evidence file or note", collect, [])
+  .option("--test", "test/smoke hearing: run folder under court/runs/_tests/")
+  .action(mutating("hear", async (key: string | undefined, o: any) => {
+    const { hearOpen } = await import("./hear.js");
+    const h = hearOpen(key, { question: o.question, slug: o.slug, scope: o.scope, plan: o.plan, acceptance: o.acceptance, askKey: o.askKey, evidence: o.evidence, linear: o.linear, route: o.route, test: !!o.test });
+    say(`${h.status}  ${h.runDir}`); if (h.settled) say(`settled: ${h.settled.pointer}`);
+    finish("hear", { subject: h.key, status: h.status, result: h });
+  }));
+hear.command("settle")
+  .description("record that the plan, acceptance criteria or a ruling already answers it (no hearing)")
+  .requiredOption("--run <dir>").requiredOption("--source <s>", "plan | acceptance | ruling")
+  .requiredOption("--pointer <p>").requiredOption("--reason <r>")
+  .action(mutating("hear", async (o: any) => {
+    const { hearSettle } = await import("./hear.js");
+    const h = hearSettle(o.run, o); say(`settled: ${h.settled!.pointer}`);
+    finish("hear", { subject: h.key, status: h.status, result: h });
+  }));
+hear.command("run")
+  .description("hold the hearing on the clerk's brief and file the ruling")
+  .requiredOption("--run <dir>").requiredOption("--route <r>", "quick | full").requiredOption("--reason <r>")
+  .option("--brief <file>", "clerk brief (default <run>/brief.md)")
+  .action(mutating("hear", async (o: any) => {
+    const { hearRun } = await import("./hear.js");
+    const h = await hearRun(o.run, o); say(`${h.citation}  ${h.readable ?? h.judgment}`);
+    finish("hear", { subject: h.key, status: h.status, result: h });
+  }));
+hear.command("status")
+  .requiredOption("--run <dir>")
+  .action(async (o: any) => { const { readHearing } = await import("./hear.js"); const h = readHearing(o.run); say(h.status); finish("hear", { subject: h.key, status: h.status, result: h }); });
+hear.command("criteria").description("print the route criteria").action(async () => { const { ROUTE_CRITERIA } = await import("./hear.js"); say(ROUTE_CRITERIA); finish("hear", { result: ROUTE_CRITERIA }); });
+
 program.command("search <query>")
   .description("full text across every judgment (NOT res judicata — see `ask`)")
   .option("--standing").option("--court <c>").option("--limit <n>")

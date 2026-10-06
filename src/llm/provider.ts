@@ -17,8 +17,12 @@ export interface LLMProvider {
 }
 
 export interface Config {
-  provider: "auto" | "cli" | "api" | "mock" | "codex";
+  provider: "auto" | "cli" | "api" | "mock" | "codex" | "dispatch";
   codex?: CodexConfig;
+  /** Jellytot: Sol workers through agent-dispatch (non-Lexby scopes). */
+  dispatch?: import("./dispatchProvider.js").DispatchConfig;
+  /** Jellytot scope metadata. leanAndGate:false files citations without Lean (Lexby keeps Lean). */
+  jellytot?: { scope?: string; leanAndGate?: boolean; sharedLaw?: string; readableJudgments?: string; clerkModel?: string };
   model: string; traditionalFallbackModel?: string; ensembleK: number; maxJsonRepairs: number; maxProofRepairs: number;
   roundtripThreshold: string; ensembleThreshold: number; leanTimeoutMs: number;
   citationCourtCode: string;
@@ -101,6 +105,7 @@ export async function getProvider(cfg: Config): Promise<LLMProvider> {
     if(cfg.traditionalFallbackModel===cfg.model||!["auto","cli","mock"].includes(kind))throw new Error("Refusal fallback requires a distinct pinned CLI model");
   }
   if (kind === "codex") return withLogging((await import("./codexServer.js")).codexServerProvider(cfg.model,CodexConfigSchema.parse(cfg.codex)), "codex");
+  if (kind === "dispatch") return withLogging((await import("./dispatchProvider.js")).dispatchProvider(cfg.model,cfg.dispatch), "dispatch");
   if (kind === "mock") return withLogging((await import("./mock.js")).mockProvider(), "mock");
   if (kind === "cli") return withLogging((await import("./claudeCli.js")).cliProvider(cfg.model,cfg.traditionalFallbackModel), "cli");
   if (kind === "api") return withLogging((await import("./anthropicApi.js")).apiProvider(cfg), "api");

@@ -59,7 +59,7 @@ export async function verifyPublicationFilingUnderLock(update:Update,authorityDi
    const ruling=candidates[0];
    const decision=z.object({update:UpdateSchema,decision:z.enum(['permit','deny'])}).strict().parse(ruling.execution?.publication);
    if(canonical(decision.update)!==canonical(parsed))throw new Error('Publication ruling binds another update');
-   const match=ruling.citation.match(/^\[(\d+)\] [A-Z]+ (\d+)$/);
+   const match=ruling.citation.match(/^\[(\d+)\] [A-Z][A-Z0-9]* (\d+)$/);
    if(!match)throw new Error('Malformed court citation');
    const year=Number(match[1]),ordinal=Number(match[2]);
    const book=z.array(entry).parse(readBook());

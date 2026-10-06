@@ -2,7 +2,15 @@
 // payload, record or citator mutation; interrupted transactions roll back on recovery.
 import fs from 'node:fs';
 import path from 'node:path';
-import { R } from '../paths.js';
+import { R, configFile } from '../paths.js';
+
+// Jellytot: a Lean-free scope never files into law/ (rulings go to .justice/ and record/ only),
+// and its law/ is the shared statute book (a symlink, or ORG's real folder holding the law/lxb
+// link to Lexby). So law/ is not part of a Lean-free jurisdiction's filing snapshot.
+function sharedLawLink(relative:string):boolean{
+  if(relative!=='law')return false;
+  try{return JSON.parse(fs.readFileSync(configFile(),'utf8'))?.jellytot?.leanAndGate===false;}catch{return false;}
+}
 
 const roots = ['.justice', 'record', 'law', 'lean/Vjs/Book.lean', 'lean/Vjs/Examples.lean'];
 const journal = () => R('.court','filing-journal.json');
@@ -20,6 +28,7 @@ function snapshot(): Record<string,string> {
   const files:Record<string,string>={};
   const visit=(relative:string)=>{
     const file=R(relative);if(!fs.existsSync(file))return;
+    if(sharedLawLink(relative))return;
     const stat=fs.lstatSync(file);
     if(stat.isSymbolicLink())throw new Error('Filing transaction cannot follow symlinks: '+relative);
     if(stat.isDirectory())for(const name of fs.readdirSync(file))visit(path.join(relative,name));

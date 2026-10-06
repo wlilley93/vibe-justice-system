@@ -1,12 +1,16 @@
 // §21.6: from M11 the citation allocator IS the kernel book — filing a ruling enacts
 // its spine. Missing books or failed verification leave adjudication pending.
 import fs from "node:fs";
-import { type Allocator } from "../court/store.js";
+import { type Allocator, interimAllocator } from "../court/store.js";
 import { loadConfig } from "../llm/provider.js";
 import { justice } from "../paths.js";
 
+/** Jellytot scopes other than Lexby keep citations but no Lean book or gate. */
+export function leanFree(): boolean { return loadConfig().jellytot?.leanAndGate === false; }
+
 export async function kernelAllocator(): Promise<Allocator> {
   const cfg = loadConfig();
+  if (cfg.jellytot?.leanAndGate === false) return interimAllocator(cfg.citationCourtCode);
   if (!fs.existsSync(justice("book.json"))) throw Object.assign(new Error('A verified jurisdiction book is required to file a ruling'), {code:8});
   const { readBook, nextOrdinal } = await import("./book.js");
   const { enact } = await import("./enact.js");
@@ -37,6 +41,7 @@ export async function enactOverturn(originalCitation: string, questionKey: strin
   const { enact } = await import("./enact.js");
   const m = originalCitation.match(/^\[(\d+)\]\s+\S+\s+(\d+)$/);
   if (!m) throw new Error("bad citation: " + originalCitation);
+  if (leanFree()) return interimAllocator(loadConfig().citationCourtCode).allocate("appeals-court", questionKey, "appeal");
   const entries = readBook();
   const year = new Date().getFullYear();
   const ordinal = nextOrdinal(entries);
