@@ -11,6 +11,7 @@ Output ONLY JSON:
 { "vote": "claimant" | "defendant", "ruling": string, "reasoning": string, "lawApplied": string[] }
 `vote` names the side whose position your ruling substantially adopts. Keep `ruling` and
 `reasoning` together under 140 words (hard maximum 150).
+You do not research and have no web access; rely only on sourced facts; SOURCE MISSING is unsupported.
 == USER ==
 QUESTION: {{question}}
 
@@ -34,3 +35,6 @@ LAW IN FORCE:
 
 PRIOR RULINGS:
 {{priorRulings}}
+
+EVIDENCE (both sides, with sources):
+{{evidence}}

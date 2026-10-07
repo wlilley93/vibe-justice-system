@@ -16,7 +16,7 @@ import {spawnSync} from 'node:child_process';
 import {z} from 'zod';
 import {R, root, invocationCwd, justice} from './paths.js';
 import {lookup, readIndex} from './court/store.js';
-import {loadConfig, getProvider} from './llm/provider.js';
+import {loadConfig, getProvider, type Config} from './llm/provider.js';
 import {completeJson} from './llm/json.js';
 import {renderPrompt} from './prompts.js';
 import {OPINION_WORD_LIMIT, opinionRepairMessage, opinionWordCount} from './court/opinion.js';
@@ -31,12 +31,12 @@ STEP 0: SETTLED-CHECK (always first, even when a route is requested):
   (file + section, or citation) and NO hearing is held. Nothing is filed as a new judgment.
 - Only unsettled decisions go on to QUICK or FULL below.
 
-QUICK (one Sol judge: the VJS first-instance bench on the clerk's brief; no adversarial submissions):
+QUICK (one judge: the VJS first-instance bench on the clerk's brief; no adversarial submissions):
 - Trivial, reversible, or uncontested
 - No cross-project or org-level policy change
 - No client data / client-facing copy / spend / L0 touch
 
-FULL (claimant + defendant submissions and rebuttals; 3-judge Sol panel; majority; dissent recorded):
+FULL (claimant + defendant submissions and rebuttals; 3-judge panel; majority; dissent recorded):
 - Contested, or a party asks for a full hearing
 - Costly to reverse
 - Cross-project or organisation-wide
@@ -66,7 +66,7 @@ const scopeOf = () => jurisdiction()?.key ?? loadConfig().jellytot?.scope ?? pat
 /** The jurisdiction's project folder (judgments/, ledger view, court/runs); the court root for ORG. */
 const folderOf = (key: string) => jurisdiction(key)?.folder ?? root();
 const tierOf = (h: Hearing): Tier => h.tier ?? 'first';
-/** Where the clerk session and the Sol roles start: the project folder at first instance, the court root on appeal. */
+/** Where the clerk session and the court roles start: the project folder at first instance, the court root on appeal. */
 export const sessionDir = (h: Hearing) => tierOf(h) === 'first' ? (h.folder ?? h.root) : h.root;
 const stateFile = (dir: string) => path.join(dir, 'hearing.json');
 export function readHearing(dir: string): Hearing {
@@ -108,7 +108,7 @@ function clerkPrompt(h: Hearing): string {
   const rules = `## Rules
 - You prepare and run the hearing; you never decide the case yourself.
 - Write only ${h.runDir}/brief.md. Change no other file; do not commit.
-- Start no agents, sub-agents or dispatches yourself. The only workers are the Sol 6.1 roles
+- Start no agents, sub-agents or dispatches yourself. The only workers are the configured court roles
   that \`vjs hear run\` starts (one level; they cannot start workers of their own).
 - Client-facing copy, spend and L0 matters are reserved to Will: if the question is one,
   write ${h.runDir}/ESCALATE.md (one paragraph why), skip to the last step.
@@ -309,13 +309,34 @@ export function hearSettle(dir: string, o: {source: string; pointer: string; rea
   return h;
 }
 
+const CourtConfig = z.object({roleModel: z.string().min(1), roleEffort: z.enum(['low', 'medium', 'high']),
+  researcherModel: z.string().min(1), researcherEffort: z.enum(['low', 'medium', 'high'])}).strict();
+
+/** Resolve every hearing worker from the same court block, never the provider default. */
+export function courtRoleConfig(cfg: Config, role = 'judge'): Config {
+  const court = CourtConfig.parse(cfg.court);
+  const researcher = role === 'researcher';
+  const model = researcher ? court.researcherModel : court.roleModel;
+  const effort = researcher ? court.researcherEffort : court.roleEffort;
+  return {...cfg, model, traditionalFallbackModel: undefined,
+    dispatch: {...cfg.dispatch, effort}, codex: cfg.codex ? {...cfg.codex, effort} : undefined};
+}
+
+export function requireHearingKernel(cfg: Config) {
+  if (cfg.jellytot?.leanAndGate === false)
+    throw Object.assign(new Error('Hearing requires the kernel gate; leanAndGate is off ([2026] JEL 6)'), {code: 9});
+}
+
 const PanelOpinion = z.object({vote: z.enum(['claimant', 'defendant']), ruling: z.string(), reasoning: z.string(), lawApplied: z.array(z.string())})
   .refine(v => opinionWordCount(v) <= OPINION_WORD_LIMIT, v => ({message: opinionRepairMessage(v)}));
 
 export async function hearRun(dir: string, o: {route: string; reason: string; brief?: string}) {
+  const cfg = loadConfig();
+  requireHearingKernel(cfg);
+  const roleCfg = courtRoleConfig(cfg);
   const h = readHearing(dir);
   if (h.status !== 'open') throw new Error(`Hearing is already ${h.status}`);
-  if (tierOf(h) !== 'first') return appealRun(h, o);
+  if (tierOf(h) !== 'first') return appealRun(h, o, roleCfg);
   if (!['quick', 'full'].includes(o.route)) throw new Error('--route must be quick or full');
   if (!o.reason?.trim()) throw new Error('--reason is required: route.md always records why');
   const briefFile = o.brief ? abs(o.brief) : path.join(h.runDir, 'brief.md');
@@ -329,10 +350,9 @@ export async function hearRun(dir: string, o: {route: string; reason: string; br
 - **Route reason:** ${h.route.reason}
 ${h.requestedRoute ? `- **Requested by filer:** ${h.requestedRoute}\n` : ''}
 ${ROUTE_CRITERIA}`);
-  const cfg = loadConfig();
   const {setDispatchOutDir, setDispatchCwd} = await import('./llm/dispatchProvider.js');
   setDispatchOutDir(h.runDir); setDispatchCwd(sessionDir(h));
-  const provider = await getProvider(cfg);
+  const provider = await getProvider(roleCfg);
   const evidence = readMaybe(path.join(h.runDir, 'case.md'), 6000);
   const t0 = Date.now(); const phases: {phase: string; ms: number}[] = [];
   const timed = async <T>(phase: string, f: () => Promise<T>) => { const s = Date.now(); const r = await f(); phases.push({phase, ms: Date.now() - s}); return r; };
@@ -340,8 +360,8 @@ ${ROUTE_CRITERIA}`);
   let panel: z.infer<typeof PanelOpinion>[] = [], dissents: z.infer<typeof PanelOpinion>[] = [];
   let subs: Record<string, string> = {};
   const packet: any = {schemaVersion: 1, question: h.question, relief: '', actor: 'jellytot-court-clerk',
-    facts: [`CLERK'S BRIEF:\n${brief}`], matter: h.linear ?? 'adhoc'};
-  const deps: any = {};
+    facts: [`CLERK'S BRIEF:\n${brief}`, `EVIDENCE (with sources):\n${evidence}`], matter: h.linear ?? 'adhoc'};
+  const deps: any = {config: roleCfg};
   if (route === 'full') {
     const ask = (name: string, vars: Record<string, string>, promptName: string) => {
       const {system, user} = renderPrompt(name, vars);
@@ -352,8 +372,8 @@ ${ROUTE_CRITERIA}`);
       ask('hear-defendant', {question: h.question, brief, evidence}, 'defendant')]));
     write(path.join(h.runDir, 'submission-claimant.md'), cl); write(path.join(h.runDir, 'submission-defendant.md'), df);
     const [rc, rd] = await timed('rebuttals', () => Promise.all([
-      ask('hear-rebuttal', {side: 'CLAIMANT', question: h.question, own: cl, opposing: df}, 'claimant-rebuttal'),
-      ask('hear-rebuttal', {side: 'DEFENDANT', question: h.question, own: df, opposing: cl}, 'defendant-rebuttal')]));
+      ask('hear-rebuttal', {side: 'CLAIMANT', question: h.question, own: cl, opposing: df, ownEvidence: evidence, opposingEvidence: evidence}, 'claimant-rebuttal'),
+      ask('hear-rebuttal', {side: 'DEFENDANT', question: h.question, own: df, opposing: cl, ownEvidence: evidence, opposingEvidence: evidence}, 'defendant-rebuttal')]));
     write(path.join(h.runDir, 'rebuttal-claimant.md'), rc); write(path.join(h.runDir, 'rebuttal-defendant.md'), rd);
     subs = {claimant: cl, defendant: df, claimantRebuttal: rc, defendantRebuttal: rd};
     packet.claimant = {argument: `${cl}\n\n${rc}`, evidenceIds: []};
@@ -361,7 +381,7 @@ ${ROUTE_CRITERIA}`);
     const specLaw = readMaybe(justice('SPEC-LAW.md'), 20000);
     const priorRulings = readIndex().slice(-20).map(r => `${r.citation} ${r.questionKey}`).join('\n') || 'none';
     const opinions = await timed('panel', () => Promise.all([1, 2, 3].map(seat => {
-      const {system, user} = renderPrompt('judge-hearing', {seat: String(seat), question: h.question, brief, ...subs, specLaw, priorRulings});
+      const {system, user} = renderPrompt('judge-hearing', {seat: String(seat), question: h.question, brief, evidence, ...subs, specLaw, priorRulings});
       return completeJson(provider, PanelOpinion, {promptName: `judge-${seat}`, caseId: h.slug, system, user}, cfg.maxJsonRepairs);
     })));
     opinions.forEach((op, i) => write(path.join(h.runDir, `opinion-judge-${i + 1}.json`), JSON.stringify(op, null, 2)));
@@ -383,7 +403,7 @@ ${ROUTE_CRITERIA}`);
   }
   const ruling = result.ruling;
   h.citation = ruling.citation; h.judgment = path.join(root(), '.justice', ruling.file);
-  if (route === 'quick') write(path.join(h.runDir, 'deliberation.md'), `# Deliberation\n\nQuick route: one Sol judge (VJS first instance).\n\n**Ruling:** ${ruling.ruling}\n\n**Reasoning:** ${ruling.reasoning}\n`);
+  if (route === 'quick') write(path.join(h.runDir, 'deliberation.md'), `# Deliberation\n\nQuick route: one judge (VJS first instance).\n\n**Ruling:** ${ruling.ruling}\n\n**Reasoning:** ${ruling.reasoning}\n`);
   // Readable judgment, judgments/INDEX and ledger through court-file (the readable record).
   const courtFile = path.join(os.homedir(), '.local/bin/court-file');
   const cf = spawnSync('/usr/bin/python3', [courtFile, '--scope', h.scope, '--question', h.question, '--decision', ruling.ruling,
@@ -399,7 +419,7 @@ ${ROUTE_CRITERIA}`);
 - **Citation:** ${ruling.citation}
 - **VJS judgment:** \`${h.judgment}\`
 - **Readable judgment:** \`${readable ?? 'court-file failed: ' + (cf.stderr ?? '').slice(0, 300)}\`
-- **Roles:** ${route === 'full' ? 'claimant, defendant, two rebuttals, three judges' : 'one judge'} on ${cfg.model} via ${cfg.provider}; clerk is the Codex session
+- **Roles:** ${route === 'full' ? 'claimant, defendant, two rebuttals, three judges' : 'one judge'} on ${roleCfg.model} via ${cfg.provider}; clerk is the Codex session
 
 ## Ruling
 
@@ -411,7 +431,7 @@ ${ruling.reasoning}
 ${dissents.length ? `\n## Dissent\n\n${dissents.map(d => d.ruling + ' — ' + d.reasoning).join('\n\n')}\n` : ''}`);
   appendJournal(`## ${hm()} court hearing [${h.scope}] — ${h.slug}
 - **Context:** jurisdiction ${h.scope}; route ${route}; run \`${h.runDir}\`.
-- **Belief:** heard by VJS (${cfg.model} via ${cfg.provider}); clerk was the Codex session.
+- **Belief:** heard by VJS (${roleCfg.model} via ${cfg.provider}); clerk was the Codex session.
 - **Decision:** ${ruling.citation}: ${cell(ruling.ruling, 300)}
 - **Confidence:** 70%.
 - **Surprise:** none.
@@ -423,28 +443,27 @@ ${dissents.length ? `\n## Dissent\n\n${dissents.map(d => d.ruling + ' — ' + d.
     return {file: f, verdict: m.verdict, resolved_model: m.resolved_model, dispatch_depth: m.dispatch_depth, cwd: m.cwd, tools: m.tools};
   });
   write(path.join(h.runDir, 'run.json'), JSON.stringify({ok: true, scope: h.scope, key: h.key, question: h.question, route, routeReason: h.route.reason,
-    citation: ruling.citation, judgment: h.judgment, readable, runDir: h.runDir, provider: cfg.provider, model: cfg.model, roles: roleManifests,
+    citation: ruling.citation, judgment: h.judgment, readable, runDir: h.runDir, provider: cfg.provider, model: roleCfg.model, roles: roleManifests,
     totalMs: Date.now() - t0, phases, finishedAt: new Date().toISOString()}, null, 2));
   write(path.join(h.runDir, 'RESULT_READY'), `${ruling.citation} ${readable ?? h.judgment}`);
   setDispatchOutDir(null); setDispatchCwd(null);
   return h;
 }
 
-async function appealRun(h: Hearing, o: {route: string; reason: string; brief?: string}): Promise<Hearing> {
+async function appealRun(h: Hearing, o: {route: string; reason: string; brief?: string}, cfg: Config): Promise<Hearing> {
   const tier = tierOf(h) as 'appeal' | 'supreme';
   if (o.route !== tier) throw new Error(`--route must be ${tier} for this run folder`);
   if (!o.reason?.trim()) throw new Error('--reason is required: route.md always records why');
   const briefFile = o.brief ? abs(o.brief) : path.join(h.runDir, 'brief.md');
   if (!fs.existsSync(briefFile)) throw new Error('Clerk brief not found: ' + briefFile);
   h.route = {route: tier, reason: o.reason.trim()}; saveHearing(h);
-  write(path.join(h.runDir, 'route.md'), `# Route: ${TIER_NAME[tier]}\n\n- **Appeal of:** ${h.appealOf} (jurisdiction ${h.scope})\n- **Bench:** ${tier === 'supreme' ? 'five Sol judges and a synthesis; binds every jurisdiction' : 'three Sol judges and a synthesis'}\n- **Reason:** ${o.reason.trim()}\n`);
-  const cfg = loadConfig();
+  write(path.join(h.runDir, 'route.md'), `# Route: ${TIER_NAME[tier]}\n\n- **Appeal of:** ${h.appealOf} (jurisdiction ${h.scope})\n- **Bench:** ${tier === 'supreme' ? 'five judges and a synthesis; binds every jurisdiction' : 'three judges and a synthesis'}\n- **Reason:** ${o.reason.trim()}\n`);
   const {setDispatchOutDir, setDispatchCwd} = await import('./llm/dispatchProvider.js');
   setDispatchOutDir(h.runDir); setDispatchCwd(sessionDir(h));
   const t0 = Date.now();
   const {runAppeal} = await import('./appeal.js');
   let out;
-  try { out = await runAppeal(h.appealOf!, h.grounds!, {supreme: tier === 'supreme'}); }
+  try { out = await runAppeal(h.appealOf!, h.grounds!, {supreme: tier === 'supreme', config: cfg}); }
   catch (e) { h.status = 'failed'; saveHearing(h); write(path.join(h.runDir, 'result.md'), `# Result\n\nNot decided: ${e instanceof Error ? e.message : e}`); setDispatchOutDir(null); setDispatchCwd(null); throw e; }
   h.outcome = {upheld: out.upheld, replacement: out.replacement};
   const filed = out.replacement ? readIndex().find(r => r.citation === out.replacement) : null;
@@ -465,7 +484,7 @@ async function appealRun(h: Hearing, o: {route: string; reason: string; brief?: 
 - **Outcome:** ${out.upheld ? `upheld — ${h.appealOf} stands` : `overturned — superseded by ${out.replacement}`}
 - **VJS judgment:** \`${h.judgment ?? '(no new ruling; the original stands)'}\`
 - **Readable judgment:** \`${readable ?? 'court-file failed: ' + (cf.stderr ?? '').slice(0, 300)}\`
-- **Bench:** ${tier === 'supreme' ? 'five' : 'three'} Sol judges and a synthesis (${cfg.model} via ${cfg.provider}); clerk is the Codex session at the court root
+- **Bench:** ${tier === 'supreme' ? 'five' : 'three'} judges and a synthesis (${cfg.model} via ${cfg.provider}); clerk is the Codex session at the court root
 
 ## Ruling
 

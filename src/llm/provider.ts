@@ -19,6 +19,7 @@ export interface LLMProvider {
 
 export interface Config {
   provider: "auto" | "cli" | "api" | "mock" | "codex" | "dispatch";
+  court?: { roleModel: string; roleEffort: string; researcherModel: string; researcherEffort: string };
   codex?: CodexConfig;
   /** Jellytot: Sol workers through agent-dispatch (non-Lexby scopes). */
   dispatch?: import("./dispatchProvider.js").DispatchConfig;

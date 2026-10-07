@@ -63,6 +63,7 @@ export function dispatchProvider(model:string,options:DispatchConfig|undefined):
     let manifest:any={};try{manifest=JSON.parse(fs.readFileSync(outFile+'.manifest.json','utf8'));}catch{}
     if(rc!==0||manifest.verdict!=='ok')throw Object.assign(new Error(`Sol dispatch failed (${req.promptName}): rc=${rc} verdict=${manifest.verdict??'none'}`),{code:5});
     if(manifest.dispatch_depth!==1)throw Object.assign(new Error(`Court role ran at dispatch depth ${manifest.dispatch_depth}; roles must be depth 1`),{code:5});
+    if(manifest.resolved_model!==model)throw Object.assign(new Error(`Court role model mismatch (${req.promptName}); dispatch did not resolve the configured model`),{code:5});
     const text=cleanDispatchOut(fs.existsSync(outFile)?fs.readFileSync(outFile,'utf8'):'');
     if(!text)throw Object.assign(new Error(`Empty Sol completion (${req.promptName})`),{code:5});
     identity.observedModels=[String(manifest.resolved_model??model)];identity.finalModel=String(manifest.resolved_model??model);

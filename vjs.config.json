@@ -1,4 +1,10 @@
 {
+  "court": {
+    "roleModel": "gpt-6-luna",
+    "roleEffort": "high",
+    "researcherModel": "deepseek/deepseek-flash",
+    "researcherEffort": "high"
+  },
   "provider": "codex",
   "model": "deepseek/deepseek-flash",
   "leanTimeoutMs": 120000,

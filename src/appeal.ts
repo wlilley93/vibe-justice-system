@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { readIndex, readJudgment, fileRuling, markOverturned, interimAllocator } from "./court/store.js";
 import { appeal } from "./court/bench.js";
 import { APPEAL_PERSONAS, SUPREME_PERSONAS } from "./court/personas.js";
-import { getProvider, loadConfig } from "./llm/provider.js";
+import { getProvider, loadConfig, type Config } from "./llm/provider.js";
 import { kernelAllocator, enactOverturn } from "./kernel/bridge.js";
 import { justice, R } from "./paths.js";
 import { filingTransaction } from './court/transaction.js';
@@ -28,8 +28,8 @@ export function supremeEligible(citation: string, court: string): boolean {
   return appealHistory(citation).some(x => x.tier === 'appeals' && x.upheld && x.citation === citation);
 }
 
-export async function runAppeal(citation: string, grounds: string, opts: { supreme?: boolean } = {}): Promise<AppealOutcome> {
-  const cfg = loadConfig();
+export async function runAppeal(citation: string, grounds: string, opts: { supreme?: boolean; config?: Config } = {}): Promise<AppealOutcome> {
+  const cfg = opts.config ?? loadConfig();
   const tier = opts.supreme ? 'supreme' as const : 'appeals' as const;
   const row = readIndex().find(r => r.citation === citation);
   if (!row) throw new Error("citation not found in citator: " + citation);

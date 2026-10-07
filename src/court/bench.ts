@@ -18,7 +18,7 @@ export async function firstInstance(
 ): Promise<FIRulingT> {
   const specLaw = fs.existsSync(justice("SPEC-LAW.md")) ? fs.readFileSync(justice("SPEC-LAW.md"), "utf8") : "";
   const { system, user } = renderPrompt("judge-first-instance", {
-    question: q.text, facts: q.facts, specLaw, priorRulings
+    question: q.text, facts: q.facts, evidence: q.facts, specLaw, priorRulings
   });
   return completeJson(provider, FIRuling, {
     promptName: `judge-first-instance.${q.key.replace(/[^a-z0-9]+/gi, "-")}`,
@@ -39,7 +39,7 @@ export async function appeal(
   for (const persona of personas) {
     const { system, user } = renderPrompt("judge-appeal", {
       persona, citation: original.citation, question: original.question,
-      ruling: original.ruling, challenge: grounds, opinions: "", record: JSON.stringify(original)
+      ruling: original.ruling, challenge: grounds, opinions: "", record: JSON.stringify(original), evidence: original.facts ?? 'SOURCE MISSING: original evidence unavailable'
     });
     let accepted=false;
     for(let attempt=0;attempt<=cfg.maxJsonRepairs;attempt++){
@@ -51,7 +51,7 @@ export async function appeal(
   }
   const { system, user } = renderPrompt("judge-appeal", {
     persona: "synthesis", citation: original.citation, question: original.question,
-    ruling: original.ruling, challenge: grounds, opinions: opinions.join("\n\n"), record: JSON.stringify(original)
+    ruling: original.ruling, challenge: grounds, opinions: opinions.join("\n\n"), record: JSON.stringify(original), evidence: original.facts ?? 'SOURCE MISSING: original evidence unavailable'
   });
   return completeJson(provider, AppealOut, { promptName: "judge-appeal.synthesis", caseId, system, user }, cfg.maxJsonRepairs);
 }

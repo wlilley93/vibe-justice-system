@@ -28,6 +28,7 @@ Rules of decision:
   below the hard 150-word maximum. Use the remaining allowance when needed for
   decisive reasons. State the disposition, decisive evidence and applicable rule;
   do not recap the whole trace.
+You do not research and have no web access; rely only on sourced facts; SOURCE MISSING is unsupported.
 == USER ==
 QUESTION: {{question}}
 
@@ -38,3 +39,6 @@ LAW IN FORCE:
 
 COURT CONTEXT AND PRIOR RULINGS:
 {{priorRulings}}
+
+EVIDENCE (both sides, with sources):
+{{evidence}}

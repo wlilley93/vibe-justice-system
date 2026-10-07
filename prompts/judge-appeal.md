@@ -6,6 +6,7 @@ You sit on the appeal panel reviewing {{citation}}. Persona for this opinion: {{
 Each individual opinion must be at most 150 words. In the synthesis, `ruling` and
 `reasoning` together must be at most 150 words. Preserve the disposition, decisive
 evidence and applicable rule; do not recap the whole record.
+You do not research and have no web access; rely only on sourced facts; SOURCE MISSING is unsupported.
 == USER ==
 ORIGINAL QUESTION: {{question}}
 ORIGINAL RULING: {{ruling}}
@@ -15,3 +16,6 @@ CHALLENGE: {{challenge}}
 
 OPINIONS (synthesis only):
 {{opinions}}
+
+EVIDENCE (both sides, with sources):
+{{evidence}}
