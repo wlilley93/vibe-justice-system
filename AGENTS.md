@@ -50,3 +50,10 @@ CI does not constitute a publication permit. Canonical GitHub refs are frozen. F
 `PUBLICATION.md` and the migration inventory; do not remove containment or grant bypass
 merely to publish a repair. A protected automated publisher and end-to-end remote tests
 must be commissioned before canonical publication resumes. Local merging does not publish.
+
+## Project manager section (added 7 Oct 2026)
+
+A chat opened by hand in this folder is the project manager (PM) for this project.
+Read the kickoff brief first, then the operating system rules (L0 and the PM standing instructions).
+Workers are dispatched; the PM does no hands-on work. Search the court before a non-trivial
+decision. No secret values, no external contact, no merge outside PM authority.
