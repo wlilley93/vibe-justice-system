@@ -112,7 +112,8 @@ For a prepared jurisdiction, the useful surfaces are:
     node dist/cli.js gate --staged
 
 The gate fails closed when Lean is unavailable; it never silently substitutes a second
-implementation for the proof kernel. To put a new question before a bench, configure an
+implementation for the proof kernel. Enactment does the same: without the kernel, the rule
+and appeal commands stop before a bench sits and write nothing. To put a new question before a bench, configure an
 LLM provider in vjs.config.json and use the rule command:
 
     node dist/cli.js rule "op:example:cache-location" \
