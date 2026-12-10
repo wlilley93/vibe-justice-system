@@ -54,16 +54,13 @@ export const R = (...p: string[]) => path.join(root(), ...p);
 export const casesDir  = () => R("cases");
 export const caseDir   = (caseId: string) => R("cases", caseId);
 export const leanDir   = () => R("lean");
-/** Absolute path to a file inside lean/. NOTE: the *argument* passed to `lake env lean`
- *  must stay relative — it is written verbatim into UNVERIFIED-LEAN.md, a committed and
- *  human-executed ledger, and absolutising it would leak $HOME into the repo. Only the
- *  write side uses this. */
+/** Absolute path to a file inside lean/. The *argument* passed to `lake env lean` stays
+ *  relative to lean/; only the write side uses this. */
 export const leanFile  = (rel: string) => path.join(leanDir(), rel);
 export const promptsFile = (name: string) => R("prompts", `${name}.md`);
 export const justice   = (...p: string[]) => R(".justice", ...p);
 export const recordDir = () => R("record");
 export const lawDir    = () => R("law");
-export const unverifiedLedger = () => R("UNVERIFIED-LEAN.md");
 
 /** Fixtures may live outside the repo so a headless harness can replay a recorded run.
  *  They feed S1–S3 only and never S4, so this is not a route around the gate. */

@@ -3,15 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
 import { readBook, writeBook, renderBook, renderExamples, citeOf, type BookEntry, LEDGER } from "./book.js";
-import { leanAvailable } from "../lean/runner.js";
+import { requireKernel } from "../lean/runner.js";
 import { loadConfig } from "../llm/provider.js";
-import { leanDir, leanFile, recordDir, lawDir, unverifiedLedger } from "../paths.js";
+import { leanDir, leanFile, recordDir, lawDir } from "../paths.js";
 
 // Functions, not module-level consts (evaluated at import time, before --root resolves).
 const BOOK_LEAN = () => leanFile("Vjs/Book.lean");
 const EXAMPLES_LEAN = () => leanFile("Vjs/Examples.lean");
 
-export interface EnactResult { ok: boolean; citation: string; deferred?: boolean; diagnostics?: string }
+export interface EnactResult { ok: boolean; citation: string; diagnostics?: string }
 
 function nextRecordNumber(): string {
   const files = fs.existsSync(recordDir()) ? fs.readdirSync(recordDir()).filter(f => /^\d{4}\.md$/.test(f)) : [];
@@ -20,6 +20,12 @@ function nextRecordNumber(): string {
 }
 
 export async function enact(entry: BookEntry): Promise<EnactResult> {
+  // First, before anything is read or written. Enactment used to DEFER here: it wrote the
+  // book, returned ok, and left a ledger line nobody replayed, so a ruling was filed as
+  // standing -- and an appeal's supersession took effect -- with no kernel check at all.
+  // The gate already fails closed without Lean; the door law enters through must too.
+  await requireKernel(`${citeOf(entry)} cannot be enacted`);
+
   const before = readBook();
   // TS pre-checks (a courtesy; the kernel is the authority)
   if (before.some(e => e.slug === entry.slug)) throw new Error(`slug not fresh: ${entry.slug}`);
@@ -36,13 +42,6 @@ export async function enact(entry: BookEntry): Promise<EnactResult> {
   writeBook(after);
   fs.writeFileSync(BOOK_LEAN(), renderBook(after));
   fs.writeFileSync(EXAMPLES_LEAN(), renderExamples(after));
-
-  if (!(await leanAvailable())) {
-    // Deferred environment: the enactment is provisional until the ledger runs (README deviations).
-    fs.appendFileSync(unverifiedLedger(), `- [ ] \`lake build Vps\` -- enactment ${citeOf(entry)} (${entry.slug})\n`);
-    writeSideEffects(entry);
-    return { ok: true, citation: citeOf(entry), deferred: true };
-  }
 
   const r = await execa("lake", ["build", "Vjs"], { cwd: leanDir(), timeout: 120000, reject: false });
   if (r.exitCode === 0) {

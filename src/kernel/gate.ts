@@ -4,7 +4,7 @@ import path from "node:path";
 import { execa } from "execa";
 import { readBook, citeOf, type BookEntry } from "./book.js";
 import { leanAvailable } from "../lean/runner.js";
-import { leanDir, leanFile, unverifiedLedger, root } from "../paths.js";
+import { leanDir, leanFile, root } from "../paths.js";
 
 export interface Facts { pathsChanged: string[]; recordsAdded: number }
 export interface GateVerdict { allow: boolean; cites: { citation: string; title: string; summary: string }[]; via: "lean" | "ts-mirror" }
@@ -89,11 +89,9 @@ export async function evaluateGate(f: Facts): Promise<GateVerdict> {
     }
     return { allow: false, cites: cited.map(e => ({ citation: citeOf(e), title: e.title, summary: e.summary })), via: "lean" };
   }
-  fs.appendFileSync(unverifiedLedger(), `- [ ] gate eval via Lean for facts ${JSON.stringify(f)}\n`);
   throw Object.assign(new Error(
     "the kernel is unavailable, so this change cannot be judged.\n" +
     "  The gate fails closed: an unjudged change is not an allowed change.\n" +
-    "  Install the pinned toolchain (elan, leanprover/lean4:v4.33.1) and retry.\n" +
-    "  The requested evaluation is queued in UNVERIFIED-LEAN.md."
+    "  Install the pinned toolchain (elan; see lean/lean-toolchain) and retry."
   ), { code: 4 });
 }

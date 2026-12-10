@@ -24,6 +24,7 @@
  * Exit codes: 0 ok · 2 human gate · 4 lean · 5 provider · 6 constitutional denial · 1 error.
  */
 import { Command } from "commander";
+import fs from "node:fs";
 import path from "node:path";
 import { R, root, setRoot, resolveRoot, invocationCwd } from "./paths.js";
 import { setOutMode, say, warn, finish, fail } from "./out.js";
@@ -33,6 +34,8 @@ const program = new Command().name("vjs")
   .description("The court: precedent, rulings, appeals and res judicata over a proved statute book.");
 
 const die = (e: any): never => fail("vjs", e);
+
+const bookExists = () => fs.existsSync(R(".justice", "book.json"));
 
 program
   .option("--root <path>", "jurisdiction root (default: $VJS_ROOT, else nearest ancestor with vjs.config.json)")
@@ -91,6 +94,10 @@ program.command("rule <key>")
       finish("rule", { result: { key, reused: true, ruling: standing } });
     }
 
+    // Filing a ruling enacts it, and enactment needs the kernel. Check before the bench
+    // sits: otherwise the model is paid for an opinion that then cannot be filed.
+    if (bookExists()) await (await import("./lean/runner.js")).requireKernel("no ruling can be filed");
+
     const cfg = loadConfig();
     const provider = await getProvider(cfg);
     const opinion = await firstInstance(provider, cfg, o.matter, { key, text: o.question, facts: o.facts }, "");
@@ -108,6 +115,8 @@ program.command("appeal <citation>")
   .requiredOption("--grounds <g>")
   .action(mutating("appeal", async (cit: string, o: any) => {
     const { runAppeal } = await import("./appeal.js");
+    // Same precondition as `rule`, and dearer to skip: an appeal convenes four benches.
+    if (bookExists()) await (await import("./lean/runner.js")).requireKernel("no appeal can be decided");
     await runAppeal(cit, o.grounds);
     finish("appeal", { result: { citation: cit } });
   }));
@@ -146,11 +155,11 @@ program.command("docket")
 program.command("book")
   .description("the statute book in force")
   .action(async () => {
-    const { readBook, citeOf } = await import("./kernel/book.js");
+    const { readBook, citeOf, isSuperseded } = await import("./kernel/book.js");
     const entries = readBook();
     for (const e of entries) {
       const rule = e.rule.type === "free" ? "free" : `${e.rule.type} ${(e.rule as any).scope}`;
-      const superseded = entries.some(x => x.supersedes && x.supersedes.year === e.year && x.supersedes.ordinal === e.ordinal);
+      const superseded = isSuperseded(entries, e);
       say(`${citeOf(e)}  ${e.kind}  ${rule}  ${e.entrenched ? "ENTRENCHED" : ""}  ${superseded ? "superseded" : "standing"}  — ${e.title}`);
     }
     finish("book", { result: entries });
@@ -178,7 +187,7 @@ program.command("doctor").action(async () => {
   const { leanAvailable } = await import("./lean/runner.js");
   const lean = await leanAvailable();
   say(`root        : ${root()}`);
-  say(`lean        : ${lean ? "available" : "UNAVAILABLE — verdicts will be deferred"}`);
+  say(`lean        : ${lean ? "available" : "UNAVAILABLE — gate, rule and appeal fail closed"}`);
   say(`kernel dep  : ${R("lean", "lake-manifest.json")}`);
   finish("doctor", { result: { root: root(), lean } });
 });

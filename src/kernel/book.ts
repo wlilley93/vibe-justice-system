@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { justice, R } from "../paths.js";
+import { loadConfig } from "../llm/provider.js";
 import crypto from "node:crypto";
 
 /** The sha256 of this jurisdiction's signed genesis text. Computed, never typed: a digest
@@ -36,7 +37,15 @@ export function readBook(): BookEntry[] {
 export function writeBook(entries: BookEntry[]): void {
   fs.writeFileSync(LEDGER(), JSON.stringify(entries, null, 2));
 }
-export const citeOf = (e: { year: number; ordinal: number }) => `[${e.year}] VJS ${e.ordinal}`;
+// The court code comes from config, never a literal -- the same rule enact.ts and bridge.ts
+// already follow. This was the last place that hardcoded it, and it is the one the gate's
+// denials and the generated book's comments are printed from.
+export const citeOf = (e: { year: number; ordinal: number }) =>
+  `[${e.year}] ${loadConfig().citationCourtCode ?? "VJS"} ${e.ordinal}`;
+
+/** Has a later instrument superseded this one? Mirrors the kernel's `effectiveB`. */
+export const isSuperseded = (entries: BookEntry[], e: { year: number; ordinal: number }) =>
+  entries.some(x => x.supersedes && x.supersedes.year === e.year && x.supersedes.ordinal === e.ordinal);
 
 const q = (s: string) => JSON.stringify(s);
 
@@ -120,6 +129,10 @@ export function renderExamples(entries: BookEntry[]): string {
   L.push("");
   for (const e of entries) {
     if (e.rule.type === "free") continue;
+    // A superseded rule no longer bites, so its deny vector is now false. Emitting it would
+    // fail the build on the very enactment that repeals it, making every operative statute
+    // unrepealable in practice.
+    if (isSuperseded(entries, e)) continue;
     if (!e.vectors) throw new Error(`unfalsifiable law refused: ${citeOf(e)} (${e.slug}) has an operative rule but no vectors (Art. 8)`);
     const fmt = (v: Vec) =>
       `{ pathsChanged := [${v.pathsChanged.map(q).join(", ")}], recordsAdded := ${v.recordsAdded} }`;
