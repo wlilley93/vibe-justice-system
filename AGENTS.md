@@ -35,6 +35,10 @@ npm run vjs -- gate --staged
 The gate exits 6 on a denial and names the instrument that denied. A denial is fixed by
 changing the commit, or by a lawful enactment, never by skipping the gate.
 
+A commit is judged by the law it carries. If `.justice/book.json` in the working tree holds
+law that is not staged and could change the verdict, the gate refuses (exit 1) until that
+law is staged or restored. A ruling filed and not yet staged does not block anything.
+
 A fresh clone has no commit hook. `npm run vjs -- doctor` says whether one is installed and
 whether the generated Lean still matches the ledger; `sh gate/install.sh` installs it. CI
 runs the same gate over every push (`gate --range`), so skipping the hook only defers the

@@ -79,8 +79,9 @@ Proved upstream by VPS, over every lawful book:
 
 Checked by this repository rather than proved upstream: the book is append-only between
 commits (the kernel's `Lawful` describes one book, not its history), the generated Lean is
-exactly what the ledger renders, and the proof that the book is lawful uses no axiom, so a
-`sorry` cannot stand in for it. The gate refuses to judge when any of these fails.
+exactly what the ledger renders, the proof that the book is lawful uses no axiom, so a
+`sorry` cannot stand in for it, and a staged commit is judged by the staged book, not by
+law left unstaged beside it. The gate refuses to judge when any of these fails.
 
 Trusted, not proved: the content of a model's ruling, the facts supplied to the bench, the
 small TypeScript shell that extracts facts and writes payloads, the compiler, the checker,

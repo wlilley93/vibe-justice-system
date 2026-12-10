@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
-import { readBook, citeOf, leanStr, renderBook, renderExamples } from "./book.js";
+import { readBook, citeOf, leanStr, renderBook, renderExamples, type BookEntry } from "./book.js";
 import { leanAvailable } from "../lean/runner.js";
 import { leanDir, leanFile, root } from "../paths.js";
 
@@ -123,6 +123,39 @@ export async function ledgerRegression(baseSpec: string, headSpec: string): Prom
       const e = base[i] as { year?: number; ordinal?: number };
       return `an instrument already in the book was altered or reordered ([${e.year}] ${e.ordinal})`;
     }
+  }
+  return null;
+}
+
+/**
+ * The law that judges a commit is the law in that commit.
+ *
+ * `gate --staged` reads its facts from the index and compiles the book in the working tree.
+ * So an enactment made and not staged -- or a hand edit to the ledger -- judged a commit it
+ * was not part of: drop a statute from the working ledger, regenerate, stage only the file
+ * that statute protected, and the hook allowed it. CI, on a clean checkout, would not.
+ *
+ * A ruling filed and not yet staged is ordinary, and harmless: an instrument whose rule is
+ * `free`, superseding nothing but `free` instruments, cannot change any verdict (it never
+ * bites, and what it retires never did). Anything else has to be staged before it judges.
+ *
+ * Returns null when the working book may judge the staged change, otherwise why it may not.
+ */
+export async function unstagedLaw(): Promise<string | null> {
+  const working = readBook();
+  const staged = ((await ledgerAt("")) ?? []) as BookEntry[];
+  const fix = "Stage .justice/book.json and the generated Lean with it, or restore them.";
+  if (working.length < staged.length)
+    return `the ledger in the working tree is missing ${staged.length - working.length} instrument(s) that are staged. ${fix}`;
+  const extra = working.slice(0, working.length - staged.length);       // newest first
+  if (canonical(working.slice(extra.length)) !== canonical(staged))
+    return `the ledger in the working tree alters instruments that are staged. ${fix}`;
+  const same = (a: { year: number; ordinal: number }, b: { year: number; ordinal: number }) =>
+    a.year === b.year && a.ordinal === b.ordinal;
+  for (const e of extra) {
+    const target = e.supersedes ? working.find(x => same(x, e.supersedes!)) : null;
+    if (e.rule.type !== "free" || (e.supersedes && target?.rule.type !== "free"))
+      return `${citeOf(e)} is in the working tree but not staged, and it can change the verdict. ${fix}`;
   }
   return null;
 }

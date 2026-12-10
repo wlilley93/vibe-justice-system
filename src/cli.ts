@@ -175,7 +175,7 @@ program.command("gate")
   .option("--range <base..head>", "judge everything between two commits, e.g. what a push adds")
   .option("--paths <p>", "judge a comma-separated list of paths").option("--records <n>")
   .action(async (o: any) => { try {
-    const { stagedFacts, rangeFacts, evaluateGate, ledgerRegression, hasHead } = await import("./kernel/gate.js");
+    const { stagedFacts, rangeFacts, evaluateGate, ledgerRegression, unstagedLaw, hasHead } = await import("./kernel/gate.js");
     let facts;
     // Art. 5 between commits, for the two modes that have a "before": see ledgerRegression.
     const appendOnly = async (base: string, head: string) => {
@@ -190,6 +190,9 @@ program.command("gate")
     if (o.staged) {
       facts = await stagedFacts();
       if (await hasHead()) await appendOnly("HEAD", "");
+      // The facts come from the index, so the law must too: see unstagedLaw.
+      const why = await unstagedLaw();
+      if (why) die(Object.assign(new Error(`this commit would be judged by law it does not carry: ${why}`), { code: 1 }));
     }
     else if (o.range) {
       // Two dots exactly: `a...b` means the merge base in git and is not what is judged here.

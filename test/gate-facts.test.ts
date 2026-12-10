@@ -1,11 +1,13 @@
 // The thin shell between the world and the kernel: what is handed to Lean, and what is read
 // back. None of this needs the toolchain.
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, beforeAll } from "vitest";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { setRoot } from "../src/paths.js";
-import { parseVerdict, stagedFacts, rangeFacts } from "../src/kernel/gate.js";
+import { parseVerdict, stagedFacts, rangeFacts, unstagedLaw } from "../src/kernel/gate.js";
 import { leanStr, leanComment, renderBook, renderExamples, type BookEntry } from "../src/kernel/book.js";
 import { SEED } from "../src/kernel/seed.js";
 
@@ -84,5 +86,51 @@ describe("asking git what changed", () => {
 
   it("will not take an option for a revision", () => {
     expect(() => rangeFacts("--output=/tmp/x", "HEAD")).toThrow(/not a revision/);
+  });
+});
+
+// `gate --staged` takes its facts from the index and compiles the book in the working tree.
+// A statute dropped from the working ledger and not staged used to judge -- and allow -- a
+// commit that did not carry the change.
+describe("the law that judges a commit is the law in that commit", () => {
+  const jur = fs.mkdtempSync(path.join(os.tmpdir(), "vjs-law-"));
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: jur, stdio: "pipe" });
+  const write = (b: BookEntry[]) => fs.writeFileSync(path.join(jur, ".justice", "book.json"), JSON.stringify(b, null, 2));
+  const parent = { type: "derived", parent: { year: 2026, ordinal: 1 } } as const;
+  const ruling = (ordinal: number, supersedes: BookEntry["supersedes"] = null): BookEntry =>
+    ({ year: 2026, ordinal, slug: `r${ordinal}`, kind: "ruling", rule: { type: "free" }, entrenched: false,
+       supersedes, authority: parent, title: "t", summary: "s" });
+
+  beforeAll(() => {
+    fs.mkdirSync(path.join(jur, ".justice"));
+    fs.copyFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "vjs.config.json"), path.join(jur, "vjs.config.json"));
+    write(SEED);
+    git("init", "-q", "-b", "main");
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "the book");
+  });
+  afterAll(() => fs.rmSync(jur, { recursive: true, force: true }));
+  const check = async (b: BookEntry[]) => { setRoot(jur); write(b); try { return await unstagedLaw(); } finally { write(SEED); } };
+
+  it("passes when the working book is the staged book", async () => {
+    expect(await check(SEED)).toBeNull();
+  });
+
+  it("lets an unstaged ruling stand by, since it cannot change a verdict", async () => {
+    expect(await check([ruling(90), ...SEED])).toBeNull();
+    expect(await check([ruling(91, { year: 2026, ordinal: 90 }), ruling(90), ...SEED])).toBeNull();
+  });
+
+  it("refuses unstaged law that can change the verdict", async () => {
+    const statute: BookEntry = { ...ruling(90), kind: "statute", rule: { type: "pathForbidden", scope: "src/" } };
+    expect(await check([statute, ...SEED])).toMatch(/\[2026\] VJS 90 is in the working tree but not staged/);
+    // A repeal carries no rule of its own, and still changes what is denied.
+    const repeal: BookEntry = { ...ruling(90, { year: 2026, ordinal: 5 }), kind: "statute" };
+    expect(await check([repeal, ...SEED])).toMatch(/can change the verdict/);
+  });
+
+  it("refuses a working book that dropped or altered staged law", async () => {
+    expect(await check(SEED.filter(e => e.ordinal !== 5))).toMatch(/missing 1 instrument/);
+    expect(await check(SEED.map(e => e.ordinal === 5 ? { ...e, rule: { type: "free" } as const } : e))).toMatch(/alters instruments/);
   });
 });

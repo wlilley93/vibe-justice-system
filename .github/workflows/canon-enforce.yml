@@ -45,10 +45,21 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          base="${PR_BASE:-$BEFORE}"
-          # A new branch has no "before", and a force-push can leave one that is not here.
-          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+          zero=0000000000000000000000000000000000000000
+          if [ -n "${PR_BASE:-}" ]; then
+            base="$PR_BASE"
+          elif [ -n "${BEFORE:-}" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          elif [ "$REF_NAME" = "$DEFAULT_BRANCH" ] && [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "$zero" ]; then
+            # The default branch was force-pushed and its old tip is gone. The fallback below
+            # would compare the branch with itself, judge an empty change, and find the ledger
+            # trivially append-only, which is the one case Art. 5 most needs to catch.
+            echo "${DEFAULT_BRANCH} was rewritten (its previous tip ${BEFORE} is gone), so the change cannot be judged. The gate fails closed."
+            exit 1
+          else
+            # A new branch has no "before"; a force-pushed one can have one that is not here.
             base="$(git merge-base "origin/${DEFAULT_BRANCH}" HEAD)"
           fi
           echo "judging ${base}..HEAD"

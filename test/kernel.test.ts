@@ -142,6 +142,42 @@ describe.skipIf(!haveLean)("the gate against the kernel", () => {
     expect(staged.code).toBe(0);
   }, 120_000);
 
+  it("will not judge a commit by law the commit does not carry", async () => {
+    const { renderBook, renderExamples } = await import("../src/kernel/book.js");
+    git("add", "-A");
+    const grown = ledger();
+    const lean = ["Book.lean", "Examples.lean"].map(f => J("lean", "Vjs", f));
+    const kept = lean.map(f => fs.readFileSync(f, "utf8"));
+    try {
+      // The statute protecting gate/ leaves the working book, consistently regenerated, and
+      // is not staged. Only the file it protected is.
+      const weakened = JSON.parse(grown).filter((e: any) => e.ordinal !== 5);
+      fs.writeFileSync(J(".justice", "book.json"), JSON.stringify(weakened, null, 2));
+      fs.writeFileSync(lean[0], renderBook(weakened));
+      fs.writeFileSync(lean[1], renderExamples(weakened));
+      fs.mkdirSync(J("gate"), { recursive: true });
+      fs.writeFileSync(J("gate", "pre-commit"), "exit 0\n");
+      git("add", "gate/pre-commit");
+      const r = await vjs("gate", "--staged");
+      expect(r.code).toBe(1);                                // it used to be 0: ALLOW
+      expect(r.stderr).toContain("law it does not carry");
+    } finally {
+      fs.writeFileSync(J(".justice", "book.json"), grown);
+      lean.forEach((f, i) => fs.writeFileSync(f, kept[i]));
+      git("rm", "-q", "--cached", "gate/pre-commit");
+      fs.rmSync(J("gate"), { recursive: true, force: true });
+    }
+    // The same staged file judged by the book of record is denied by the statute itself.
+    fs.mkdirSync(J("gate"), { recursive: true });
+    fs.writeFileSync(J("gate", "pre-commit"), "exit 0\n");
+    git("add", "gate/pre-commit");
+    try {
+      const r = await vjs("gate", "--staged");
+      expect(r.code).toBe(6);
+      expect(r.stderr).toContain("[2026] VJS 5");
+    } finally { git("rm", "-q", "--cached", "gate/pre-commit"); fs.rmSync(J("gate"), { recursive: true, force: true }); }
+  }, 240_000);
+
   it("denies a staged commit that removes law, citing Charter Art. 5", async () => {
     const grown = ledger();
     try {
