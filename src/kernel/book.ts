@@ -42,7 +42,72 @@ export function writeBook(entries: BookEntry[]): void {
 }
 export const citeOf = (e: { year: number; ordinal: number }) => `[${e.year}] VJS ${e.ordinal}`;
 
-const q = (s: string) => JSON.stringify(s);
+/**
+ * A Lean string literal. NOT JSON.stringify: JSON escapes a backspace and a form feed as
+ * `\b` and `\f`, which Lean rejects, so a path holding either could not be judged at all.
+ * Lean reads `\\ \" \n \t \r \xHH`; everything else goes through as itself, which is also
+ * what JSON.stringify did for every string already in the book.
+ */
+export function leanStr(s: string): string {
+  let out = '"';
+  for (const c of s) {
+    const n = c.codePointAt(0)!;
+    if (c === "\\") out += "\\\\";
+    else if (c === '"') out += '\\"';
+    else if (c === "\n") out += "\\n";
+    else if (c === "\t") out += "\\t";
+    else if (c === "\r") out += "\\r";
+    else if (n < 0x20 || n === 0x7f) out += "\\x" + n.toString(16).padStart(2, "0");
+    else out += c;
+  }
+  return out + '"';
+}
+const q = leanStr;
+
+/**
+ * Text that is about to sit inside a Lean comment.
+ *
+ * Titles and summaries are rendered into `/-- … -/` doc comments. A ruling's title is built
+ * from its question key, which the asker chooses, and a statute's title comes from the file
+ * handed to `law enact`. Unsanitised, a `-/` in either closed the comment and the rest was
+ * compiled as Lean (record/0204: a key filed as [2026] VJS 32 put its own declaration into
+ * the book). Block comments nest, so `/-` is neutralised too, and newlines are flattened
+ * because the example vectors carry the title in a line comment.
+ */
+export const leanComment = (s: string) =>
+  s.replace(/-\//g, "-∕").replace(/\/-/g, "∕-").replace(/[\r\n]+/g, " ");
+
+/**
+ * Refuse to write into Lean anything that is not plainly an instrument.
+ *
+ * Every field below lands in a code position of the generated book: a citation number, a
+ * constructor name, an identifier. The ledger is JSON on disk, so each is checked here, at
+ * the sink, rather than trusted because the paths that normally write the ledger are careful.
+ *
+ * It also holds the one rule about authority this court can state without the kernel:
+ * only the genesis charter is sovereign. The kernel accepts `.sovereign digest` from any
+ * instrument that quotes the digest, and the digest is public, so a ledger entry could
+ * otherwise declare itself sovereign and be compiled as lawful.
+ */
+function assertRenderable(e: BookEntry): void {
+  const nat = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+  const cite = (c: any) => !!c && nat(c.year) && nat(c.ordinal);
+  const vec = (v: any) => !!v && Array.isArray(v.pathsChanged) && v.pathsChanged.every((p: unknown) => typeof p === "string") && nat(v.recordsAdded);
+  const genesis = e.kind === "charter" && e.ordinal === 1;
+  const r: any = e.rule, a: any = e.authority;
+  const ok = nat(e.year) && nat(e.ordinal)
+    && typeof e.slug === "string" && /^[A-Za-z][A-Za-z0-9]*$/.test(e.slug)
+    && ["charter", "statute", "ruling", "note"].includes(e.kind)
+    && typeof e.entrenched === "boolean"
+    && typeof e.title === "string" && typeof e.summary === "string"
+    && !!r && (r.type === "free" || ((r.type === "pathForbidden" || r.type === "recordRequired") && typeof r.scope === "string"))
+    && (e.supersedes == null || (Array.isArray(e.supersedes) && e.supersedes.every(cite)))
+    && !!a && (a.type === "sovereign" || (a.type === "derived" && cite(a.parent)))
+    && (e.vectors === undefined || (vec(e.vectors.deny) && vec(e.vectors.allow)));
+  if (!ok) throw new Error(`the ledger entry [${String(e.year)}] ${String(e.ordinal)} is not an instrument: it will not be written into Lean`);
+  if (a.type === "sovereign" && !genesis)
+    throw new Error(`${citeOf(e)} claims sovereign authority: only the genesis charter is sovereign`);
+}
 
 function ruleToLean(r: BookEntry["rule"]): string {
   if (r.type === "free") return ".free";
@@ -59,6 +124,7 @@ function supersedesToLean(s: BookEntry["supersedes"]): string {
 export function renderBook(entries: BookEntry[]): string {
   // entries newest first; genesis (ordinal 1, charter) is vendored in Genesis.lean and
   // appears in the ledger for completeness — it renders as the list tail, not a def.
+  entries.forEach(assertRenderable);
   const nonGenesis = entries.filter(e => !(e.kind === "charter" && e.ordinal === 1));
   const L: string[] = [];
   L.push("/-");
@@ -73,7 +139,7 @@ export function renderBook(entries: BookEntry[]): string {
   L.push("open Vps");
   L.push("");
   for (const e of [...nonGenesis].reverse()) { // oldest first for readable defs
-    L.push(`/-- ${citeOf(e)} — ${e.title}. ${e.summary} -/`);
+    L.push(`/-- ${citeOf(e)} — ${leanComment(e.title)}. ${leanComment(e.summary)} -/`);
     L.push(`def ${e.slug} : Instrument :=`);
     L.push(`  { cite := ⟨${e.year}, ${e.ordinal}⟩`);
     L.push(`  , kind := .${e.kind}`);
@@ -100,6 +166,14 @@ export function renderBook(entries: BookEntry[]): string {
     term = `(Lawful.enact ${term} (by decide) (by decide))`;
   L.push("  " + term.replace(/^\(|\)$/g, "").trim());
   L.push("");
+  // "It compiled, so it is lawful" holds only if the proof used no axiom. A `sorry` compiles
+  // with a warning, `lake build` still exits 0 and `leanchecker` replays it (record/0204),
+  // so without this guard a book whose proof had been hollowed out would be enacted. With
+  // it, any axiom at all in `book_lawful` fails the build.
+  L.push("/-- info: 'Vjs.book_lawful' does not depend on any axioms -/");
+  L.push("#guard_msgs in");
+  L.push("#print axioms book_lawful");
+  L.push("");
   L.push("/-- The gate as deployed: the compiled book applied to facts. -/");
   L.push("def gate (f : Facts) : Verdict :=");
   L.push("  decideVerdict theBook f");
@@ -122,12 +196,13 @@ export function renderExamples(entries: BookEntry[]): string {
   L.push("namespace Vjs");
   L.push("open Vps");
   L.push("");
+  entries.forEach(assertRenderable);
   for (const e of entries) {
     if (e.rule.type === "free") continue;
     if (!e.vectors) throw new Error(`unfalsifiable law refused: ${citeOf(e)} (${e.slug}) has an operative rule but no vectors (Art. 8)`);
     const fmt = (v: Vec) =>
       `{ pathsChanged := [${v.pathsChanged.map(q).join(", ")}], recordsAdded := ${v.recordsAdded} }`;
-    L.push(`-- ${citeOf(e)} (${e.title}): deny vector`);
+    L.push(`-- ${citeOf(e)} (${leanComment(e.title)}): deny vector`);
     L.push(`example : gate ${fmt(e.vectors.deny)}`);
     L.push(`    = .deny [${e.slug}.cite] := by native_decide`);
     L.push("");
