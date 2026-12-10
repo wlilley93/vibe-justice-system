@@ -57,8 +57,11 @@ function ruleToLean(r: BookEntry["rule"]): string {
 function authorityToLean(a: BookEntry["authority"]): string {
   return a.type === "sovereign" ? ".sovereign digest" : `.derived ⟨${a.parent.year}, ${a.parent.ordinal}⟩`;
 }
+// Kernel contract v1.0.0: `supersedes` is a List Citation, so one instrument may retire
+// many. This court's ledger still records at most one target per instrument, which renders
+// as a list of none or one.
 function supersedesToLean(s: BookEntry["supersedes"]): string {
-  return s ? `some ⟨${s.year}, ${s.ordinal}⟩` : "none";
+  return s ? `[⟨${s.year}, ${s.ordinal}⟩]` : "[]";
 }
 
 export function renderBook(entries: BookEntry[]): string {

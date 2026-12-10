@@ -15,7 +15,7 @@ def actGateIntegrity : Instrument :=
   , kind := .statute
   , rule := .pathForbidden "gate/"
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 4 — Record Discipline Act. The prose mirror of the law changes only alongside a record entry. -/
@@ -24,7 +24,7 @@ def actRecordDiscipline : Instrument :=
   , kind := .statute
   , rule := .recordRequired "law/"
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 3 — Citator Integrity Act. The citator is the memo table res judicata reads. A ruling missing from it is a question open to being decided twice, so changing it by hand requires saying why. Enacted after a silent corruption of exactly this kind on 2026-08-23. -/
@@ -33,7 +33,7 @@ def actCitatorIntegrity : Instrument :=
   , kind := .statute
   , rule := .recordRequired ".justice/INDEX.md"
   , entrenched := true
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 2 — Judgment Integrity Act. A judgment may not be altered without a record entry explaining why. Rulings filed by the court write their own record and pass without ceremony; only hand edits are denied. -/
@@ -42,7 +42,7 @@ def actJudgmentIntegrity : Instrument :=
   , kind := .statute
   , rule := .recordRequired ".justice/judgments/"
   , entrenched := true
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 6 — Ruling on op:boltrig:dev-egress-loopback. Filed from case boltrig (first-instance). Payload in .justice/judgments/. -/
@@ -51,7 +51,7 @@ def ruling2026N6 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 7 — Ruling on model:2026-08-23-court-client-proof:reviewer:shape. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -60,7 +60,7 @@ def ruling2026N7 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 8 — Ruling on model:2026-08-23-court-client-proof:auditrequirement:shape. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -69,7 +69,7 @@ def ruling2026N8 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 9 — Ruling on model:2026-08-23-court-client-proof:predicate:meetsAuditRequirement. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -78,7 +78,7 @@ def ruling2026N9 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- [2026] VJS 10 — Ruling on interpret:09dcf6bd. Filed from case 2026-08-23-court-client-proof (first-instance). Payload in .justice/judgments/. -/
@@ -87,7 +87,7 @@ def ruling2026N10 : Instrument :=
   , kind := .ruling
   , rule := .free
   , entrenched := false
-  , supersedes := none
+  , supersedes := []
   , authority := .derived ⟨2026, 1⟩ }
 
 /-- **This jurisdiction's sovereign digest** -- the sha256 of law/genesis.md.

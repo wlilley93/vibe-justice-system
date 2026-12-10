@@ -35,6 +35,19 @@ describe("the example vectors", () => {
       expect(out).toContain(`${slug}.cite`);
   });
 
+  it("sit beside a book whose supersession is a list, as kernel contract v1.0.0 requires", () => {
+    const repeal: BookEntry = {
+      year: 2026, ordinal: 99, slug: "repealGateIntegrity", kind: "statute", rule: { type: "free" },
+      entrenched: false, supersedes: { year: 2026, ordinal: 5 },
+      authority: { type: "derived", parent: { year: 2026, ordinal: 1 } },
+      title: "Repeal", summary: "Supersedes the Gate Integrity Act."
+    };
+    const out = renderBook([repeal, ...SEED]);
+    expect(out).toContain("supersedes := [⟨2026, 5⟩]");
+    expect(out).toContain("supersedes := []");
+    expect(out).not.toMatch(/supersedes := (none|some)/);
+  });
+
   it("are dropped for a rule that has been superseded", () => {
     const repeal: BookEntry = {
       year: 2026, ordinal: 99, slug: "repealGateIntegrity", kind: "statute", rule: { type: "free" },
