@@ -21,6 +21,10 @@ npm run vjs -- ask "<key>"
 `ask` is an exact match on the key. `search` is for reading the record and is never the
 answer to a key.
 
+A key is 1-200 visible ASCII characters with no space, `|`, `"` or backslash, for example
+`op:example:cache-location`. `--matter` is a plain name (letters, digits, `.`, `_`, `:`,
+`-`). The court refuses anything else before a bench sits.
+
 ## Before committing
 
 ```bash
@@ -31,11 +35,20 @@ npm run vjs -- gate --staged
 The gate exits 6 on a denial and names the instrument that denied. A denial is fixed by
 changing the commit, or by a lawful enactment, never by skipping the gate.
 
+A fresh clone has no commit hook. `npm run vjs -- doctor` says whether one is installed and
+whether the generated Lean still matches the ledger; `sh gate/install.sh` installs it. CI
+runs the same gate over every push (`gate --range`), so skipping the hook only defers the
+verdict.
+
 ## What the book enforces today
 
 - `.justice/judgments/`, `.justice/INDEX.md` and `law/` change only in a commit that also
   adds a new `record/NNNN.md`.
 - `gate/` does not change except by a superseding enactment.
+
+- The book only grows. A commit that removes or alters an instrument already in
+  `.justice/book.json` is denied under Charter Art. 5. Law changes by enacting a superseding
+  instrument.
 
 This is a summary. `npm run vjs -- book` prints the law in force, and the book wins.
 

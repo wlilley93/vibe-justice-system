@@ -47,7 +47,39 @@ export const citeOf = (e: { year: number; ordinal: number }) =>
 export const isSuperseded = (entries: BookEntry[], e: { year: number; ordinal: number }) =>
   entries.some(x => x.supersedes && x.supersedes.year === e.year && x.supersedes.ordinal === e.ordinal);
 
-const q = (s: string) => JSON.stringify(s);
+/**
+ * A Lean string literal. NOT JSON.stringify: JSON escapes a backspace and a form feed as
+ * `\b` and `\f`, which Lean rejects, so a path holding either could not be judged at all.
+ * Lean reads `\\ \" \n \t \r \xHH`; everything else goes through as itself.
+ */
+export function leanStr(s: string): string {
+  let out = '"';
+  for (const c of s) {
+    const n = c.codePointAt(0)!;
+    if (c === "\\") out += "\\\\";
+    else if (c === '"') out += '\\"';
+    else if (c === "\n") out += "\\n";
+    else if (c === "\t") out += "\\t";
+    else if (c === "\r") out += "\\r";
+    else if (n < 0x20 || n === 0x7f) out += "\\x" + n.toString(16).padStart(2, "0");
+    else out += c;
+  }
+  return out + '"';
+}
+const q = leanStr;
+
+/**
+ * Text that is about to sit inside a Lean comment.
+ *
+ * Titles and summaries are rendered into `/-- … -/` doc comments, and a ruling's title is
+ * built from its question key, which the asker chooses. Unsanitised, a key containing `-/`
+ * closed the comment and the rest of the key was compiled as Lean: measured 2026-12-10, a
+ * key carrying a one-line macro turned every `by decide` in the book into `sorry`, and the
+ * enactment was accepted. Block comments nest, so `/-` is neutralised too, and newlines
+ * are flattened because the example vectors use line comments.
+ */
+export const leanComment = (s: string) =>
+  s.replace(/-\//g, "-\u2215").replace(/\/-/g, "\u2215-").replace(/[\r\n]+/g, " ");
 
 function ruleToLean(r: BookEntry["rule"]): string {
   if (r.type === "free") return ".free";
@@ -81,7 +113,7 @@ export function renderBook(entries: BookEntry[]): string {
   L.push("open Vps");
   L.push("");
   for (const e of [...nonGenesis].reverse()) { // oldest first for readable defs
-    L.push(`/-- ${citeOf(e)} — ${e.title}. ${e.summary} -/`);
+    L.push(`/-- ${citeOf(e)} — ${leanComment(e.title)}. ${leanComment(e.summary)} -/`);
     L.push(`def ${e.slug} : Instrument :=`);
     L.push(`  { cite := ⟨${e.year}, ${e.ordinal}⟩`);
     L.push(`  , kind := .${e.kind}`);
@@ -107,6 +139,14 @@ export function renderBook(entries: BookEntry[]): string {
   for (let i = 0; i < nonGenesis.length; i++)
     term = `(Lawful.enact ${term} (by decide) (by decide))`;
   L.push("  " + term.replace(/^\(|\)$/g, "").trim());
+  L.push("");
+  // The claim "it compiled, so it is lawful" holds only if the proof used no axiom. A
+  // `sorry` compiles with a warning and `lake build` still exits 0, so without this guard a
+  // book whose proof had been hollowed out would be enacted. With it, any axiom at all in
+  // `book_lawful` fails the build.
+  L.push("/-- info: 'Vjs.book_lawful' does not depend on any axioms -/");
+  L.push("#guard_msgs in");
+  L.push("#print axioms book_lawful");
   L.push("");
   L.push("/-- The gate as deployed: the compiled book applied to facts. -/");
   L.push("def gate (f : Facts) : Verdict :=");
@@ -139,7 +179,7 @@ export function renderExamples(entries: BookEntry[]): string {
     if (!e.vectors) throw new Error(`unfalsifiable law refused: ${citeOf(e)} (${e.slug}) has an operative rule but no vectors (Art. 8)`);
     const fmt = (v: Vec) =>
       `{ pathsChanged := [${v.pathsChanged.map(q).join(", ")}], recordsAdded := ${v.recordsAdded} }`;
-    L.push(`-- ${citeOf(e)} (${e.title}): deny vector`);
+    L.push(`-- ${citeOf(e)} (${leanComment(e.title)}): deny vector`);
     L.push(`example : gate ${fmt(e.vectors.deny)}`);
     L.push(`    = .deny [${e.slug}.cite] := by native_decide`);
     L.push("");

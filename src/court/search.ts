@@ -47,7 +47,7 @@ export interface SearchOpts {
 function lawApplied(file: string): string[] {
   const p = justice(file);
   if (!fs.existsSync(p)) return [];
-  const m = fs.readFileSync(p, "utf8").match(/## Law applied\n([\s\S]*?)(?=\n## |$)/);
+  const m = fs.readFileSync(p, "utf8").match(/(?:^|\n)## Law applied\n([\s\S]*?)(?=\n## |$)/);
   if (!m) return [];
   return m[1].split("\n").map(l => l.replace(/^\s*-\s*/, "").trim()).filter(Boolean);
 }

@@ -104,6 +104,10 @@ def theBook : List Instrument :=
 theorem book_lawful : Lawful digest theBook :=
   Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact (Lawful.enact Lawful.genesis (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)) (by decide) (by decide)
 
+/-- info: 'Vjs.book_lawful' does not depend on any axioms -/
+#guard_msgs in
+#print axioms book_lawful
+
 /-- The gate as deployed: the compiled book applied to facts. -/
 def gate (f : Facts) : Verdict :=
   decideVerdict theBook f

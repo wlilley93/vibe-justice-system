@@ -80,7 +80,9 @@ program.command("rule <key>")
   .option("--matter <m>", "what this question arose from", "adhoc")
   .option("--court <c>", "first-instance | appeals-court | supreme-court", "first-instance")
   .action(mutating("rule", async (key: string, o: any) => {
-    const { lookup, fileRuling } = await import("./court/store.js");
+    const { lookup, fileRuling, assertKey, assertCourt, assertMatter } = await import("./court/store.js");
+    // Before anything is looked up or spent: a filing the court would refuse to write.
+    assertKey(key); assertCourt(o.court); assertMatter(o.matter);
     const { firstInstance } = await import("./court/bench.js");
     const { getProvider, loadConfig } = await import("./llm/provider.js");
     const { kernelAllocator } = await import("./kernel/bridge.js");
@@ -117,8 +119,10 @@ program.command("appeal <citation>")
     const { runAppeal } = await import("./appeal.js");
     // Same precondition as `rule`, and dearer to skip: an appeal convenes four benches.
     if (bookExists()) await (await import("./lean/runner.js")).requireKernel("no appeal can be decided");
-    await runAppeal(cit, o.grounds);
-    finish("appeal", { result: { citation: cit } });
+    const out = await runAppeal(cit, o.grounds);
+    if (out.upheld) { say("UPHELD — the original ruling stands."); say(out.reasoning); }
+    else say(`OVERTURNED — ${out.citation} superseded by ${out.supersededBy}`);
+    finish("appeal", { result: out });
   }));
 
 program.command("search <query>")
@@ -167,21 +171,44 @@ program.command("book")
 
 program.command("gate")
   .description("evaluate a change against the book; exit 6 on denial, each denial naming its law")
-  .option("--staged").option("--paths <p>").option("--records <n>")
-  .action(async (o: any) => {
-    const { stagedFacts, evaluateGate } = await import("./kernel/gate.js");
+  .option("--staged", "judge the staged change")
+  .option("--range <base..head>", "judge everything between two commits, e.g. what a push adds")
+  .option("--paths <p>", "judge a comma-separated list of paths").option("--records <n>")
+  .action(async (o: any) => { try {
+    const { stagedFacts, rangeFacts, evaluateGate, ledgerRegression, hasHead } = await import("./kernel/gate.js");
     let facts;
-    if (o.staged) facts = await stagedFacts();
+    // Art. 5 between commits, for the two modes that have a "before": see ledgerRegression.
+    const appendOnly = async (base: string, head: string) => {
+      const why = await ledgerRegression(base, head);
+      if (!why) return;
+      const cite = { citation: "Charter Art. 5", title: "Permanence and supersession",
+        summary: "The book is append-only. Law changes by enacting a superseding instrument, never by editing or removing one." };
+      warn(`DENY (ledger) — ${why}.`);
+      warn(`  ${cite.citation} — ${cite.title}: ${cite.summary}`);
+      finish("gate", { exitCode: 6, result: { allow: false, via: "ledger", cites: [cite] } });
+    };
+    if (o.staged) {
+      facts = await stagedFacts();
+      if (await hasHead()) await appendOnly("HEAD", "");
+    }
+    else if (o.range) {
+      // Two dots exactly: `a...b` means the merge base in git and is not what is judged here.
+      const [base, head, ...rest] = String(o.range).split("..");
+      if (!base || !head || rest.length || head.startsWith("."))
+        die(new Error(`--range wants <base>..<head>, got ${JSON.stringify(o.range)}`));
+      facts = await rangeFacts(base, head);
+      await appendOnly(base, head);
+    }
     else if (o.paths) {
       const paths = String(o.paths).split(",");
       facts = { pathsChanged: paths, recordsAdded: o.records !== undefined ? Number(o.records) : paths.filter(p => p.startsWith("record/")).length };
-    } else die(new Error("--staged or --paths required"));
+    } else die(new Error("--staged, --range or --paths required"));
     const v = await evaluateGate(facts!);
     if (v.allow) { say(`ALLOW (${v.via})`); finish("gate", { result: { allow: true, via: v.via, cites: [] } }); }
     warn(`DENY (${v.via}) — the following instruments forbid this change:`);
     for (const c of v.cites) warn(`  ${c.citation} — ${c.title}: ${c.summary}`);
     finish("gate", { exitCode: 6, result: { allow: false, via: v.via, cites: v.cites } });
-  });
+  } catch (e) { die(e); } });
 
 program.command("doctor").action(async () => {
   const { leanAvailable } = await import("./lean/runner.js");
@@ -189,7 +216,18 @@ program.command("doctor").action(async () => {
   say(`root        : ${root()}`);
   say(`lean        : ${lean ? "available" : "UNAVAILABLE — gate, rule and appeal fail closed"}`);
   say(`kernel dep  : ${R("lean", "lake-manifest.json")}`);
-  finish("doctor", { result: { root: root(), lean } });
+  // Two things nothing else will tell you. A clone has no hook until gate/install.sh is run,
+  // and then every commit goes ungated without a word; and generated Lean that has drifted
+  // from the ledger means a hand edit or an interrupted enactment.
+  const { execa } = await import("execa");
+  const hp = await execa("git", ["rev-parse", "--git-path", "hooks/pre-commit"], { cwd: root(), reject: false });
+  const hookFile = hp.exitCode === 0 ? path.resolve(root(), String(hp.stdout).trim()) : null;
+  const hook = !!hookFile && fs.existsSync(hookFile) && fs.readFileSync(hookFile, "utf8").includes("gate --staged");
+  say(`commit hook : ${hook ? "installed" : "NOT INSTALLED — commits here are not gated (run gate/install.sh)"}`);
+  let drift: string | null = null;
+  if (bookExists()) drift = (await import("./kernel/gate.js")).bookDrift();
+  say(`book        : ${!bookExists() ? "none" : drift ? "OUT OF STEP — " + drift : "generated Lean matches the ledger"}`);
+  finish("doctor", { result: { root: root(), lean, hook, drift } });
 });
 
 program.parseAsync().catch(die);

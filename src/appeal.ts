@@ -6,34 +6,57 @@ import { getProvider, loadConfig } from "./llm/provider.js";
 import { kernelAllocator, enactOverturn } from "./kernel/bridge.js";
 import { justice } from "./paths.js";
 
-export async function runAppeal(citation: string, grounds: string): Promise<void> {
-  const cfg = loadConfig();
-  const provider = await getProvider(cfg);
+export interface AppealOutcome {
+  citation: string;
+  upheld: boolean;
+  /** The citation of the ruling that replaced it, when it was overturned. */
+  supersededBy: string | null;
+  ruling: string;
+  reasoning: string;
+}
+
+/**
+ * Returns what happened and prints nothing. It used to `console.log` its outcome, which
+ * went to stdout ahead of the `--json` envelope and made the envelope unparseable; the
+ * caller now reports through `say`, like every other command.
+ */
+export async function runAppeal(citation: string, grounds: string): Promise<AppealOutcome> {
   const row = readIndex().find(r => r.citation === citation);
   if (!row) throw new Error("citation not found in citator: " + citation);
   const j = readJudgment(row.file);
   if (!j) throw new Error("judgment file unreadable: " + row.file);
+  // Only standing law can be appealed. An overturned ruling used to be appealable again:
+  // the second appeal enacted a second supersession of the same citation and filed a second
+  // replacement, leaving two standing rulings on one question key.
+  if (!j.status.startsWith("standing")) {
+    const by = j.status.replace(/^overturned:/, "");
+    throw Object.assign(new Error(
+      `${citation} is not standing (${j.status}). Appeal the ruling that replaced it` +
+      (by !== j.status ? `: ${by}` : "") + "."
+    ), { code: 1 });
+  }
+
+  const cfg = loadConfig();
+  const provider = await getProvider(cfg);
   const out = await appeal(provider, cfg, j.caseId || "appeal", {
     citation, question: j.question ?? "", ruling: j.ruling ?? ""
   }, grounds);
-  if (out.upheld) { console.log("UPHELD — the original ruling stands.\n" + out.reasoning); return; }
+  if (out.upheld)
+    return { citation, upheld: true, supersededBy: null, ruling: j.ruling ?? "", reasoning: out.reasoning };
+
+  const payload = {
+    question: j.question ?? "", facts: j.facts ?? "", ruling: out.ruling, reasoning: out.reasoning,
+    lawApplied: ["appeal of " + citation]
+  };
   let newCitation: string;
-  if (fs.existsSync(justice("book.json"))) newCitation = await enactOverturn(citation, j.questionKey);
-  else {
-    const alloc = await kernelAllocator();
-    newCitation = (await fileRuling(alloc, "appeals-court", j.questionKey, j.caseId, {
-      question: j.question ?? "", facts: j.facts ?? "", ruling: out.ruling, reasoning: out.reasoning,
-      lawApplied: ["appeal of " + citation]
-    })).citation;
-  }
   if (fs.existsSync(justice("book.json"))) {
-    // payload judgment for the superseding ruling
-    const alloc = { async allocate() { return newCitation; } };
-    await fileRuling(alloc as any, "appeals-court", j.questionKey, j.caseId, {
-      question: j.question ?? "", facts: j.facts ?? "", ruling: out.ruling, reasoning: out.reasoning,
-      lawApplied: ["appeal of " + citation]
-    });
+    // The supersession is enacted first; the payload judgment then takes the citation the
+    // kernel accepted.
+    newCitation = await enactOverturn(citation, j.questionKey);
+    await fileRuling({ async allocate() { return newCitation; } }, "appeals-court", j.questionKey, j.caseId, payload);
+  } else {
+    newCitation = (await fileRuling(await kernelAllocator(), "appeals-court", j.questionKey, j.caseId, payload)).citation;
   }
   markOverturned(citation, newCitation);
-  console.log(`OVERTURNED — ${citation} superseded by ${newCitation}`);
+  return { citation, upheld: false, supersededBy: newCitation, ruling: out.ruling, reasoning: out.reasoning };
 }

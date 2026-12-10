@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          # Full history: the gate step below compares this change with the commit before it.
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -20,12 +23,33 @@ jobs:
       - run: npm ci
       - name: Build the TypeScript court
         run: npm run build
-      - name: Run the court tests
-        run: npm test
+      # Lean before the tests. test/kernel.test.ts and the build-budget test need the
+      # toolchain and skip without it, so with the old order they never ran here at all.
       - name: Build the Lean statute book
         uses: leanprover/lean-action@v1
         with:
           lake-package-directory: lean
+      - name: Run the court tests
+        run: npm test
       - name: Replay the Lean proof terms
         working-directory: lean
         run: lake env leanchecker Vjs
+      # The commit hook is local and optional: a fresh clone has none until gate/install.sh
+      # is run, and --no-verify skips it. Until this step existed nothing here judged the
+      # change itself, so a commit that skipped the hook was never gated anywhere. This runs
+      # the same gate over everything the push or pull request adds, and holds the ledger to
+      # append-only against the commit before it. It is still only as trustworthy as the
+      # review of changes to this file, src/kernel/ and gate/.
+      - name: Gate the change
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          base="${PR_BASE:-$BEFORE}"
+          # A new branch has no "before", and a force-push can leave one that is not here.
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git merge-base "origin/${DEFAULT_BRANCH}" HEAD)"
+          fi
+          echo "judging ${base}..HEAD"
+          npx tsx src/cli.ts gate --range "${base}..HEAD"

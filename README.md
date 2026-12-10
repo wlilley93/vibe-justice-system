@@ -77,6 +77,11 @@ Proved upstream by VPS, over every lawful book:
 - the soundness of the precedent table; and
 - denial-naming: a denial carries the instrument that caused it.
 
+Checked by this repository rather than proved upstream: the book is append-only between
+commits (the kernel's `Lawful` describes one book, not its history), the generated Lean is
+exactly what the ledger renders, and the proof that the book is lawful uses no axiom, so a
+`sorry` cannot stand in for it. The gate refuses to judge when any of these fails.
+
 Trusted, not proved: the content of a model's ruling, the facts supplied to the bench, the
 small TypeScript shell that extracts facts and writes payloads, the compiler, the checker,
 git and the human sign-off. The court keeps those boundaries visible. It does not turn
@@ -110,6 +115,8 @@ For a prepared jurisdiction, the useful surfaces are:
     node dist/cli.js search "egress"
     node dist/cli.js docket
     node dist/cli.js gate --staged
+    node dist/cli.js gate --range main..HEAD
+    node dist/cli.js doctor
 
 The gate fails closed when Lean is unavailable; it never silently substitutes a second
 implementation for the proof kernel. Enactment does the same: without the kernel, the rule

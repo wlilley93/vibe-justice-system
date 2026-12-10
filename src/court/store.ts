@@ -20,6 +20,50 @@ export interface Ruling {
 // the index agree, which would have caught this the moment it happened.
 const INDEX = () => justice("INDEX.md");
 
+// ---------------------------------------------------------------- what may be filed
+//
+// A filing's key, court and matter are written into a markdown table row, a frontmatter
+// block, a file path and (through the ruling's title) a Lean doc comment. Each of those has
+// its own syntax, and before 2026-12-10 none of the three was checked:
+//
+//   key `a|b`            -> the citator row gained a column, lookup never matched it again,
+//                           and the question it settled was open to be decided twice;
+//   court `../../x`      -> the judgment was written outside judgments/;
+//   matter `m\nstatus: overturned` -> the forged line was read as the ruling's status.
+//
+// All three are refused at the one writer, and `rule` checks them before a bench sits.
+
+export const COURTS = ["first-instance", "appeals-court", "supreme-court"] as const;
+export type Court = typeof COURTS[number];
+
+const refuse = (msg: string): never => { throw Object.assign(new Error(msg), { code: 1 }); };
+
+/** A question key: 1-200 visible ASCII characters, none of them `|`, `"` or a backslash. */
+export function assertKey(key: string): void {
+  if (!/^[\x21-\x7e]{1,200}$/.test(key) || /[|"\\]/.test(key))
+    refuse(`not a question key: ${JSON.stringify(key)}\n` +
+      '  A key is 1-200 visible ASCII characters with no space, `|`, `"` or backslash,\n' +
+      "  e.g. op:example:cache-location");
+}
+export function assertCourt(court: string): void {
+  if (!(COURTS as readonly string[]).includes(court))
+    refuse(`not a court: ${JSON.stringify(court)} (one of ${COURTS.join(", ")})`);
+}
+/** A matter names a directory under .court/opinions, so it is held to a path-safe shape. */
+export function assertMatter(matter: string): void {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(matter) || matter.includes(".."))
+    refuse(`not a matter name: ${JSON.stringify(matter)}\n` +
+      "  Letters, digits, `.`, `_`, `:` and `-`, starting with a letter or digit.");
+}
+
+// A judgment's sections are found by their `## ` headings, so a line of free text that
+// begins `## ` is a heading as far as the reader is concerned. A question containing
+// "## Ruling" followed by text of the asker's choosing was read back as the ruling
+// (measured 2026-12-10), and a model that formats its reasoning with headings truncates
+// itself the same way. Such lines are escaped on the way in and restored on the way out.
+const escapeHeadings = (s: string) => s.replace(/^(\\*)## /gm, "\\$1## ");
+const restoreHeadings = (s: string) => s.replace(/^\\(\\*)## /gm, "$1## ");
+
 export function readIndex(): Ruling[] {
   if (!fs.existsSync(INDEX())) return [];
   const rows: Ruling[] = [];
@@ -50,12 +94,14 @@ export function readJudgment(file: string): Ruling | null {
   const fm = src.match(/^---\n([\s\S]*?)\n---/);
   if (!fm) return null;
   const get = (k: string) => fm[1].match(new RegExp(`^${k}:\\s*"?([^"\\n]+)"?`, "m"))?.[1]?.trim() ?? "";
-  const section = (h: string) => src.match(new RegExp(`## ${h}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1]?.trim() ?? "";
+  // Anchored to the start of a line. Unanchored, `## Ruling` also matched inside an escaped
+  // `\## Ruling`, which is the one place the escaping exists to protect.
+  const section = (h: string) => src.match(new RegExp(`(?:^|\\n)## ${h}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1]?.trim() ?? "";
   return {
     citation: get("citation"), court: get("court"), questionKey: get("questionKey"),
     caseId: get("caseId"), date: get("date"), status: get("status"), file,
-    question: section("Question"), facts: section("Facts"), ruling: section("Ruling"),
-    reasoning: section("Reasoning")
+    question: restoreHeadings(section("Question")), facts: restoreHeadings(section("Facts")),
+    ruling: restoreHeadings(section("Ruling")), reasoning: restoreHeadings(section("Reasoning"))
   };
 }
 
@@ -83,9 +129,12 @@ export function interimAllocator(courtCode: string): Allocator {
 }
 
 export async function fileRuling(
-  alloc: Allocator, court: "first-instance" | "appeals-court" | "supreme-court",
+  alloc: Allocator, court: Court,
   questionKey: string, caseId: string, input: FileRulingInput
 ): Promise<Ruling> {
+  // Checked here as well as in the CLI: this is the only writer, and it must not depend on
+  // every caller remembering to ask first.
+  assertKey(questionKey); assertCourt(court); assertMatter(caseId);
   const citation = await alloc.allocate(court, questionKey, caseId);
   const nnn = citation.match(/(\d+)$/)![1].padStart(3, "0");
   const slug = questionKey.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 48);
@@ -100,19 +149,19 @@ date: ${date}
 status: standing
 ---
 ## Question
-${input.question}
+${escapeHeadings(input.question)}
 
 ## Facts
-${input.facts}
+${escapeHeadings(input.facts)}
 
 ## Ruling
-${input.ruling}
+${escapeHeadings(input.ruling)}
 
 ## Reasoning
-${input.reasoning}
+${escapeHeadings(input.reasoning)}
 
 ## Law applied
-${input.lawApplied.map(l => "- " + l).join("\n")}
+${input.lawApplied.map(l => "- " + l.replace(/\s*[\r\n]+\s*/g, " ")).join("\n")}
 `;
   fs.mkdirSync(path.dirname(justice(rel)), { recursive: true });
   fs.writeFileSync(justice(rel), body);

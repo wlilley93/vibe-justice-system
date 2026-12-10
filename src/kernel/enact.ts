@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
-import { readBook, writeBook, renderBook, renderExamples, citeOf, type BookEntry, LEDGER } from "./book.js";
+import { readBook, writeBook, renderBook, renderExamples, citeOf, type BookEntry } from "./book.js";
 import { requireKernel } from "../lean/runner.js";
 import { loadConfig } from "../llm/provider.js";
 import { leanDir, leanFile, recordDir, lawDir } from "../paths.js";
@@ -34,22 +34,26 @@ export async function enact(entry: BookEntry): Promise<EnactResult> {
   if (entry.rule.type !== "free" && !entry.vectors)
     throw new Error(`unfalsifiable law refused: ${citeOf(entry)} needs deny+allow vectors (Art. 8)`);
 
-  const snapshot = fs.readFileSync(LEDGER(), "utf8");
   const bookPrev = fs.existsSync(BOOK_LEAN()) ? fs.readFileSync(BOOK_LEAN(), "utf8") : null;
   const exPrev = fs.existsSync(EXAMPLES_LEAN()) ? fs.readFileSync(EXAMPLES_LEAN(), "utf8") : null;
 
+  // The ledger is written LAST. It is the source every other file is rendered from, so it
+  // must never name an instrument the kernel has not accepted. Writing it first meant a
+  // process killed during the build left an unchecked entry in the book of record; now the
+  // worst a crash leaves is generated Lean ahead of the ledger, which `doctor` reports and
+  // the next enactment overwrites.
   const after = [entry, ...before];
-  writeBook(after);
   fs.writeFileSync(BOOK_LEAN(), renderBook(after));
   fs.writeFileSync(EXAMPLES_LEAN(), renderExamples(after));
 
-  const r = await execa("lake", ["build", "Vjs"], { cwd: leanDir(), timeout: 120000, reject: false });
+  const r = await execa("lake", ["build", "Vjs"],
+    { cwd: leanDir(), timeout: loadConfig().leanTimeoutMs ?? 120000, reject: false });
   if (r.exitCode === 0) {
+    writeBook(after);
     writeSideEffects(entry);
     return { ok: true, citation: citeOf(entry) };
   }
   // rollback: the enactment never happened
-  fs.writeFileSync(LEDGER(), snapshot);
   if (bookPrev !== null) fs.writeFileSync(BOOK_LEAN(), bookPrev); else fs.rmSync(BOOK_LEAN(), { force: true });
   if (exPrev !== null) fs.writeFileSync(EXAMPLES_LEAN(), exPrev); else fs.rmSync(EXAMPLES_LEAN(), { force: true });
   return { ok: false, citation: citeOf(entry), diagnostics: (r.stdout + "\n" + r.stderr).slice(-4000) };
