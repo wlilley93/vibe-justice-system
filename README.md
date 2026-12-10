@@ -68,17 +68,13 @@ the kernel and the old ruling is marked superseded.
 
 ## What is proved, and what is not
 
-Proved upstream by VPS, over every lawful book (one book at a time):
+Proved upstream by VPS, over every lawful book:
 
-- a lawful book is the genesis book plus authorised, fresh enactments: the type has no
-  delete or void constructor;
-- every instrument carries the genesis digest or derives its force from a strictly
-  higher-ranked instrument in the same book;
+- append-only legitimacy and authority chains;
 - fresh, unique citations;
 - rank-guarded supersession;
 - entrenchment immunity and force;
-- `res_judicata`: if a precedent table is sound, answering from it never changes an
-  outcome; and
+- `res_judicata`: a sound precedent table never changes an outcome; and
 - denial-naming: a denial carries the instrument that caused it.
 
 Trusted, not proved: the content of a model's ruling, the facts supplied to the bench, the
@@ -86,20 +82,8 @@ small TypeScript shell that extracts facts and writes payloads, the compiler, th
 git and the model providers. The court keeps those boundaries visible. It does not turn
 model confidence into proof.
 
-Also trusted, and checked in TypeScript rather than proved:
-
-- that the book at one commit extends the book at the previous commit (the proof sees one
-  book, so the gate and the CI change gate deny a ledger that lost or altered an
-  instrument, under Charter Art. 5);
-- that the generated Lean is what `.justice/book.json` renders (the gate compares them and
-  refuses to judge on a difference);
-- that the court's own precedent table is sound, which `res_judicata` assumes; and
-- that only the genesis charter holds sovereign authority. The genesis digest is public, so
-  the proof cannot tell a self-declared sovereign instrument from the real one; the
-  renderer refuses any other.
-
-Example vectors are checked by compilation, and `book_lawful` is guarded so that any
-axiom, `sorry` included, fails the build.
+Checked in TypeScript, not proved: that each commit's book extends the last, that the
+generated Lean is what the ledger renders, and that only the genesis charter is sovereign.
 
 ## Quickstart
 
