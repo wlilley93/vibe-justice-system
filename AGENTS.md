@@ -32,6 +32,8 @@ Lean is not what `.justice/book.json` renders, or when the working ledger differ
 staged one: stage the ledger and `lean/Vjs/` together, or restore them from git. A change
 whose ledger does not extend its base is denied under Charter Art. 5 (exit 6). The ledger,
 `lean/Vjs/Book.lean` and `lean/Vjs/Examples.lean` are written by enactment, never by hand.
+`law enact` refuses operative, entrenched or superseding law on the first call and prints a digest;
+repeat it with `--confirm <digest>` to enact. That is a confirmation, not an authorization.
 
 Known-family refinements use `procedures refine`; candidate changes cannot remove
 mandatory requirements or change reference labels. Qualification and activation are
