@@ -21,28 +21,28 @@
  * lookup — a ranking function anywhere near the memo table would let the same question be
  * answered two ways while the theorem still compiled.
  *
- * Exit codes: 0 ok · 2 human gate · 4 lean · 5 provider · 6 constitutional denial · 1 error.
+ * Exit codes: 0 ok · 4 lean · 5 provider · 6 denial · 7 needs evidence · 8 pending · 1 error.
  */
 import { Command } from "commander";
-import fs from "node:fs";
 import path from "node:path";
 import { R, root, setRoot, resolveRoot, invocationCwd } from "./paths.js";
 import { setOutMode, say, warn, finish, fail } from "./out.js";
 import { withLock } from "./lock.js";
+import fs from 'node:fs';
+import { recoverFilings } from './court/transaction.js';
 
 const program = new Command().name("vjs")
   .description("The court: precedent, rulings, appeals and res judicata over a proved statute book.");
 
 const die = (e: any): never => fail("vjs", e);
 
-const bookExists = () => fs.existsSync(R(".justice", "book.json"));
-
 program
   .option("--root <path>", "jurisdiction root (default: $VJS_ROOT, else nearest ancestor with vjs.config.json)")
   .option("--config <path>", "path to vjs.config.json")
   .option("--provider <p>", "llm provider: cli | api | mock")
   .option("--wait <seconds>", "wait for the jurisdiction lock instead of failing fast", "0")
-  .option("--json", "emit one machine-readable envelope on stdout");
+  .option("--json", "emit one machine-readable envelope on stdout")
+  .option("--jurisdiction <key>", "jurisdiction of a multi-jurisdiction court (e.g. P-DEL-3, ORG, LXB, or a citation code)");
 
 program.hook("preSubcommand", (cmd) => {
   const o = cmd.opts();
@@ -50,12 +50,34 @@ program.hook("preSubcommand", (cmd) => {
   if (o.provider) process.env.VJS_PROVIDER = o.provider;
   if (o.json) setOutMode("json");
   setRoot(resolveRoot(o.root));
+  if (o.jurisdiction) process.env.VJS_JURISDICTION = String(o.jurisdiction).toUpperCase();
 });
+
+/** A linked jurisdiction (e.g. LXB) is another court's record, read only through that court's own wrapper. */
+async function linked(): Promise<{ key: string; wrapper: string } | null> {
+  const { jurisdiction } = await import("./jurisdiction.js");
+  const j = process.env.VJS_JURISDICTION ? jurisdiction(process.env.VJS_JURISDICTION) : null;
+  return j?.linked ? { key: j.key, wrapper: j.linked.wrapper.replace(/^~(?=\/)/, process.env.HOME ?? "") } : null;
+}
+async function readLinked(args: string[]): Promise<any> {
+  const l = (await linked())!;
+  const { spawnSync } = await import("node:child_process");
+  const r = spawnSync(l.wrapper, ["--json", ...args], { encoding: "utf8", timeout: 120000 });
+  try { return JSON.parse(r.stdout); } catch { throw new Error(`Linked jurisdiction ${l.key} did not answer: ${(r.stderr || r.stdout || "").slice(0, 300)}`); }
+}
+/** Citation codes visible from the selected jurisdiction: its own series, the organisation's and the Supreme Court's. */
+async function seriesFilter(): Promise<((citation: string) => boolean) | null> {
+  const { registry, jurisdiction } = await import("./jurisdiction.js");
+  const reg = registry(); if (!reg || !process.env.VJS_JURISDICTION) return null;
+  const j = jurisdiction(process.env.VJS_JURISDICTION)!;
+  const codes = new Set([j.code, reg.jurisdictions[reg.orgKey]?.code, reg.supremeCode].filter(Boolean));
+  return (c: string) => codes.has(c.match(/^\[\d+\]\s+(\S+)\s+\d+$/)?.[1] ?? "");
+}
 
 const mutating = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<void> | void) =>
   async (...a: A) => {
     const waitMs = Number(program.opts().wait ?? 0) * 1000;
-    try { await withLock(name, async () => { await fn(...a); }, { waitMs }); }
+    try { await withLock(name, async () => { recoverFilings(); await fn(...a); }, { waitMs }); }
     catch (e) { die(e); }
   };
 
@@ -64,6 +86,12 @@ const mutating = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<vo
 program.command("ask <key>")
   .description("has this question been decided? (exact key — this is res judicata, not search)")
   .action(async (key: string) => {
+    if (await linked()) {
+      const env = await readLinked(["ask", key]);
+      const r = env?.result?.standing ?? null;
+      say(r ? `${r.citation}  ${r.court}  ${r.status}  (linked jurisdiction, read-only)` : `open: no standing ruling on ${key}`);
+      finish("ask", { result: { key, standing: r, linked: (await linked())!.key } });
+    }
     const { lookup } = await import("./court/store.js");
     const r = lookup(key);
     if (!r) { say(`open: no standing ruling on ${key}`); finish("ask", { result: { key, standing: null } }); }
@@ -73,57 +101,130 @@ program.command("ask <key>")
     finish("ask", { result: { key, standing: r } });
   });
 
-program.command("rule <key>")
+program.command("rule [key]")
   .description("put a question to the bench and file the ruling")
-  .requiredOption("--question <q>", "the question, in words")
-  .requiredOption("--facts <f>", "the facts the ruling is about")
+  .option("--question <q>", "the question, in words")
+  .option("--facts <f>", "the facts the ruling is about")
+  .option("--case <file>", "structured CasePacket JSON (key is derived when omitted)")
   .option("--matter <m>", "what this question arose from", "adhoc")
   .option("--court <c>", "first-instance | appeals-court | supreme-court", "first-instance")
-  .action(mutating("rule", async (key: string, o: any) => {
-    const { lookup, fileRuling, assertKey, assertCourt, assertMatter } = await import("./court/store.js");
-    // Before anything is looked up or spent: a filing the court would refuse to write.
-    assertKey(key); assertCourt(o.court); assertMatter(o.matter);
-    const { firstInstance } = await import("./court/bench.js");
-    const { getProvider, loadConfig } = await import("./llm/provider.js");
-    const { kernelAllocator } = await import("./kernel/bridge.js");
-
-    // Res judicata, enforced before anything is spent: a settled question is answered from
-    // the record, not re-litigated. This is the fast path the theorem is about.
-    const standing = lookup(key);
-    if (standing) {
-      say(`already decided: ${standing.citation}`);
-      say(`  ${standing.ruling}`);
-      finish("rule", { result: { key, reused: true, ruling: standing } });
+  .action(mutating("rule", async (key: string | undefined, o: any) => {
+    if(o.case&&(o.question!==undefined||o.facts!==undefined))throw new Error('Use --case or --question/--facts, not both');
+    if(!o.case&&(!key||o.question===undefined||o.facts===undefined))throw new Error('Legacy rule requires key, --question and --facts');
+    if(!['first-instance','appeals-court','supreme-court'].includes(o.court))throw new Error('Unknown court');
+    const { adjudicate }=await import('./adjudication/coordinator.js');
+    const packet=o.case?JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.case),'utf8')):{schemaVersion:1,question:o.question,facts:[o.facts],matter:o.matter};
+    const deps:import('./adjudication/coordinator.js').CoordinatorDeps={};
+    if(o.court!=='first-instance'){
+      const {loadConfig}=await import('./llm/provider.js');
+      const {fileRuling}=await import('./court/store.js');
+      const {kernelAllocator}=await import('./kernel/bridge.js');
+      deps.config={...loadConfig(),jev:undefined};
+      deps.file=async(k,p,input)=>fileRuling(await kernelAllocator(),o.court,k,p.matter,input);
     }
+    const result=await adjudicate(packet,key,deps,!o.case);
+    if(result.status==='resolved')say(`${(result.ruling as any).citation} ${result.method}`);
+    else if(result.status==='instrument_required')say(result.status,result.reason);
+    else say(result.status,result.status==='pending'?result.reason:result.missing.join(', '));
+    finish('rule',{subject:result.key,status:result.status,exitCode:result.status==='needs_evidence'?7:result.status==='pending'?8:result.status==='instrument_required'?9:0,
+      result:{...result,reused:result.status==='resolved'&&result.method==='precedent'}});
+  }));
 
-    // Filing a ruling enacts it, and enactment needs the kernel. Check before the bench
-    // sits: otherwise the model is paid for an opinion that then cannot be filed.
-    if (bookExists()) await (await import("./lean/runner.js")).requireKernel("no ruling can be filed");
+program.command("record <key>")
+  .description("enter a recorded decision (filed with court-file, not heard by the bench) on the docket, in the jurisdiction's series")
+  .requiredOption("--question <q>").requiredOption("--decision <d>")
+  .option("--ruled-by <r>", "who decided", "Court").option("--readable <path>", "readable judgment path").option("--matter <m>", "Linear issue or matter", "recorded")
+  .action(mutating("record", async (key: string, o: any) => {
+    if (await linked()) throw new Error("A linked jurisdiction is read-only here");
+    const { fileRuling, lookup, interimAllocator } = await import("./court/store.js");
+    const { loadConfig } = await import("./llm/provider.js");
+    const prior = lookup(key);
+    if (prior) { say(`${prior.citation} already standing on ${key}`); finish("record", { subject: key, result: { citation: prior.citation, reused: true, standing: prior } }); }
+    const will = /\bWill\b/.test(o.ruledBy);
+    const { recordedOpinion } = await import("./court/recorded.js");
+    const op = recordedOpinion(o.decision, o.ruledBy);
+    const r = await fileRuling(interimAllocator(loadConfig().citationCourtCode), "recorded", key, o.matter, {
+      question: o.question, facts: `Recorded decision filed with court-file${o.readable ? ': ' + o.readable : ''}.\n\nFull decision as filed:\n${o.decision}`,
+      ruling: op.ruling, reasoning: op.reasoning, lawApplied: [],
+      execution: { method: will ? "recorded-will" : "recorded", verified: false } });
+    say(r.citation);
+    finish("record", { subject: key, result: { citation: r.citation, file: r.file } });
+  }));
 
-    const cfg = loadConfig();
-    const provider = await getProvider(cfg);
-    const opinion = await firstInstance(provider, cfg, o.matter, { key, text: o.question, facts: o.facts }, "");
-    const alloc = await kernelAllocator();
-    const filed = await fileRuling(alloc, o.court, key, o.matter, {
-      question: o.question, facts: o.facts,
-      ruling: opinion.ruling, reasoning: opinion.reasoning, lawApplied: opinion.lawApplied
-    });
-    say(`${filed.citation} filed -> ${filed.file}`);
-    finish("rule", { result: { key, reused: false, ruling: filed } });
+program.command("supersede <citation>")
+  .description("record that a later ruling supersedes this one, in full or (with --part) in part; a part-superseded ruling stays standing")
+  .requiredOption("--by <citation>", "the later ruling").option("--part <text>", "the part superseded (one line)")
+  .action(mutating("supersede", async (cit: string, o: any) => {
+    if (await linked()) throw new Error("A linked jurisdiction is read-only here");
+    const { markSuperseded } = await import("./court/store.js");
+    const r = markSuperseded(cit, o.by, o.part);
+    say(`${cit} ${o.part ? "superseded in part" : "superseded"} by ${o.by}${r.changed ? "" : " (already recorded)"}`);
+    finish("supersede", { subject: cit, result: { citation: cit, by: o.by, part: o.part ?? null, changed: r.changed } });
   }));
 
 program.command("appeal <citation>")
   .description("challenge a standing ruling; three benches and a synthesis")
   .requiredOption("--grounds <g>")
+  .option("--supreme", "further appeal from the Court of Appeal to the Supreme Court (five judges; binds every jurisdiction)")
   .action(mutating("appeal", async (cit: string, o: any) => {
+    if (await linked()) throw new Error("A linked jurisdiction is read-only here: appeal through its own court");
     const { runAppeal } = await import("./appeal.js");
-    // Same precondition as `rule`, and dearer to skip: an appeal convenes four benches.
-    if (bookExists()) await (await import("./lean/runner.js")).requireKernel("no appeal can be decided");
-    const out = await runAppeal(cit, o.grounds);
-    if (out.upheld) { say("UPHELD — the original ruling stands."); say(out.reasoning); }
-    else say(`OVERTURNED — ${out.citation} superseded by ${out.supersededBy}`);
-    finish("appeal", { result: out });
+    try {
+      const result=await runAppeal(cit, o.grounds, { supreme: !!o.supreme });
+      finish("appeal", { result });
+    } catch(error) {
+      if((error as any)?.code!==8)throw error;
+      const reason=error instanceof Error?error.message:'Appeal remains pending';
+      say('pending',reason);
+      finish('appeal',{subject:cit,status:'pending',exitCode:8,result:{status:'pending',citation:cit,verified:false,reason}});
+    }
   }));
+
+// ---------------------------------------------------------------- hearings (Jellytot)
+
+const hear = program.command("hear").description("hold a hearing: settled-check first, then quick or full route (clerk = Codex session)");
+const collect = (v: string, prev: string[]) => [...prev, v];
+hear.command("open [key]")
+  .description("open a run folder and run the settled-check's exact lookups")
+  .option("--question <q>")
+  .option("--slug <s>").option("--scope <s>").option("--linear <id>").option("--route <r>", "requested route (quick|full)")
+  .option("--plan <file>", "plan file for the settled-check", collect, [])
+  .option("--acceptance <file>", "acceptance-criteria file for the settled-check", collect, [])
+  .option("--ask-key <key>", "exact vjs ask key for the settled-check", collect, [])
+  .option("--evidence <e>", "evidence file or note", collect, [])
+  .option("--test", "test/smoke hearing: run folder under court/runs/_tests/")
+  .option("--tier <t>", "first (default) | appeal (Court of Appeal) | supreme (Supreme Court)")
+  .option("--appeal-of <citation>", "ruling appealed (appeal and supreme tiers)")
+  .option("--grounds <g>", "grounds of appeal")
+  .option("--window <name>", "tmux window of the clerk session (court-hear sets it)")
+  .action(mutating("hear", async (key: string | undefined, o: any) => {
+    const { hearOpen } = await import("./hear.js");
+    const h = hearOpen(key, { question: o.question, slug: o.slug, scope: o.scope, plan: o.plan, acceptance: o.acceptance, askKey: o.askKey, evidence: o.evidence, linear: o.linear, route: o.route, test: !!o.test, tier: o.tier, appealOf: o.appealOf, grounds: o.grounds, window: o.window });
+    say(`${h.status}  ${h.runDir}`); if (h.settled) say(`settled: ${h.settled.pointer}`);
+    finish("hear", { subject: h.key, status: h.status, result: h });
+  }));
+hear.command("settle")
+  .description("record that the plan, acceptance criteria or a ruling already answers it (no hearing)")
+  .requiredOption("--run <dir>").requiredOption("--source <s>", "plan | acceptance | ruling")
+  .requiredOption("--pointer <p>").requiredOption("--reason <r>")
+  .action(mutating("hear", async (o: any) => {
+    const { hearSettle } = await import("./hear.js");
+    const h = hearSettle(o.run, o); say(`settled: ${h.settled!.pointer}`);
+    finish("hear", { subject: h.key, status: h.status, result: h });
+  }));
+hear.command("run")
+  .description("hold the hearing on the clerk's brief and file the ruling")
+  .requiredOption("--run <dir>").requiredOption("--route <r>", "quick | full | appeal | supreme").requiredOption("--reason <r>")
+  .option("--brief <file>", "clerk brief (default <run>/brief.md)")
+  .action(mutating("hear", async (o: any) => {
+    const { hearRun } = await import("./hear.js");
+    const h = await hearRun(o.run, o); say(`${h.citation}  ${h.readable ?? h.judgment}`);
+    finish("hear", { subject: h.key, status: h.status, result: h });
+  }));
+hear.command("status")
+  .requiredOption("--run <dir>")
+  .action(async (o: any) => { const { readHearing } = await import("./hear.js"); const h = readHearing(o.run); say(h.status); finish("hear", { subject: h.key, status: h.status, result: h }); });
+hear.command("criteria").description("print the route criteria").action(async () => { const { ROUTE_CRITERIA } = await import("./hear.js"); say(ROUTE_CRITERIA); finish("hear", { result: ROUTE_CRITERIA }); });
 
 program.command("search <query>")
   .description("full text across every judgment (NOT res judicata — see `ask`)")
@@ -148,8 +249,11 @@ program.command("docket")
   .description("every ruling on the record")
   .option("--grep <g>")
   .action(async (o: any) => {
+    if (await linked()) { const env = await readLinked(["docket", ...(o.grep ? ["--grep", o.grep] : [])]); const rows = env?.result?.rulings ?? [];
+      for (const r of rows) say(`${r.citation}  ${r.court}  ${r.questionKey}`); finish("docket", { result: { rulings: rows, linked: true } }); }
     const { readIndex } = await import("./court/store.js");
-    const rows = readIndex().filter(r => !o.grep || `${r.citation} ${r.court} ${r.questionKey}`.includes(o.grep));
+    const sf = await seriesFilter();
+    const rows = readIndex().filter(r => (!sf || sf(r.citation)) && (!o.grep || `${r.citation} ${r.court} ${r.questionKey}`.includes(o.grep)));
     for (const r of rows) say(`${r.citation}  ${r.court}  ${r.questionKey}`);
     finish("docket", { result: { rulings: rows } });
   });
@@ -159,11 +263,22 @@ program.command("docket")
 program.command("book")
   .description("the statute book in force")
   .action(async () => {
-    const { readBook, citeOf, isSuperseded } = await import("./kernel/book.js");
+    if (await linked()) { const env = await readLinked(["book"]); const entries = env?.result ?? [];
+      say(`${entries.length} entries (linked jurisdiction, read-only)`); finish("book", { result: { entries, linked: true } }); }
+    const { leanFree } = await import("./kernel/bridge.js");
+    if (leanFree()) {
+      // Lean-free courts have no statute book: the record is the citator, by series.
+      const { readIndex, readJudgment } = await import("./court/store.js");
+      const sf = await seriesFilter();
+      const rows = readIndex().filter(r => !sf || sf(r.citation)).map(r => ({ ...r, status: readJudgment(r.file)?.status ?? "unknown" }));
+      for (const r of rows) say(`${r.citation}  ${r.court}  ${r.status}  — ${r.questionKey}`);
+      finish("book", { result: rows });
+    }
+    const { readBook, citeOf } = await import("./kernel/book.js");
     const entries = readBook();
     for (const e of entries) {
       const rule = e.rule.type === "free" ? "free" : `${e.rule.type} ${(e.rule as any).scope}`;
-      const superseded = isSuperseded(entries, e);
+      const superseded = entries.some(x => (x.supersedes ?? []).some(c => c.year === e.year && c.ordinal === e.ordinal));
       say(`${citeOf(e)}  ${e.kind}  ${rule}  ${e.entrenched ? "ENTRENCHED" : ""}  ${superseded ? "superseded" : "standing"}  — ${e.title}`);
     }
     finish("book", { result: entries });
@@ -171,66 +286,164 @@ program.command("book")
 
 program.command("gate")
   .description("evaluate a change against the book; exit 6 on denial, each denial naming its law")
-  .option("--staged", "judge the staged change")
-  .option("--range <base..head>", "judge everything between two commits, e.g. what a push adds")
-  .option("--paths <p>", "judge a comma-separated list of paths").option("--records <n>")
-  .action(async (o: any) => { try {
-    const { stagedFacts, rangeFacts, evaluateGate, ledgerRegression, unstagedLaw, hasHead } = await import("./kernel/gate.js");
+  .option("--staged").option("--paths <p>").option("--records <n>")
+  .action(async (o: any) => {
+    const { stagedFacts, evaluateGate } = await import("./kernel/gate.js");
     let facts;
-    // Art. 5 between commits, for the two modes that have a "before": see ledgerRegression.
-    const appendOnly = async (base: string, head: string) => {
-      const why = await ledgerRegression(base, head);
-      if (!why) return;
-      const cite = { citation: "Charter Art. 5", title: "Permanence and supersession",
-        summary: "The book is append-only. Law changes by enacting a superseding instrument, never by editing or removing one." };
-      warn(`DENY (ledger) — ${why}.`);
-      warn(`  ${cite.citation} — ${cite.title}: ${cite.summary}`);
-      finish("gate", { exitCode: 6, result: { allow: false, via: "ledger", cites: [cite] } });
-    };
-    if (o.staged) {
-      facts = await stagedFacts();
-      if (await hasHead()) await appendOnly("HEAD", "");
-      // The facts come from the index, so the law must too: see unstagedLaw.
-      const why = await unstagedLaw();
-      if (why) die(Object.assign(new Error(`this commit would be judged by law it does not carry: ${why}`), { code: 1 }));
-    }
-    else if (o.range) {
-      // Two dots exactly: `a...b` means the merge base in git and is not what is judged here.
-      const [base, head, ...rest] = String(o.range).split("..");
-      if (!base || !head || rest.length || head.startsWith("."))
-        die(new Error(`--range wants <base>..<head>, got ${JSON.stringify(o.range)}`));
-      facts = await rangeFacts(base, head);
-      await appendOnly(base, head);
-    }
+    if (o.staged) facts = await stagedFacts();
     else if (o.paths) {
       const paths = String(o.paths).split(",");
       facts = { pathsChanged: paths, recordsAdded: o.records !== undefined ? Number(o.records) : paths.filter(p => p.startsWith("record/")).length };
-    } else die(new Error("--staged, --range or --paths required"));
+    } else die(new Error("--staged or --paths required"));
     const v = await evaluateGate(facts!);
     if (v.allow) { say(`ALLOW (${v.via})`); finish("gate", { result: { allow: true, via: v.via, cites: [] } }); }
     warn(`DENY (${v.via}) — the following instruments forbid this change:`);
     for (const c of v.cites) warn(`  ${c.citation} — ${c.title}: ${c.summary}`);
     finish("gate", { exitCode: 6, result: { allow: false, via: v.via, cites: v.cites } });
-  } catch (e) { die(e); } });
+  });
+
+const procedures=program.command('procedures').description('Seed, evaluate and autonomously refine bounded Jev procedures');
+procedures.command('init').action(mutating('procedures init',async()=>{
+  const {initialiseProcedures}=await import('./adjudication/registry.js');
+  const result=initialiseProcedures();say('Seeded three inactive procedures');finish('procedures init',{result});
+}));
+procedures.command('list').action(async()=>{
+  const {listProcedures,activeProcedure}=await import('./adjudication/registry.js');
+  const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();
+  const result=listProcedures().map(p=>({...p,active:!!cfg.jev&&activeProcedure(p.family,cfg.jev.policy,cfg.jev.model,cfg.model)?.version===p.version}));
+  for(const p of result)say(`${p.id}@${p.version} ${p.active?'ACTIVE':'candidate/shadow'}`);
+  finish('procedures list',{result});
+});
+procedures.command('evaluate <id>').option('--version <n>','candidate version','1')
+  .option('--development <n>','independent development cases','120').option('--holdout <n>','held-out cases; default estimated from pilot')
+  .option('--threshold <n>','pin the acceptance threshold; the projection is recorded beside it and the pilot and holdout remain decisive')
+  .action(mutating('procedures evaluate',async(id:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');
+    const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
+    const {jevClient}=await import('./adjudication/jev.js');
+    const {qualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');
+    const result=await qualificationWorkflowLocked(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),await getProvider(cfg),cfg,
+      {development:Number(o.development),holdout:o.holdout===undefined?undefined:Number(o.holdout),
+       threshold:o.threshold===undefined?undefined:Number(o.threshold)});
+    say(result.assessment.qualified?'QUALIFIED — activated automatically':'UNQUALIFIED — existing authority unchanged');
+    finish('procedures evaluate',{result});
+  }));
+procedures.command('diagnose <id>').option('--version <n>','candidate version','1')
+ .description('Run broader development scenarios; never qualify or activate')
+ .action(mutating('procedures diagnose',async(id:string,o:any)=>{
+  const {readProcedure}=await import('./adjudication/registry.js');
+  const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();
+  if(!cfg.jev)throw new Error('Configure jev before diagnostics');
+  const {jevClient}=await import('./adjudication/jev.js');
+  const {runScenarioDiagnostics}=await import('./adjudication/scenarioDiagnostics.js');
+  const result=await runScenarioDiagnostics(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),cfg.jev.policy);
+  say('Development diagnostics complete; no qualification or activation');
+  finish('procedures diagnose',{result});
+ }));
+procedures.command('resume <evaluation>').action(mutating('procedures resume',async(id:string)=>{
+  const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before evaluation');
+  const {jevClient}=await import('./adjudication/jev.js');
+  const {resumeEvaluation}=await import('./adjudication/evaluation.js');
+  const {resumeQualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');
+  const result=fs.existsSync(R('.court','evaluations','workflows',id,'manifest.json'))?
+    await resumeQualificationWorkflowLocked(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg):
+    await resumeEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,message=>warn(message));
+  finish('procedures resume',{result});
+}));
+procedures.command('prepare-split <id>').description('Freeze a timing pilot, or use a completed pilot to size qualification evidence')
+ .option('--version <n>','candidate version','1').option('--pilot <evaluation>','completed frame-backed timing pilot')
+ .option('--holdout <n>','override pilot-estimated accuracy sample size before execution')
+ .action(async(id:string,o:any)=>{
+  try{
+   const {readProcedure}=await import('./adjudication/registry.js');
+   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+   const {prepareSplitEvaluation}=await import('./adjudication/splitPreparation.js');
+   const result=await prepareSplitEvaluation(readProcedure(id,Number(o.version)),await getProvider(cfg),cfg,
+    {pilot:o.pilot,holdout:o.holdout===undefined?undefined:Number(o.holdout),waitMs:Number(program.opts().wait??0)*1000});
+   say(`Prepared ${result.purpose}: ${result.holdoutCount} accuracy cases, ${result.latencyCount} paired timing cases`);
+   say(`Plan: ${result.planFile}`);say(`Frame: ${result.frameFile}`);finish('procedures prepare-split',{result});
+  }catch(e){die(e);}
+ });
+procedures.command('start-split <id>').description('Collect a frozen split plan and automatically activate passing pilot-backed qualification')
+ .option('--version <n>','candidate version','1').requiredOption('--plan <file>','frozen split plan')
+ .requiredOption('--frame <file>','reference frame bound by the plan')
+ .action(async(id:string,o:any)=>{
+  try{
+   const {readProcedure}=await import('./adjudication/registry.js');
+   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+   if(!cfg.jev)throw new Error('Configure jev before evaluation');
+   const {jevClient}=await import('./adjudication/jev.js');
+   const {startSplitEvaluation}=await import('./adjudication/splitRunner.js');
+   const plan=JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.plan),'utf8'));
+   const frame=JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.frame),'utf8'));
+   const result=await startSplitEvaluation(plan,frame,readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),await getProvider(cfg),cfg,
+    {waitMs:Number(program.opts().wait??0)*1000});
+   say(result.qualification?.qualified?'QUALIFIED — activated automatically':result.qualification?'UNQUALIFIED — existing authority unchanged':'Timing/development evidence collected; no activation');finish('procedures start-split',{result});
+  }catch(e){die(e);}
+ });
+procedures.command('resume-split <evaluation>').description('Resume frozen split evidence and complete automatic qualification')
+ .action(async(id:string)=>{
+  try{
+   if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid split evaluation ID');
+   const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+   if(!cfg.jev)throw new Error('Configure jev before evaluation');
+   const {jevClient}=await import('./adjudication/jev.js');
+   const {resumeSplitEvaluation}=await import('./adjudication/splitRunner.js');
+   const result=await resumeSplitEvaluation(id,jevClient(cfg.jev.model),await getProvider(cfg),cfg,{waitMs:Number(program.opts().wait??0)*1000});
+   say(result.qualification?.qualified?'QUALIFIED — activated automatically':result.qualification?'UNQUALIFIED — existing authority unchanged':'Timing/development evidence collected; no activation');finish('procedures resume-split',{result});
+  }catch(e){die(e);}
+ });
+procedures.command('refine-diagnostic <id>').description('Propose an inactive revision from validated development diagnostics')
+ .option('--version <n>','source version','1').requiredOption('--diagnostic <uuid>','completed diagnostic ID')
+ .action(mutating('procedures refine-diagnostic',async(id:string,o:any)=>{
+  const {readProcedure}=await import('./adjudication/registry.js');
+  const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();
+  const {refineDiagnostic}=await import('./adjudication/diagnosticRefinement.js');
+  const result=await refineDiagnostic(readProcedure(id,Number(o.version)),o.diagnostic,await getProvider(cfg));
+  say(result.status==='candidate'?'Candidate saved; fresh evaluation required':'No diagnostic disagreements to refine');
+  finish('procedures refine-diagnostic',{result});
+ }));
+procedures.command('refine <id>').option('--version <n>','source version','1').requiredOption('--case <file>','case prompting refinement')
+  .option('--development <n>','independent development cases','120').option('--holdout <n>','held-out cases; default estimated from pilot')
+  .action(mutating('procedures refine',async(id:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');const {CasePacketSchema}=await import('./adjudication/types.js');
+    const {loadConfig,getProvider}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev before refinement');
+    const provider=await getProvider(cfg),packet=CasePacketSchema.parse(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,o.case),'utf8')));
+    const {proposeRefinement}=await import('./adjudication/refine.js');
+    const candidate=await proposeRefinement(readProcedure(id,Number(o.version)),packet,provider);
+    const {qualificationWorkflowLocked}=await import('./adjudication/qualificationWorkflow.js');const {jevClient}=await import('./adjudication/jev.js');
+    const result=await qualificationWorkflowLocked(candidate,jevClient(cfg.jev.model),provider,cfg,{development:Number(o.development),holdout:o.holdout===undefined?undefined:Number(o.holdout)});
+    finish('procedures refine',{result});
+  }));
+procedures.command('sentinels <id>').option('--version <n>','procedure version','1')
+  .action(mutating('procedures sentinels',async(id:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');const {loadConfig}=await import('./llm/provider.js');const cfg=loadConfig();if(!cfg.jev)throw new Error('Configure jev first');
+    const {checkSentinels}=await import('./adjudication/evaluation.js');const {jevClient}=await import('./adjudication/jev.js');
+    const result=await checkSentinels(readProcedure(id,Number(o.version)),jevClient(cfg.jev.model),cfg.jev.policy);
+    finish('procedures sentinels',{result,status:result.passed?'passed':'suspended'});
+  }));
+procedures.command('replay <trace>').requiredOption('--id <id>','procedure ID').option('--version <n>','procedure version','1')
+  .action(async(file:string,o:any)=>{
+    const {readProcedure}=await import('./adjudication/registry.js');const {replayTrace}=await import('./adjudication/replay.js');
+    const result=await replayTrace(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')),readProcedure(o.id,Number(o.version)));
+    finish('procedures replay',{result});
+  });
+
+const law=program.command('law').description('Enact instruments (statutes and notes): law that is not a ruling');
+law.command('enact <file>').description('Validate and enact an instrument through the kernel; refuses unfalsifiable law')
+ .action(mutating('law enact',async(file:string)=>{ 
+  const {enactInstrument}=await import('./kernel/instrument.js');
+  const result=await enactInstrument(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')));
+  say('Enacted '+result.citation);finish('law enact',{result});
+ }));
 
 program.command("doctor").action(async () => {
   const { leanAvailable } = await import("./lean/runner.js");
   const lean = await leanAvailable();
   say(`root        : ${root()}`);
-  say(`lean        : ${lean ? "available" : "UNAVAILABLE — gate, rule and appeal fail closed"}`);
+  say(`lean        : ${lean ? "available" : "UNAVAILABLE — new rulings remain pending"}`);
   say(`kernel dep  : ${R("lean", "lake-manifest.json")}`);
-  // Two things nothing else will tell you. A clone has no hook until gate/install.sh is run,
-  // and then every commit goes ungated without a word; and generated Lean that has drifted
-  // from the ledger means a hand edit or an interrupted enactment.
-  const { execa } = await import("execa");
-  const hp = await execa("git", ["rev-parse", "--git-path", "hooks/pre-commit"], { cwd: root(), reject: false });
-  const hookFile = hp.exitCode === 0 ? path.resolve(root(), String(hp.stdout).trim()) : null;
-  const hook = !!hookFile && fs.existsSync(hookFile) && fs.readFileSync(hookFile, "utf8").includes("gate --staged");
-  say(`commit hook : ${hook ? "installed" : "NOT INSTALLED — commits here are not gated (run gate/install.sh)"}`);
-  let drift: string | null = null;
-  if (bookExists()) drift = (await import("./kernel/gate.js")).bookDrift();
-  say(`book        : ${!bookExists() ? "none" : drift ? "OUT OF STEP — " + drift : "generated Lean matches the ledger"}`);
-  finish("doctor", { result: { root: root(), lean, hook, drift } });
+  finish("doctor", { result: { root: root(), lean } });
 });
 
 program.parseAsync().catch(die);

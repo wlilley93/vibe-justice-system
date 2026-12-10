@@ -1,0 +1,30 @@
+---
+citation: "[2026] VJS 22"
+court: first-instance
+questionKey: "publication-recovery-decision-roles-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBvcmlnaW5hbCBleGhpYml0cyBkZWNpc2lvbi0xIHRocm91Z2ggZGVjaXNpb24tOSBhbmQgdGhlaXIgc3VwcGxpZWQgYmFzaXMgcmVjb3Jkcywgd2hpY2ggY2xhaW0gYmluZGluZyBWMiBmb3JjZSByZXF1aXJpbmcgdGhlaXIgb3duIGFzc2VudCByZXNvbHV0aW9uLCBhbmQgd2hpY2ggYXJlIG9ubHkgaW1wbGVtZW50YXRpb25zIG9yIGV2aWRlbmNlIG9mIGluZGVwZW5kZW50bHkgb3BlcmF0aXZlIGF1dGhvcml0eT8gSWRlbnRpZnkgZXZlcnkgZXhoaWJpdCBhbmQgcHJlc2VydmUgdW5yZXNvbHZlZCBmaW5kaW5ncyB3aGVyZSB0aGUgZXZpZGVuY2UgaXMgaW5zdWZmaWNpZW50LiIsImZhY3RzIjoiU3RydWN0dXJlZCByZWNvcmQgYzhiNWUzMzliMTIxYTMyZmQ2MWRkZTZjNGExMTJjNTQxNGI2ZTNmYTA5MThlMWQ3OTExNzNhODA4OThlYmQxZDsgc291cmNlIGV2aWRlbmNlIGlzIHJldGFpbmVkIHByaXZhdGVseS4iLCJydWxpbmciOiJOb25lIG9mIGRlY2lzaW9uLTEgdGhyb3VnaCBkZWNpc2lvbi05IGNsYWltcyBiaW5kaW5nIFYyIGZvcmNlIHJlcXVpcmluZyBpdHMgb3duIGFzc2VudCByZXNvbHV0aW9uOyBhbGwgbmluZSBhcmUgc2V0dGxlZCBpbXBsZW1lbnRpbmcgY2hvaWNlcyAoQUNULTAwNDpzNCBkZWNpc2lvbiB0eXBlKSB3aG9zZSBvcGVyYXRpdmUgY29udGVudCB0cmFjZXMgdG8gaW5kZXBlbmRlbnRseSBvcGVyYXRpdmUsIGFzc2VudGVkIGF1dGhvcml0eTogREVDLTAwMeKGkkFDVC0wMDE6czQsIEFDVC0wMDU6czYsIFJFRy0wMDg7IERFQy0wMDLihpJBQ1QtMDAyOnM3LCBBQ1QtMDA0OnMxOyBERUMtMDAz4oaSQUNULTAwMjpzMSwgczU7IERFQy0wMDTihpJBQ1QtMDAxOnM1LCBBQ1QtMDAzOnM44oCTczksIFJFRy0wMDc7IERFQy0wMDXihpJBQ1QtMDA3OnMxLCBSRUctMDAyOyBERUMtMDA24oaSQUNULTAwMTpzNSwgQUNULTAwMzpzOCwgQUNULTAwNDpzMzsgREVDLTAwN+KGkkFDVC0wMDI6czEsIEFDVC0wMDQ6czEsIHNoYWRvdy1vcmRlciBydWxlIHdpdGhpbiBBQ1QtMDA3OnM0L0FDVC0wMDE6czM7IERFQy1BR0VOVC1IQVJORVNTLTAwMeKGkkFDVC0wMDM6czIsIEFDVC0wMDQ6czEsIDIwMjYtVkpTLUJPT1QtMDA5OyBERUMtVjEtU0lMRU5DRS0wMDHihpJBQ1QtMDAxOnM0LCAyMDI2LVZKUy1CT09ULTAwMiwgUkVBTE0gcy45LiBObyBleGhpYml0IHVucmVzb2x2ZWQuIEFueSBsYXRlciBzaG93aW5nIGEgZGVjaXNpb24gZXhjZWVkcyBpdHMgYmFzaXMgdHJpZ2dlcnMgdGhlIFZKUyAxNSBkdXR5OyBubyBwZXJtaXQgb3IgdmFsaWRhdGlvbiBvZiBjaXRlZCBhdXRob3JpdGllcyBpcyBkZWNpZGVkLiIsInJlYXNvbmluZyI6IlBlci1yZWNvcmQgYXBwbGljYXRpb24gb2YgVkpTIDE3J3Mgc291cmNlLW9mLWZvcmNlIHRlc3Q6IG5vIGRlY2lzaW9uIGNsYWltcyBwcm9tdWxnYXRpb247IGVhY2ggZW5mb3JjZXMgcnVsZXMgbHlpbmcgd2hvbGx5IHdpdGhpbiB0aGUgYXNzZW50ZWQgc3VwcGxpZWQgYmFzZXMsIHNvIGFic2VudCBhc3NlbnRfc291cmNlIGlzIG5vIGZvcmNlIGRlZmVjdCBvbiB0aGVzZSBieXRlcy4gQ2hvaWNlIHRha2VuOiBmdWxsIHN1YnN0YW50aXZlIHRyYWNlIGRlZmVhdHMgYSBmb3JjZS1jbGFpbSByZWFkaW5nLCBmb2xsb3dpbmcgVkpTIDIw4oCTMjEncyByYXRpby4gTm8gcGVybWl0IG9yIHB1YmxpY2F0aW9uIHF1ZXN0aW9uIGRlY2lkZWQuIiwibGF3QXBwbGllZCI6WyJbMjAyNl0gVkpTIDE3IiwiWzIwMjZdIFZKUyAxNSIsIlsyMDI2XSBWSlMgMTYiLCJbMjAyNl0gVkpTIDIw4oCTMjEgKHJhdGlvKSIsIlJFQUxNIHMuOSwgcy4xMSwgcy4yMyIsIkFDVC0wMDHigJNBQ1QtMDA1LCBBQ1QtMDA3IChhcyBjaXRlZCkiLCJSRUctMDAyLCBSRUctMDA3LCBSRUctMDA4IiwiMjAyNi1WSlMtQk9PVC0wMDIsIDIwMjYtVkpTLUJPT1QtMDA5Il0sImV4ZWN1dGlvbiI6eyJwYWNrZXRIYXNoIjoiYzhiNWUzMzliMTIxYTMyZmQ2MWRkZTZjNGExMTJjNTQxNGI2ZTNmYTA5MThlMWQ3OTExNzNhODA4OThlYmQxZCIsIm1ldGhvZCI6InRyYWRpdGlvbmFsIiwidmVyaWZpZWQiOnRydWV9fQ==
+---
+## Question
+Applying VJS 17 to original exhibits decision-1 through decision-9 and their supplied basis records, which claim binding V2 force requiring their own assent resolution, and which are only implementations or evidence of independently operative authority? Identify every exhibit and preserve unresolved findings where the evidence is insufficient.
+
+## Facts
+Structured record c8b5e339b121a32fd61dde6c4a112c5414b6e3fa0918e1d791173a80898ebd1d; source evidence is retained privately.
+
+## Ruling
+None of decision-1 through decision-9 claims binding V2 force requiring its own assent resolution; all nine are settled implementing choices (ACT-004:s4 decision type) whose operative content traces to independently operative, assented authority: DEC-001→ACT-001:s4, ACT-005:s6, REG-008; DEC-002→ACT-002:s7, ACT-004:s1; DEC-003→ACT-002:s1, s5; DEC-004→ACT-001:s5, ACT-003:s8–s9, REG-007; DEC-005→ACT-007:s1, REG-002; DEC-006→ACT-001:s5, ACT-003:s8, ACT-004:s3; DEC-007→ACT-002:s1, ACT-004:s1, shadow-order rule within ACT-007:s4/ACT-001:s3; DEC-AGENT-HARNESS-001→ACT-003:s2, ACT-004:s1, 2026-VJS-BOOT-009; DEC-V1-SILENCE-001→ACT-001:s4, 2026-VJS-BOOT-002, REALM s.9. No exhibit unresolved. Any later showing a decision exceeds its basis triggers the VJS 15 duty; no permit or validation of cited authorities is decided.
+
+## Reasoning
+Per-record application of VJS 17's source-of-force test: no decision claims promulgation; each enforces rules lying wholly within the assented supplied bases, so absent assent_source is no force defect on these bytes. Choice taken: full substantive trace defeats a force-claim reading, following VJS 20–21's ratio. No permit or publication question decided.
+
+## Law applied
+- [2026] VJS 17
+- [2026] VJS 15
+- [2026] VJS 16
+- [2026] VJS 20–21 (ratio)
+- REALM s.9, s.11, s.23
+- ACT-001–ACT-005, ACT-007 (as cited)
+- REG-002, REG-007, REG-008
+- 2026-VJS-BOOT-002, 2026-VJS-BOOT-009

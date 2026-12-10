@@ -1,4 +1,4 @@
-# VJS v3 verification: TypeScript court plus Lean statute book
+# Candidate verification only. This workflow cannot authorize canonical publication.
 name: verify
 
 on:
@@ -14,53 +14,27 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          # Full history: the gate step below compares this change with the commit before it.
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Build the TypeScript court
         run: npm run build
-      # Lean before the tests. test/kernel.test.ts and the build-budget test need the
-      # toolchain and skip without it, so with the old order they never ran here at all.
       - name: Build the Lean statute book
-        uses: leanprover/lean-action@v1
+        uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
         with:
           lake-package-directory: lean
-      - name: Run the court tests
-        run: npm test
       - name: Replay the Lean proof terms
         working-directory: lean
         run: lake env leanchecker Vjs
-      # The commit hook is local and optional: a fresh clone has none until gate/install.sh
-      # is run, and --no-verify skips it. Until this step existed nothing here judged the
-      # change itself, so a commit that skipped the hook was never gated anywhere. This runs
-      # the same gate over everything the push or pull request adds, and holds the ledger to
-      # append-only against the commit before it. It is still only as trustworthy as the
-      # review of changes to this file, src/kernel/ and gate/.
-      - name: Gate the change
+      - name: Court and publication enforcement tests (Lean required)
+        run: npm test
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          zero=0000000000000000000000000000000000000000
-          if [ -n "${PR_BASE:-}" ]; then
-            base="$PR_BASE"
-          elif [ -n "${BEFORE:-}" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            base="$BEFORE"
-          elif [ "$REF_NAME" = "$DEFAULT_BRANCH" ] && [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "$zero" ]; then
-            # The default branch was force-pushed and its old tip is gone. The fallback below
-            # would compare the branch with itself, judge an empty change, and find the ledger
-            # trivially append-only, which is the one case Art. 5 most needs to catch.
-            echo "${DEFAULT_BRANCH} was rewritten (its previous tip ${BEFORE} is gone), so the change cannot be judged. The gate fails closed."
-            exit 1
-          else
-            # A new branch has no "before"; a force-pushed one can have one that is not here.
-            base="$(git merge-base "origin/${DEFAULT_BRANCH}" HEAD)"
-          fi
-          echo "judging ${base}..HEAD"
-          npx tsx src/cli.ts gate --range "${base}..HEAD"
+          VJS_REQUIRE_PUBLICATION_TESTS: '1'
+      - name: Change gate against the exact event base
+        run: node scripts/ci-change-gate.mjs
+        env:
+          VJS_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

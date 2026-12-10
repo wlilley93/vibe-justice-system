@@ -1,8 +1,13 @@
 // §11.4: PrecedentStore over .justice/. From M11, ordinal allocation and standing
 // go through the kernel book (§21.6); pre-M11 max+1 scan retained as interim.
 import fs from "node:fs";
+import {resolveProjectionKey,projectionKeyAliases} from '../publication/projectionRuntime.js';
 import path from "node:path";
 import { justice } from "../paths.js";
+import { judgmentDir } from "../jurisdiction.js";
+import { assertRecordReadable, filingTransaction } from './transaction.js';
+import type {Update} from '../publication/permit.js';
+import {assertOpinionLength} from './opinion.js';
 
 export interface Ruling {
   citation: string; court: string; questionKey: string; caseId: string;
@@ -10,6 +15,8 @@ export interface Ruling {
   question?: string; facts?: string; ruling?: string; reasoning?: string;
   /** Written by fileRuling; recovered by precedent/search.ts, which is the only reader. */
   lawApplied?: string[];
+  execution?: { packetHash?: string; trace?: string; intake?: string; method?: string; procedure?: string; model?: string; verified?: boolean;
+    publication?: {update:Update;decision:'permit'|'deny'} };
 }
 
 // NB the filename. An earlier mechanical const->function refactor rewrote every bare
@@ -20,55 +27,17 @@ export interface Ruling {
 // the index agree, which would have caught this the moment it happened.
 const INDEX = () => justice("INDEX.md");
 
-// ---------------------------------------------------------------- what may be filed
-//
-// A filing's key, court and matter are written into a markdown table row, a frontmatter
-// block, a file path and (through the ruling's title) a Lean doc comment. Each of those has
-// its own syntax, and before 2026-12-10 none of the three was checked:
-//
-//   key `a|b`            -> the citator row gained a column, lookup never matched it again,
-//                           and the question it settled was open to be decided twice;
-//   court `../../x`      -> the judgment was written outside judgments/;
-//   matter `m\nstatus: overturned` -> the forged line was read as the ruling's status.
-//
-// All three are refused at the one writer, and `rule` checks them before a bench sits.
-
-export const COURTS = ["first-instance", "appeals-court", "supreme-court"] as const;
-export type Court = typeof COURTS[number];
-
-const refuse = (msg: string): never => { throw Object.assign(new Error(msg), { code: 1 }); };
-
-/** A question key: 1-200 visible ASCII characters, none of them `|`, `"` or a backslash. */
-export function assertKey(key: string): void {
-  if (!/^[\x21-\x7e]{1,200}$/.test(key) || /[|"\\]/.test(key))
-    refuse(`not a question key: ${JSON.stringify(key)}\n` +
-      '  A key is 1-200 visible ASCII characters with no space, `|`, `"` or backslash,\n' +
-      "  e.g. op:example:cache-location");
-}
-export function assertCourt(court: string): void {
-  if (!(COURTS as readonly string[]).includes(court))
-    refuse(`not a court: ${JSON.stringify(court)} (one of ${COURTS.join(", ")})`);
-}
-/** A matter names a directory under .court/opinions, so it is held to a path-safe shape. */
-export function assertMatter(matter: string): void {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(matter) || matter.includes(".."))
-    refuse(`not a matter name: ${JSON.stringify(matter)}\n` +
-      "  Letters, digits, `.`, `_`, `:` and `-`, starting with a letter or digit.");
-}
-
-// A judgment's sections are found by their `## ` headings, so a line of free text that
-// begins `## ` is a heading as far as the reader is concerned. A question containing
-// "## Ruling" followed by text of the asker's choosing was read back as the ruling
-// (measured 2026-12-10), and a model that formats its reasoning with headings truncates
-// itself the same way. Such lines are escaped on the way in and restored on the way out.
-const escapeHeadings = (s: string) => s.replace(/^(\\*)## /gm, "\\$1## ");
-const restoreHeadings = (s: string) => s.replace(/^\\(\\*)## /gm, "$1## ");
-
 export function readIndex(): Ruling[] {
+  assertRecordReadable();
   if (!fs.existsSync(INDEX())) return [];
+  return parseIndex(fs.readFileSync(INDEX(), "utf8"));
+}
+
+/** Pure reader shared by live court access and migration verification. */
+export function parseIndex(source:string):Ruling[] {
   const rows: Ruling[] = [];
-  for (const line of fs.readFileSync(INDEX(), "utf8").split("\n")) {
-    const m = line.match(/^\|\s*\[([^\]]+)\]\s+([A-Z]+)\s+(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|/);
+  for (const line of source.split("\n")) {
+    const m = line.match(/^\|\s*\[([^\]]+)\]\s+([A-Z][A-Z0-9]*)\s+(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|/);
     if (!m) continue;
     rows.push({
       citation: `[${m[1]}] ${m[2]} ${m[3]}`, court: m[4].trim(), questionKey: m[5].trim(),
@@ -78,8 +47,18 @@ export function readIndex(): Ruling[] {
   return rows;
 }
 
+export function courtKeyAliases(questionKey:string):string[] {
+  return projectionKeyAliases(questionKey,readIndex().map(r=>r.questionKey));
+}
+
+export function canonicalCourtKey(questionKey:string):string {
+  return resolveProjectionKey(questionKey,readIndex().map(r=>r.questionKey));
+}
+
 export function lookup(questionKey: string): Ruling | null {
-  const rows = readIndex().filter(r => r.questionKey === questionKey);
+  const index=readIndex();
+  const canonical=resolveProjectionKey(questionKey,index.map(r=>r.questionKey));
+  const rows = index.filter(r => r.questionKey === canonical);
   for (const r of rows.reverse()) {
     const j = readJudgment(r.file);
     if (j && j.status.startsWith("standing")) return { ...r, ...j };
@@ -88,25 +67,35 @@ export function lookup(questionKey: string): Ruling | null {
 }
 
 export function readJudgment(file: string): Ruling | null {
+  assertRecordReadable();
   const p = justice(file);
   if (!fs.existsSync(p)) return null;
-  const src = fs.readFileSync(p, "utf8");
+  return parseJudgment(fs.readFileSync(p, "utf8"),file);
+}
+
+/** Decode the same payload used by live exact lookup, without changing roots. */
+export function parseJudgment(src:string,file:string):Ruling|null {
   const fm = src.match(/^---\n([\s\S]*?)\n---/);
   if (!fm) return null;
   const get = (k: string) => fm[1].match(new RegExp(`^${k}:\\s*"?([^"\\n]+)"?`, "m"))?.[1]?.trim() ?? "";
-  // Anchored to the start of a line. Unanchored, `## Ruling` also matched inside an escaped
-  // `\## Ruling`, which is the one place the escaping exists to protect.
-  const section = (h: string) => src.match(new RegExp(`(?:^|\\n)## ${h}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1]?.trim() ?? "";
+  const section = (h: string) => src.match(new RegExp(`## ${h}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1]?.trim() ?? "";
+  // New records keep an unambiguous copy: headings inside submitted prose cannot
+  // masquerade as the court's ruling or overwrite its execution metadata.
+  const encoded = get('payload');
+  const payload = encoded ? JSON.parse(Buffer.from(encoded,'base64').toString('utf8')) as FileRulingInput : null;
   return {
     citation: get("citation"), court: get("court"), questionKey: get("questionKey"),
     caseId: get("caseId"), date: get("date"), status: get("status"), file,
-    question: restoreHeadings(section("Question")), facts: restoreHeadings(section("Facts")),
-    ruling: restoreHeadings(section("Ruling")), reasoning: restoreHeadings(section("Reasoning"))
+    question: payload?.question ?? section("Question"), facts: payload?.facts ?? section("Facts"), ruling: payload?.ruling ?? section("Ruling"),
+    reasoning: payload?.reasoning ?? section("Reasoning"),
+    lawApplied: payload?.lawApplied ?? section('Law applied').split('\n').map(s=>s.replace(/^-\s*/, '')).filter(Boolean),
+    execution: payload?.execution,
   };
 }
 
 export interface FileRulingInput {
   question: string; facts: string; ruling: string; reasoning: string; lawApplied: string[];
+  execution?: Ruling['execution'];
 }
 
 export interface Allocator {
@@ -119,26 +108,30 @@ export function interimAllocator(courtCode: string): Allocator {
     async allocate() {
       const rows = readIndex();
       const year = new Date().getFullYear();
+      // Each citation series counts on its own (one citator, many jurisdictions).
       const max = rows
-        .map(r => r.citation.match(/^\[(\d+)\]\s+\S+\s+(\d+)$/))
-        .filter((m): m is RegExpMatchArray => !!m)
-        .reduce((a, m) => Math.max(a, Number(m[2])), 0);
+        .map(r => r.citation.match(/^\[(\d+)\]\s+(\S+)\s+(\d+)$/))
+        .filter((m): m is RegExpMatchArray => !!m && m[2] === courtCode)
+        .reduce((a, m) => Math.max(a, Number(m[3])), 0);
       return `[${year}] ${courtCode} ${max + 1}`;
     }
   };
 }
 
 export async function fileRuling(
-  alloc: Allocator, court: Court,
+  alloc: Allocator, court: "first-instance" | "appeals-court" | "supreme-court" | "recorded",
   questionKey: string, caseId: string, input: FileRulingInput
 ): Promise<Ruling> {
-  // Checked here as well as in the CLI: this is the only writer, and it must not depend on
-  // every caller remembering to ask first.
-  assertKey(questionKey); assertCourt(court); assertMatter(caseId);
+  questionKey=canonicalCourtKey(questionKey);
+  if (!questionKey || /[\r\n|"\\]/.test(questionKey)) throw new Error('Question key contains record delimiters');
+  if (/[\r\n]/.test(caseId)) throw new Error('Invalid matter identifier');
+  assertOpinionLength(input);
+  const payload = Buffer.from(JSON.stringify(input)).toString('base64');
+  return filingTransaction(async () => {
   const citation = await alloc.allocate(court, questionKey, caseId);
   const nnn = citation.match(/(\d+)$/)![1].padStart(3, "0");
   const slug = questionKey.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 48);
-  const rel = path.join("judgments", court, `${nnn}-${slug}.md`);
+  const rel = path.join(judgmentDir(court, citation.match(/^\[\d+\]\s+(\S+)\s+\d+$/)![1]), `${nnn}-${slug}.md`);
   const date = new Date().toISOString().slice(0, 10);
   const body = `---
 citation: "${citation}"
@@ -147,21 +140,22 @@ questionKey: "${questionKey}"
 caseId: ${caseId}
 date: ${date}
 status: standing
+payload: ${payload}
 ---
 ## Question
-${escapeHeadings(input.question)}
+${input.question}
 
 ## Facts
-${escapeHeadings(input.facts)}
+${input.facts}
 
 ## Ruling
-${escapeHeadings(input.ruling)}
+${input.ruling}
 
 ## Reasoning
-${escapeHeadings(input.reasoning)}
+${input.reasoning}
 
 ## Law applied
-${input.lawApplied.map(l => "- " + l.replace(/\s*[\r\n]+\s*/g, " ")).join("\n")}
+${input.lawApplied.map(l => "- " + l).join("\n")}
 `;
   fs.mkdirSync(path.dirname(justice(rel)), { recursive: true });
   fs.writeFileSync(justice(rel), body);
@@ -169,6 +163,7 @@ ${input.lawApplied.map(l => "- " + l.replace(/\s*[\r\n]+\s*/g, " ")).join("\n")}
     fs.writeFileSync(INDEX(), "# Citator\n\n| Citation | Court | Question key | File |\n|---|---|---|---|\n");
   fs.appendFileSync(INDEX(), `| ${citation} | ${court} | ${questionKey} | ${rel} |\n`);
   return { citation, court, questionKey, caseId, date, status: "standing", file: rel, ...input };
+  });
 }
 
 export function markOverturned(citation: string, byCitation: string): void {
@@ -177,4 +172,28 @@ export function markOverturned(citation: string, byCitation: string): void {
   const p = justice(row.file);
   const src = fs.readFileSync(p, "utf8");
   fs.writeFileSync(p, src.replace(/^status: standing$/m, `status: overturned:${byCitation}`));
+}
+
+/** Record that a later ruling supersedes an earlier one. In full: status becomes `superseded:<by>`.
+ * In part: the ruling stays standing and gains a `## Superseded in part` entry naming the part and the later ruling.
+ * Idempotent; never rewrites the original ruling text. */
+export function markSuperseded(citation: string, byCitation: string, part?: string): { changed: boolean } {
+  const row = readIndex().find(r => r.citation === citation);
+  if (!row) throw new Error(`citation not found: ${citation}`);
+  if (!readIndex().some(r => r.citation === byCitation)) throw new Error(`citation not found: ${byCitation}`);
+  if (citation === byCitation) throw new Error("A ruling cannot supersede itself");
+  const p = justice(row.file);
+  let src = fs.readFileSync(p, "utf8");
+  if (!part) {
+    if (new RegExp(`^status: superseded:${byCitation.replace(/[[\]]/g, "\\$&")}$`, "m").test(src)) return { changed: false };
+    if (!/^status: standing$/m.test(src)) throw new Error(`${citation} is not standing`);
+    fs.writeFileSync(p, src.replace(/^status: standing$/m, `status: superseded:${byCitation}`));
+    return { changed: true };
+  }
+  if (/[\r\n]/.test(part)) throw new Error("The superseded part must be one line");
+  const entry = `- ${part} — superseded by ${byCitation}`;
+  if (src.includes(entry)) return { changed: false };
+  if (!/\n## Superseded in part\n/.test(src)) src = src.replace(/\n*$/, "\n\n## Superseded in part\n");
+  fs.writeFileSync(p, src.replace(/\n*$/, "\n") + entry + "\n");
+  return { changed: true };
 }

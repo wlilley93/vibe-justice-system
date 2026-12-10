@@ -106,3 +106,12 @@ remain deferred. Three of v2's fifteen statutes existed to correct publication r
 is evidence the concern is real — but federating a single jurisdiction, or governing
 publication for a court nobody has published, is meta-work with no subject. Both wait for a
 second jurisdiction and a first publication.
+
+## Subsequent scoped adoption — [2026] VJS 12
+
+The preceding deferral is preserved as historical text. Following the sovereign’s
+recorded adoption, [2026] VJS 12 brings publication and the public/private boundary
+within competence solely for the repository and refs in
+`publication-authority.json`. Federation remains deferred. VJS 11 conditions,
+independent mandatory checks and canonical containment remain in force. This
+grant is neither a publication permit nor a waiver of any unresolved requirement.

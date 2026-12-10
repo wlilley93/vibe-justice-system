@@ -1,80 +1,52 @@
-# VJS v3 Agent Contract
+# VJS V3 agent contract
 
-This repository is the court: a TypeScript CLI over a Lean statute book whose kernel is the
-pinned [Vibe Proof System](https://github.com/wlilley93/vibe-proof-system). The v1 and v2
-lines live under `archive/` as history. Nothing there is an instruction.
+VJS is an autonomous TypeScript court over the pinned VPS Lean kernel. Follow
+standing authority. For a new question use `rule`; for disagreement use `appeal`.
+The V2 `route`, permit, `validate`, and `local-ci` commands are archived, not runtime APIs.
 
-Run the CLI as `npm run vjs -- <command>` (or `node dist/cli.js <command>` after a build).
-
-## Before deciding something later work will depend on
-
-```bash
-npm run vjs -- ask "<key>"
-```
-
-- **A standing ruling comes back:** follow it and cite it. Do not decide the question again.
-- **The question is open:** put it to the bench.
-  `npm run vjs -- rule "<key>" --question "<q>" --facts "<f>"`
-- **You think a standing ruling is wrong:** appeal it; do not work around it.
-  `npm run vjs -- appeal "<citation>" --grounds "<g>"`
-
-`ask` is an exact match on the key. `search` is for reading the record and is never the
-answer to a key.
-
-A key is 1-200 visible ASCII characters with no space, `|`, `"` or backslash, for example
-`op:example:cache-location`. `--matter` is a plain name (letters, digits, `.`, `_`, `:`,
-`-`). The court refuses anything else before a bench sits.
-
-## Before committing
-
-```bash
+```sh
+npm run build
+node dist/cli.js ask '<exact-key>'
+node dist/cli.js rule '<key>' --question 'Question' --facts 'Facts'
+node dist/cli.js rule --case packet.json
+node dist/cli.js appeal '<citation>' --grounds 'Grounds'
 npm test
-npm run vjs -- gate --staged
+(cd lean && lake build && lake env leanchecker Vjs)
+node dist/cli.js gate --staged
 ```
 
-The gate exits 6 on a denial and names the instrument that denied. A denial is fixed by
-changing the commit, or by a lawful enactment, never by skipping the gate.
+Exact lookup and search are separate. All new first-instance submissions share intake.
+A qualified Jev procedure can propose a first-instance ruling; otherwise the traditional
+bench runs automatically in-process. No human adjudication, approval or fallback is part
+of this flow. Model findings are not proofs. New rulings become authoritative only after
+successful Lean verification and transactional filing. `needs_evidence` (exit 7) and
+`pending` (exit 8) imply no ruling or permission. Supply the returned request ID as
+`resubmissionOf` when responding to the one allowed evidence request.
 
-A commit is judged by the law it carries. If `.justice/book.json` in the working tree holds
-law that is not staged and could change the verdict, the gate refuses (exit 1) until that
-law is staged or restored. A ruling filed and not yet staged does not block anything.
+Keep the jurisdiction lock throughout mutation. Do not recursively invoke the CLI from
+fallback. Keep model calls and network calls outside the Lean kernel. Do not introduce
+provisional-success enactments or weaken qualification to activate a candidate.
 
-A fresh clone has no commit hook. `npm run vjs -- doctor` says whether one is installed and
-whether the generated Lean still matches the ledger; `sh gate/install.sh` installs it. CI
-runs the same gate over every push (`gate --range`), so skipping the hook only defers the
-verdict.
+Known-family refinements use `procedures refine`; candidate changes cannot remove
+mandatory requirements or change reference labels. Qualification and activation are
+automatic. Live qualification is separate from unit tests and requires an exact Jev
+model version, untouched holdout, all mandatory sentinels and full filing benchmarks.
 
-## What the book enforces today
+Public records contain system decisions only. Raw packets, traces, evaluation reports,
+credentials and referral records stay private under ignored `.court/` paths. Credentials
+come from the environment or the global TypeSafe key file, never packets or logs. Preserve
+private records for appeals and backups; do not publish them. Record material implementation
+decisions in a 50–150 word `record/NNNN.md`. Run TypeScript, tests and Lean checks before
+completion; `scripts/preci.sh` runs the current local checks.
 
-- `.justice/judgments/`, `.justice/INDEX.md` and `law/` change only in a commit that also
-  adds a new `record/NNNN.md`.
-- `gate/` does not change except by a superseding enactment.
+The authority hierarchy remains the enacted VPS book and VJS court hierarchy:
+first instance, appeals court, supreme court. Jev adds no rank. Earlier V2 documents are
+historical; see `VJS.md` for the implemented V3 protocol.
 
-- The book only grows. A commit that removes or alters an instrument already in
-  `.justice/book.json` is denied under Charter Art. 5. Law changes by enacting a superseding
-  instrument.
+## Publication containment
 
-This is a summary. `npm run vjs -- book` prints the law in force, and the book wins.
-
-## Written by enactment, never by hand
-
-`.justice/book.json`, `lean/Vjs/Book.lean` and `lean/Vjs/Examples.lean` are generated by
-`src/kernel/enact.ts`, which keeps a change only if the Lean build accepts it. A hand edit
-to any of them is not an enactment.
-
-## No kernel, no decision
-
-Without the Lean toolchain pinned in `lean/lean-toolchain`, `gate`, `rule` and `appeal` exit
-4 and write nothing. Install the toolchain; do not route around it.
-
-## Exit codes
-
-0 ok · 1 error · 2 human gate · 4 kernel unavailable or enactment refused · 5 provider ·
-6 denied by the book
-
-## Boundaries
-
-- This repository is public. No private facts in anything committed (see `PUBLISHING.md`).
-- Rulings are model output. They are not legal instruments and do not replace review.
-- The rule language belongs to the kernel. Changing it is an upstream amendment, then a new
-  pin in `lean/lakefile.toml`.
+A change-gate `ALLOW`, successful proof replay, user request to merge, or green candidate
+CI does not constitute a publication permit. Canonical GitHub refs are frozen. Follow
+`PUBLICATION.md` and the migration inventory; do not remove containment or grant bypass
+merely to publish a repair. A protected automated publisher and end-to-end remote tests
+must be commissioned before canonical publication resumes. Local merging does not publish.

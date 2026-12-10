@@ -1,6 +1,510 @@
 [
   {
     "year": 2026,
+    "ordinal": 31,
+    "slug": "filedRecordNonBlocking2026",
+    "kind": "statute",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": true,
+    "supersedes": [],
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Filed Record Non-Blocking Act 2026",
+    "summary": "No subordinate validation may void, exclude or block a filed record; a defect is surfaced, flagged and routed for correction. Withholding publication clearance is not voiding the record."
+  },
+  {
+    "year": 2026,
+    "ordinal": 30,
+    "slug": "matterFirst2026",
+    "kind": "statute",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": [],
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Matter-First Act 2026",
+    "summary": "Machinery questions are legislated, not litigated: the intake classifies them and the filing path refuses them as rulings."
+  },
+  {
+    "year": 2026,
+    "ordinal": 29,
+    "slug": "publicationRecoveryConsolidation2026",
+    "kind": "statute",
+    "rule": {
+      "type": "recordRequired",
+      "scope": ".court/original-archives"
+    },
+    "entrenched": false,
+    "supersedes": [
+      {
+        "year": 2026,
+        "ordinal": 11
+      },
+      {
+        "year": 2026,
+        "ordinal": 13
+      },
+      {
+        "year": 2026,
+        "ordinal": 14
+      },
+      {
+        "year": 2026,
+        "ordinal": 15
+      },
+      {
+        "year": 2026,
+        "ordinal": 16
+      },
+      {
+        "year": 2026,
+        "ordinal": 17
+      },
+      {
+        "year": 2026,
+        "ordinal": 18
+      },
+      {
+        "year": 2026,
+        "ordinal": 19
+      },
+      {
+        "year": 2026,
+        "ordinal": 20
+      },
+      {
+        "year": 2026,
+        "ordinal": 21
+      },
+      {
+        "year": 2026,
+        "ordinal": 22
+      },
+      {
+        "year": 2026,
+        "ordinal": 23
+      },
+      {
+        "year": 2026,
+        "ordinal": 24
+      },
+      {
+        "year": 2026,
+        "ordinal": 25
+      },
+      {
+        "year": 2026,
+        "ordinal": 26
+      },
+      {
+        "year": 2026,
+        "ordinal": 27
+      },
+      {
+        "year": 2026,
+        "ordinal": 28
+      }
+    ],
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "vectors": {
+      "deny": {
+        "pathsChanged": [
+          ".court/original-archives/example.json"
+        ],
+        "recordsAdded": 0
+      },
+      "allow": {
+        "pathsChanged": [
+          ".court/original-archives/example.json"
+        ],
+        "recordsAdded": 1
+      }
+    },
+    "title": "Publication Recovery Consolidation Act 2026",
+    "summary": "Consolidates and supersedes [2026] VJS 11 and 13-28: projection conditions, retention duty, assent resolution and source of force."
+  },
+  {
+    "year": 2026,
+    "ordinal": 28,
+    "slug": "ruling2026N28",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-commencement-second-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 27,
+    "slug": "ruling2026N27",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-commencement-first-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 26,
+    "slug": "ruling2026N26",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-licence-provenance-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 25,
+    "slug": "ruling2026N25",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-gazette-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 24,
+    "slug": "ruling2026N24",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-federation-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 23,
+    "slug": "ruling2026N23",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-spec-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 22,
+    "slug": "ruling2026N22",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-decision-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 21,
+    "slug": "ruling2026N21",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-invariant-roles-second-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 20,
+    "slug": "ruling2026N20",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-invariant-roles-first-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 19,
+    "slug": "ruling2026N19",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-assent-provenance-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 18,
+    "slug": "ruling2026N18",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-seven-draft-roles-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 17,
+    "slug": "ruling2026N17",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-historical-legal-role-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 16,
+    "slug": "ruling2026N16",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-loader-membership-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 15,
+    "slug": "ruling2026N15",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-assent-verification-contract-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 14,
+    "slug": "ruling2026N14",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-historical-opinion-custody-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 13,
+    "slug": "ruling2026N13",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-private-archived-media-v1",
+    "summary": "Filed from case publication-recovery (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
+    "ordinal": 12,
+    "slug": "publicationCompetence2026",
+    "kind": "statute",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Scoped publication competence",
+    "summary": "Records sovereign adoption of the publication authority restoration proposal. Resolves the SPEC-LAW publication and public/private boundary deferral only for wlilley93/vibe-justice-system main, canon and vjs-canonical refs. First instance decides exact updates autonomously. Independent governance, boundary, tests, proof and enforcement checks cannot be waived. VJS 11 identity-preservation conditions remain. No publication permit or lifting of containment is granted."
+  },
+  {
+    "year": 2026,
+    "ordinal": 11,
+    "slug": "ruling2026N11",
+    "kind": "ruling",
+    "rule": {
+      "type": "free"
+    },
+    "entrenched": false,
+    "supersedes": null,
+    "authority": {
+      "type": "derived",
+      "parent": {
+        "year": 2026,
+        "ordinal": 1
+      }
+    },
+    "title": "Ruling on publication-recovery-private-projection-v1",
+    "summary": "Filed from case adhoc (first-instance). Payload in .justice/judgments/."
+  },
+  {
+    "year": 2026,
     "ordinal": 10,
     "slug": "ruling2026N10",
     "kind": "ruling",

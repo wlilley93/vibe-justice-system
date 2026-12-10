@@ -1,0 +1,27 @@
+---
+citation: "[2026] VJS 19"
+court: first-instance
+questionKey: "publication-recovery-assent-provenance-roles-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBlYWNoIGNvbXBsZXRlIG9yaWdpbmFsIGV4aGliaXQgcHJvdmVuYW5jZS0xIHRocm91Z2ggcHJvdmVuYW5jZS0xMiwgd2hpY2ggZnVuY3Rpb24gYXMgZXZpZGVudGlhbCByZWNvcmRzIG9mIGFzc2VudCBvciBjb25zdHJ1Y3Rpb24gcmF0aGVyIHRoYW4gY2xhaW1pbmcgYmluZGluZyBWMiBmb3JjZSBpbiB0aGVpciBvd24gcmlnaHQsIGFuZCB3aGljaCB0aGVtc2VsdmVzIHJlcXVpcmUgYXNzZW50IHJlc29sdXRpb24gb3IgZnVydGhlciBldmlkZW5jZT8gSWRlbnRpZnkgZXZlcnkgZXhoaWJpdCBpbiB0aGUgZGlzcG9zaXRpb24uIiwiZmFjdHMiOiJTdHJ1Y3R1cmVkIHJlY29yZCBiNjM1YWE1N2Y3Mjc0YzA5NzBiNjJhMzlkMzUwNGQyZjNkYzkxYzAyYWEzMjg4MGEyYzA1M2NlNzQwMjA2YzIxOyBzb3VyY2UgZXZpZGVuY2UgaXMgcmV0YWluZWQgcHJpdmF0ZWx5LiIsInJ1bGluZyI6IlVuZGVyIFZKUyAxNyAoUkVBTE0gcy4xMSBzb3VyY2Utb2YtZm9yY2UgdGVzdCksIGFsbCB0d2VsdmUgZXhoaWJpdHMgYXJlIGV2aWRlbnRpYWwgcmVjb3JkcyBvZiBhc3NlbnQgb3IgY29uc3RydWN0aW9uOyBub25lIGNsYWltcyBiaW5kaW5nIFYyIGZvcmNlIGluIGl0cyBvd24gcmlnaHQuIEV4aGliaXRzIHJlcXVpcmluZyBhc3NlbnQgcmVzb2x1dGlvbiBvciBmdXJ0aGVyIGV2aWRlbmNlOiBwcm92ZW5hbmNlLTIgKHJlc3RzIG9uIFBDIDcgY29uc3RydWN0aW9uIG9mICdnbycpOyBwcm92ZW5hbmNlLTUgKHZvaWQgZmlyc3QgZHJhZnQsIGV2aWRlbnRpYWwgb25seSk7IHByb3ZlbmFuY2UtNiwgLTcsIC05LCAtMTAgKHRleHRzIHVucHVibGlzaGVkOyB2ZXJpZmlhYmxlIG9ubHkgYnkgZGlnZXN0IG1hdGNoKTsgcHJvdmVuYW5jZS0xMSAocmVnaXN0ZXJlZCBsYXRlOyB0cmFjZSByZXN0cyBvbiBDQy1WSlMgMjAgRDgpOyBwcm92ZW5hbmNlLTEyIChtYWRlIG9uIGFuIGV4cHJlc3NseSByZXNlcnZlZCBwcmVtaXNlKS4gU2VsZi1ldmlkZW5jaW5nIGV4cHJlc3Mtd29yZCBldmVudHMsIHN1YmplY3QgdG8gZGlnZXN0IHZlcmlmaWNhdGlvbjogcHJvdmVuYW5jZS0xLCAtMywgLTQsIC04LiIsInJlYXNvbmluZyI6IlZKUyAxNyBhc2tzIHdoZXRoZXIgZWFjaCBhcnRlZmFjdCBjbGFpbXMgcHJvbXVsZ2F0aW9uOyBub25lIGRvZXMg4oCUIGVhY2ggcmVjb3JkcyBhbiBldmVudC4gRGlyZWN0b3J5IG1lbWJlcnNoaXAgaXMgaXJyZWxldmFudCAoVkpTIDE2KS4gVGhlIHdlYWtlciBleGhpYml0cycgYXNzZW50IGNsYWltcyBjYW5ub3QgcmVzb2x2ZSBvbiB0aGVpciBvd24gYnl0ZXMgYWxvbmUsIHNvIGZ1cnRoZXIgdHJhY2luZyBpcyByZXF1aXJlZCAoVkpTIDE1OyBSRUFMTSBzLjIzIGZhaWwtY2xvc2VkKS4gQ2xhc3NpZmljYXRpb24gb25seTogbm8gYXNzZW50IGNlcnRpZmllZCwgbm8gcGVybWl0LCBmcmVlemUgc3RhbmRzLiIsImxhd0FwcGxpZWQiOlsiWzIwMjZdIFZKUyAxNSIsIlsyMDI2XSBWSlMgMTYiLCJbMjAyNl0gVkpTIDE3IiwiUkVBTE0gcy4xMSwgcy4yMyIsIkxhdyBvZiB0aGlzIGNvdXJ0IHJyLjUsIDYsIDEyIl0sImV4ZWN1dGlvbiI6eyJwYWNrZXRIYXNoIjoiYjYzNWFhNTdmNzI3NGMwOTcwYjYyYTM5ZDM1MDRkMmYzZGM5MWMwMmFhMzI4ODBhMmMwNTNjZTc0MDIwNmMyMSIsIm1ldGhvZCI6InRyYWRpdGlvbmFsIiwidmVyaWZpZWQiOnRydWV9fQ==
+---
+## Question
+Applying VJS 17 to each complete original exhibit provenance-1 through provenance-12, which function as evidential records of assent or construction rather than claiming binding V2 force in their own right, and which themselves require assent resolution or further evidence? Identify every exhibit in the disposition.
+
+## Facts
+Structured record b635aa57f7274c0970b62a39d3504d2f3dc91c02aa32880a2c053ce740206c21; source evidence is retained privately.
+
+## Ruling
+Under VJS 17 (REALM s.11 source-of-force test), all twelve exhibits are evidential records of assent or construction; none claims binding V2 force in its own right. Exhibits requiring assent resolution or further evidence: provenance-2 (rests on PC 7 construction of 'go'); provenance-5 (void first draft, evidential only); provenance-6, -7, -9, -10 (texts unpublished; verifiable only by digest match); provenance-11 (registered late; trace rests on CC-VJS 20 D8); provenance-12 (made on an expressly reserved premise). Self-evidencing express-word events, subject to digest verification: provenance-1, -3, -4, -8.
+
+## Reasoning
+VJS 17 asks whether each artefact claims promulgation; none does — each records an event. Directory membership is irrelevant (VJS 16). The weaker exhibits' assent claims cannot resolve on their own bytes alone, so further tracing is required (VJS 15; REALM s.23 fail-closed). Classification only: no assent certified, no permit, freeze stands.
+
+## Law applied
+- [2026] VJS 15
+- [2026] VJS 16
+- [2026] VJS 17
+- REALM s.11, s.23
+- Law of this court rr.5, 6, 12

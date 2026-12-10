@@ -1,0 +1,29 @@
+---
+citation: "[2026] VJS 23"
+court: first-instance
+questionKey: "publication-recovery-spec-roles-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBvcmlnaW5hbCBleGhpYml0cyBzcGVjLTEgdGhyb3VnaCBzcGVjLTUgYW5kIHRoZWlyIHN1cHBsaWVkIGJhc2lzIHJlY29yZHMsIHdoaWNoIGNsYWltIGJpbmRpbmcgVjIgZm9yY2UgcmVxdWlyaW5nIHRoZWlyIG93biBhc3NlbnQgcmVzb2x1dGlvbiwgYW5kIHdoaWNoIGFyZSBvbmx5IGltcGxlbWVudGF0aW9ucyBvciBldmlkZW5jZSBvZiBpbmRlcGVuZGVudGx5IG9wZXJhdGl2ZSBhdXRob3JpdHk/IElkZW50aWZ5IGV2ZXJ5IGV4aGliaXQgYW5kIHByZXNlcnZlIHVucmVzb2x2ZWQgZmluZGluZ3Mgd2hlcmUgdGhlIGV2aWRlbmNlIGlzIGluc3VmZmljaWVudC4iLCJmYWN0cyI6IlN0cnVjdHVyZWQgcmVjb3JkIGZjMTk4M2E5M2VmNTBlMWI1OTQwM2IxNjQzNzgxMmFjM2MxNmFmYTk0NTQyMjlhZWYxMWZlOThiODNlNzRjMjc7IHNvdXJjZSBldmlkZW5jZSBpcyByZXRhaW5lZCBwcml2YXRlbHkuIiwicnVsaW5nIjoiQXBwbHlpbmcgVkpTIDE3J3Mgc291cmNlLW9mLWZvcmNlIHRlc3QsIG5vbmUgb2Ygc3BlYy0xIHRocm91Z2ggc3BlYy01IGNsYWltcyBiaW5kaW5nIFYyIGZvcmNlIHJlcXVpcmluZyBpdHMgb3duIGFzc2VudCByZXNvbHV0aW9uOyBhbGwgZml2ZSBhcmUgaW1wbGVtZW50YXRpb25zIG9yIGluZGV4ZXMgb2YgaW5kZXBlbmRlbnRseSBvcGVyYXRpdmUsIGFzc2VudGVkIGF1dGhvcml0eTogc3BlYy0xIGVudW1lcmF0ZXMgYXNzZW50ZWQgREVDLUFHRU5ULTAwMSwgSU5WLUFHRU5ULTAwMS8wMDIsIE9CTC1MT0cvVkFMSURBVEUtMDAxOyBzcGVjLTIgaW1wbGVtZW50cyBERUMtQUdFTlQtSEFSTkVTUy0wMDEgYW5kIGludmFyaWFudHMgdHJhY2luZyB0byBBQ1QtMDAzOnMyL0FDVC0wMDQ6czEvMjAyNi1WSlMtQk9PVC0wMDk7IHNwZWMtMyBpbXBsZW1lbnRzIGFzc2VudGVkIERFQy1LRVJORUwtMDAxLzAwMiwgSU5WLUtFUk5FTC0wMDHigJMwMDMsIE9CTC1MT0cvVEVTVC0wMDE7IHNwZWMtNCBpcyBtYWNoaW5lcnksIGNhbm9uLXVwc3RyZWFtLCBwZXIgYXNzZW50ZWQgUEMtOCBhbmQgUEMtMTAgRDQ7IHNwZWMtNSBpbXBsZW1lbnRzIERFQy0wMDcgKHJvbGUgc2V0dGxlZCBieSBWSlMgMjIpIGFuZCBJTlYtTEFXTUFLSU5HLTAwMS8wMDIuIE5vIGV4aGliaXQgdW5yZXNvbHZlZC4gQW55IHNwZWMgbGF0ZXIgc2hvd24gdG8gZXhjZWVkIGl0cyBiYXNlcyB0cmlnZ2VycyB0aGUgVkpTIDE1IGR1dHk7IG5vIHBlcm1pdCBvciB2YWxpZGF0aW9uIG9mIGNpdGVkIGF1dGhvcml0aWVzIGlzIGRlY2lkZWQuIiwicmVhc29uaW5nIjoiRm9sbG93aW5nIFZKUyAyMOKAkzIyJ3MgcmF0aW86IGZ1bGwgc3Vic3RhbnRpdmUgdHJhY2Ugb2YgZWFjaCBzcGVjJ3Mgb3BlcmF0aXZlIGNvbnRlbnQgaW50byBhc3NlbnRlZCBiYXNlcyBkZWZlYXRzIGEgZm9yY2UtY2xhaW0gcmVhZGluZzsgZW51bWVyYXRpb24gb2YgYXNzZW50ZWQgaW5zdHJ1bWVudHMgaXMgY3VyYXRpb24sIG5vdCBwcm9tdWxnYXRpb24uIFNwZWMtNCdzIGJ5dGVzIGRpc2NsYWltIGNvbnN0aXR1dGlvbmFsIGNoYXJhY3RlciB2aWEgUEMtOC9QQy0xMCBENC4gU3BlYy01J3MgREVDLTAwNyBiYXNpcyBpcyBzZXR0bGVkIGJ5IFZKUyAyMiAoci44KS4iLCJsYXdBcHBsaWVkIjpbIlsyMDI2XSBWSlMgMTcgKHNvdXJjZS1vZi1mb3JjZSB0ZXN0KSIsIlsyMDI2XSBWSlMgMTUiLCJbMjAyNl0gVkpTIDE2IiwiWzIwMjZdIFZKUyAyMOKAkzIyIChyYXRpbykiLCJbMjAyNl0gVkpTLVBDIDg7IFsyMDI2XSBWSlMtUEMgMTAgRDQiLCJERUMtQUdFTlQtMDAxLCBERUMtQUdFTlQtSEFSTkVTUy0wMDEsIERFQy1LRVJORUwtMDAxLzAwMiwgREVDLTAwNywgSU5WLUFHRU5ULTAwMS8wMDIsIElOVi1LRVJORUwtMDAx4oCTMDAzLCBJTlYtTEFXTUFLSU5HLTAwMS8wMDIsIE9CTC1MT0ctMDAxLCBPQkwtVEVTVC0wMDEsIE9CTC1WQUxJREFURS0wMDEgKGFzIHN1cHBsaWVkKSIsIlJFQUxNIHMuOSwgcy4xMSwgcy4yMyJdLCJleGVjdXRpb24iOnsicGFja2V0SGFzaCI6ImZjMTk4M2E5M2VmNTBlMWI1OTQwM2IxNjQzNzgxMmFjM2MxNmFmYTk0NTQyMjlhZWYxMWZlOThiODNlNzRjMjciLCJtZXRob2QiOiJ0cmFkaXRpb25hbCIsInZlcmlmaWVkIjp0cnVlfX0=
+---
+## Question
+Applying VJS 17 to original exhibits spec-1 through spec-5 and their supplied basis records, which claim binding V2 force requiring their own assent resolution, and which are only implementations or evidence of independently operative authority? Identify every exhibit and preserve unresolved findings where the evidence is insufficient.
+
+## Facts
+Structured record fc1983a93ef50e1b59403b16437812ac3c16afa9454229aef11fe98b83e74c27; source evidence is retained privately.
+
+## Ruling
+Applying VJS 17's source-of-force test, none of spec-1 through spec-5 claims binding V2 force requiring its own assent resolution; all five are implementations or indexes of independently operative, assented authority: spec-1 enumerates assented DEC-AGENT-001, INV-AGENT-001/002, OBL-LOG/VALIDATE-001; spec-2 implements DEC-AGENT-HARNESS-001 and invariants tracing to ACT-003:s2/ACT-004:s1/2026-VJS-BOOT-009; spec-3 implements assented DEC-KERNEL-001/002, INV-KERNEL-001–003, OBL-LOG/TEST-001; spec-4 is machinery, canon-upstream, per assented PC-8 and PC-10 D4; spec-5 implements DEC-007 (role settled by VJS 22) and INV-LAWMAKING-001/002. No exhibit unresolved. Any spec later shown to exceed its bases triggers the VJS 15 duty; no permit or validation of cited authorities is decided.
+
+## Reasoning
+Following VJS 20–22's ratio: full substantive trace of each spec's operative content into assented bases defeats a force-claim reading; enumeration of assented instruments is curation, not promulgation. Spec-4's bytes disclaim constitutional character via PC-8/PC-10 D4. Spec-5's DEC-007 basis is settled by VJS 22 (r.8).
+
+## Law applied
+- [2026] VJS 17 (source-of-force test)
+- [2026] VJS 15
+- [2026] VJS 16
+- [2026] VJS 20–22 (ratio)
+- [2026] VJS-PC 8; [2026] VJS-PC 10 D4
+- DEC-AGENT-001, DEC-AGENT-HARNESS-001, DEC-KERNEL-001/002, DEC-007, INV-AGENT-001/002, INV-KERNEL-001–003, INV-LAWMAKING-001/002, OBL-LOG-001, OBL-TEST-001, OBL-VALIDATE-001 (as supplied)
+- REALM s.9, s.11, s.23

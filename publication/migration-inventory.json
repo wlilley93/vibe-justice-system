@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "publicationEnabled": false,
+  "requirements": [
+    {
+      "id": "canonical-remote-admission",
+      "v2": "canon-enforce plus configured remote protection",
+      "v3_before": "no canon protection; CI builds only",
+      "now": "active GitHub ruleset 23802409 denies canonical updates with no bypass",
+      "status": "contained",
+      "evidence": "authenticated owner update rejected on disposable probe under same ruleset"
+    },
+    {
+      "id": "exact-publication-permit",
+      "v2": "path-scoped permit gate",
+      "v3_before": "absent",
+      "now": "signed commit/ref/base/tree/repository/policy/verifier binding checked by Lean",
+      "status": "implemented-tested",
+      "evidence": "test/publication.test.ts"
+    },
+    {
+      "id": "permit-validity",
+      "v2": "permit status, scope, proof checks",
+      "v3_before": "absent",
+      "now": "expiry, revocation, one-use consumption and verified court/check receipts",
+      "status": "implemented-tested",
+      "evidence": "test/publication.test.ts"
+    },
+    {
+      "id": "independent-enforcement",
+      "v2": "remote required check intended; historical configuration unverified",
+      "v3_before": "candidate CI and bypassable local pre-commit",
+      "now": "trusted receive hook tested independently of candidate checkout; GitHub remains frozen",
+      "status": "commissioning",
+      "evidence": "Protected court/publisher transport tested; fixed isolated check worker deployed; GitHub App awaits browser authentication"
+    },
+    {
+      "id": "private-public-boundary",
+      "v2": "hash denylist plus secret/path scanner",
+      "v3_before": "scanner disconnected; register archived privately",
+      "now": "Parent-bound public candidate a2d18f4 passes tracked-text boundary scanning, custody and authority-preservation checks, 649 tests, TypeScript and Lean proof replay. Six PDFs and three historical opinions remain in private custody under the existing dispositions; five reviewed PNGs are unchanged. Protected deployment and substantive governance clearance remain outstanding.",
+      "status": "review-required",
+      "evidence": "record/0128.md; private candidate and hash-pinned preservation bundle retained; 18 exact-key lookup spellings preserve dispositions and reasons; latest intake preserved; no publication authorization"
+    },
+    {
+      "id": "authority-and-citations",
+      "v2": "bench, apex and jurisdiction checks",
+      "v3_before": "VPS legitimacy, rank and precedent proofs; narrower operational checks",
+      "now": "VJS 12 records scoped sovereign adoption; adjudication and signing require the policy-pinned grant, standing statute, genesis and private adoption evidence",
+      "status": "verified-code-deployed-court-uncommissioned",
+      "evidence": "law/2026-vjs-12.md; .justice/publication-authority.json; test/publication-court.test.ts"
+    },
+    {
+      "id": "assent-and-media-rules",
+      "v2": "assent floor and media/publication gates",
+      "v3_before": "not represented in V3 gate inputs",
+      "now": "no assertion of equivalence; cannot issue governance clearance until reviewed",
+      "status": "review-required",
+      "evidence": "archive/v2/crates/vjs-core and archived lawpack"
+    },
+    {
+      "id": "checker-integrity",
+      "v2": "installation and enforcement-surface locks",
+      "v3_before": "candidate can change checker/CI without publication-specific authorization",
+      "now": "Read-only release and fixed privileged worker installed; candidate code runs in credential-free containers with independent evidence",
+      "status": "commissioning",
+      "evidence": "129 host tests; checker-account runtime checks and role isolation verified; GitHub deployment remains"
+    },
+    {
+      "id": "kernel-unavailability",
+      "v2": "deterministic gates",
+      "v3_before": "change gate fail-closed; no publication gate",
+      "now": "missing Lean or unrecognized verdict denies publication",
+      "status": "implemented-tested",
+      "evidence": "test/publication.test.ts"
+    },
+    {
+      "id": "migration-preservation",
+      "v2": "conformance/surface checks",
+      "v3_before": "build/test success treated as enforcement equivalence",
+      "now": "explicit inventory and required real-transport tests; unresolved requirements block activation",
+      "status": "implemented-tested",
+      "evidence": "PUBLICATION.md and CI enforcement tests"
+    }
+  ]
+}

@@ -54,13 +54,13 @@ VJS answers a narrow, valuable question:
 > Has this question been decided, and what was decided?
 
 The exact-match lookup is the res judicata door. A standing ruling on the same hashed
-question key is reused; it is not re-litigated. Full-text search is a separate human
+question key is reused; it is not re-litigated. Full-text search is a separate discovery
 affordance and is never used as the route to a prior decision.
 
 When a question is open, VJS can convene a first-instance model judge. An appeal runs three
 deliberative personas — textualist, purposivist and pragmatist — followed by a synthesis.
-Those judges are probabilistic. They supply the interpretation and reasoning that a human
-may review; they do not alter the Lean statute book or bypass its enactment checks.
+Those judges are probabilistic. They supply interpretation and reasoning autonomously. Every new ruling must pass Lean
+verification and transactional filing before it is reported as verified.
 
 A filed ruling carries a question key, matter, facts, reasoning, law applied, citation,
 court and standing status. If an appeal overturns it, the replacement is enacted through
@@ -77,15 +77,9 @@ Proved upstream by VPS, over every lawful book:
 - the soundness of the precedent table; and
 - denial-naming: a denial carries the instrument that caused it.
 
-Checked by this repository rather than proved upstream: the book is append-only between
-commits (the kernel's `Lawful` describes one book, not its history), the generated Lean is
-exactly what the ledger renders, the proof that the book is lawful uses no axiom, so a
-`sorry` cannot stand in for it, and a staged commit is judged by the staged book, not by
-law left unstaged beside it. The gate refuses to judge when any of these fails.
-
 Trusted, not proved: the content of a model's ruling, the facts supplied to the bench, the
 small TypeScript shell that extracts facts and writes payloads, the compiler, the checker,
-git and the human sign-off. The court keeps those boundaries visible. It does not turn
+git and the model providers. The court keeps those boundaries visible. It does not turn
 model confidence into proof.
 
 ## Quickstart
@@ -116,12 +110,9 @@ For a prepared jurisdiction, the useful surfaces are:
     node dist/cli.js search "egress"
     node dist/cli.js docket
     node dist/cli.js gate --staged
-    node dist/cli.js gate --range main..HEAD
-    node dist/cli.js doctor
 
 The gate fails closed when Lean is unavailable; it never silently substitutes a second
-implementation for the proof kernel. Enactment does the same: without the kernel, the rule
-and appeal commands stop before a bench sits and write nothing. To put a new question before a bench, configure an
+implementation for the proof kernel. To put a new question before a bench, configure an
 LLM provider in vjs.config.json and use the rule command:
 
     node dist/cli.js rule "op:example:cache-location" \
@@ -134,8 +125,8 @@ Every governed fork follows the same shape:
 
 1. The agent states the question and the facts.
 2. VJS checks the exact question key for standing precedent.
-3. If no standing ruling applies, a probabilistic bench proposes a ruling and reasoning.
-4. The result is filed with a citation and, where applicable, enacted through VPS.
+3. If no standing ruling applies, common intake selects a qualified Jev procedure or the traditional bench.
+4. The result is verified and filed with a citation through VPS.
 5. Future sessions cite the result instead of silently choosing again.
 6. A genuine disagreement can be appealed; an overturned ruling is superseded, not erased.
 
@@ -186,8 +177,105 @@ Related projects:
 ## Status and licence
 
 VJS v3 is alpha research software. The current public primary branch builds its TypeScript
-court and Lean statute book on Lean 4.33.1, with model judgment and human sign-off kept
-explicitly outside the proof claim.
+court and Lean statute book on Lean 4.33.1, with model judgment kept explicitly outside the proof claim. Adjudication and fallback are autonomous.
 
 VJS is released under the PolyForm Noncommercial License 1.0.0 for noncommercial use.
 See [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) and [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
+
+
+## Adaptive Jev first instance
+
+```sh
+node dist/cli.js rule --case examples/completion-case.json
+node dist/cli.js --json procedures init
+node dist/cli.js --json procedures list
+node dist/cli.js procedures evaluate completion-evidence-v2 --version 1 --development 120
+node dist/cli.js procedures refine completion-evidence-v2 --version 1 --case packet.json
+node dist/cli.js procedures sentinels completion-evidence-v2 --version 1
+```
+
+The optional `jev` configuration uses a pinned model, `mode: "shadow"` or `"auto"`,
+and a policy (defaults: six rounds, ten seconds, four concurrent requests). Existing
+configurations without Jev retain their traditional provider. Store the key in
+`TYPESAFE_API_KEY` or the global `~/.config/typesafe/jev-ai.env`; never place it in a packet.
+The included configuration runs in `auto` mode: a family is served by its qualified
+procedure only where a qualified version is bound to the configured model, and every
+other question refers to traditional first instance, which remains authoritative.
+`procedures list` reports which versions are active, and an inactive version holds
+no authority.
+
+Qualification requires a one-sided 95% error upper bound below 1% separately for each
+binding outcome, at least 30% coverage, three separate speed questions (fast-path P95 at
+most 0.80 of the bench on the same packets, the typical packet's median at most 0.80 of
+the bench median, and referral overhead at most a quarter of the bench median), and every
+mandatory adversarial case passing. The P95 of the mixture and the abstention share are
+published in the certificate rather than gated.
+Evaluation calibrates on development cases, runs a separate 64-case timing pilot,
+then freezes an untouched accuracy sample and a smaller full-path timing subset.
+It uses live models and verified filing in disposable jurisdictions; it may be costly.
+Use `procedures resume <workflow-id>` after interruption to preserve the same samples. Unit tests use scripted responses and cannot activate live procedures.
+
+`needs_evidence` (exit 7) permits one resubmission with the returned `resubmissionOf` ID.
+Changed evidence requires a new derived or explicit key; pending submissions already bind
+their explicit keys. `pending` (exit 8), including failed appeals, means no new verified
+ruling or permission. A negative merits ruling still
+exits successfully. Private evidence and traces remain in ignored `.court/` storage and
+must be retained for appeals. See [VJS.md](VJS.md) for the full V3 execution, refinement,
+qualification and recovery protocol.
+
+## Publication enforcement status
+
+Canonical publication is currently frozen while the V2→V3 enforcement gap is repaired.
+The new signed-permit receiver is tested with real Git transport and Lean, but is **not
+an installed GitHub publisher**. See [PUBLICATION.md](PUBLICATION.md) for containment,
+trust boundaries, migration gaps and the conditions required before activation.
+
+### Codex reasoning bench (attach only)
+
+VJS supports `provider: "codex"` through the existing app-server. The supplied
+`vjs.codex.config.json` selects `zai/glm-5.3-flash`, verified in the local
+server catalogue. Select it with `VJS_CONFIG=./vjs.codex.config.json`. Its
+`modelProvider: "openai"` names the server's Responses-compatible route through
+opencodex; the selected model is GLM via Z.AI, not GPT. Configure an
+explicit `model` and `codex.modelProvider`; omit `traditionalFallbackModel`.
+By default it runs `codex app-server proxy`, which attaches to the control socket.
+`codex.socket` selects a socket. Alternatively, `codex.endpoint` accepts a
+credential-free loopback WebSocket URL. It never starts or restarts a daemon.
+Do not assume a particular port: inspect the running installation.
+
+Each completion uses a fresh ephemeral thread and an empty temporary working
+directory. The adapter requests disabled tools, MCP servers, hooks, skills and
+memory, no environment access, read-only sandboxing and no approvals. It rejects
+unpinned instruction sources, unexpected tool items, approval requests, model
+reroutes, missing final answers, disconnections and timeouts. Such failures follow
+the normal pending-case path; there is no automatic fallback to Claude.
+
+The default deadline is 120 seconds (`codex.timeoutMs`, at most 300 seconds).
+`codex.effort` defaults to `medium`, but the GLM configuration explicitly selects
+`low`, a supported setting for this route. Before starting a thread, VJS checks the
+live model catalogue and rejects an absent model or unsupported effort. Completion
+identity includes the requested and
+server-selected model, model-provider route, server user-agent and effort. These
+are server-reported identities, not independent attestation of a proxy's upstream
+weights. A proxy must preserve immutable model routing before live qualification
+can establish a reproducible baseline. API keys remain in the server's configuration.
+
+The default bench now selects `zai/glm-5.3-flash` through Codex. Its reviewed
+instruction pins are loaded from the ignored private file
+`.court/runtime/codex-instruction-pins.json`; missing or altered pins fail closed.
+The live GLM completion test passed with the reviewed global machine instructions.
+The interrupted Claude workflow is preserved in a separate frozen checkout; its
+private recovery manifest records the original runtime digest and checkpoint copy.
+
+The portable `vjs.codex.config.json` template assumes no inherited instructions.
+For a server with reviewed global instructions, `codex.instructionPins` supplies
+an explicit array of `{path, sha256}` pins, or `codex.instructionPinsFile` points to
+a private JSON file containing that array. The adapter requires exactly those
+instruction sources, verifies their bytes before and after thread creation and
+before accepting output, and records their digests in baseline identity. Pins are
+trusted configuration, never case-packet data. Unknown or changed files fail closed.
+
+Provider changes require fresh qualification; old Claude workflow checkpoints must
+be preserved separately and never mixed into a Codex timing sample. A successful
+connection test is not Jev qualification. See the
+[app-server protocol](https://learn.chatgpt.com/docs/app-server).

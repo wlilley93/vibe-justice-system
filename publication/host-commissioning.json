@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "date": "2026-09-23",
+  "publicationEnabled": false,
+  "releaseCommit": "b6a3f9ced9a6d0d3c26f5bb65c52fc7944b31a36",
+  "archiveSha256": "6dc077eb9e26d180ecf69474b345095d47a54c9faf4bda2788e3b9e252cac77e",
+  "installedVerifier": "fd78ab2c620703e9e863fba40bcfcdce7215b88f0aedc06ce0f0a9e8cc0f05d9",
+  "nodeVersion": "26.5.1",
+  "leanVersion": "4.33.1",
+  "checks": {
+    "typescript": "passed",
+    "unitAndTransportTests": 604,
+    "testFiles": 50,
+    "leanBuildAndProofReplay": "passed",
+    "invalidInstallerInputs": [
+      "missing",
+      "tampered",
+      "symlink",
+      "public",
+      "wrong-pin"
+    ],
+    "invalidInputsLeaveLiveStateUnchanged": true,
+    "privatePreservationRead": "denied for all four existing service roles",
+    "invalidWorkerInvocation": "denied"
+  },
+  "credentialsProvisioned": false,
+  "servicesEnabled": {
+    "checkerWorker": true,
+    "court": false,
+    "issuer": false,
+    "publisher": false
+  },
+  "remaining": [
+    "provision protected court jurisdiction with VJS 12 adoption evidence and authority-pinned policy",
+    "identity-preserving privacy projection and substantive governance evaluator",
+    "protected court/signing service provisioning",
+    "Provision GitHub App credentials and protected publisher settings/launcher, then complete live remote commissioning"
+  ],
+  "authority": "operational checkpoint only; not a clearance or signed receipt",
+  "isolatedRuntime": {
+    "releaseCommit": "b6a3f9ced9a6d0d3c26f5bb65c52fc7944b31a36",
+    "image": "sha256:15f6fde56ab0c4acb696b562b17357a9b2551b6555f6856f9ecb1297669a8cd5",
+    "testedAs": "selected protected configuration in isolated governance container",
+    "preservation": "passed",
+    "governance": "denied: substantive requirements unresolved",
+    "publicationAuthorized": false
+  },
+  "publisherPreparation": {
+    "entryPointInstalled": true,
+    "launcherInstallerInstalled": true,
+    "protectedSettingsPresent": false,
+    "launcherEnabled": false,
+    "sudoRulePresent": false
+  },
+  "deploymentStatus": "New checker selected with private pinned preservation evidence. Court, issuer and publisher remain uncommissioned. No publication authorization.",
+  "previousCheckpoints": [
+    {
+      "version": 1,
+      "date": "2026-09-23",
+      "publicationEnabled": false,
+      "releaseCommit": "bc23be9a507a19f6d140183fadf931a9fe1fad4a",
+      "archiveSha256": "0b88d539aa051b31acb0eb04d2d2eca4c34aaf31ff27b85869dab1e9196da9d4",
+      "installedVerifier": "d478c9022abb0d6453b8c0c1ea8f9a803d0d3c8d263a341e6e5da2a944a07a45",
+      "nodeVersion": "26.5.1",
+      "leanVersion": "4.33.1",
+      "leanArchiveSha256": "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235",
+      "checks": {
+        "typescript": "passed",
+        "unitAndTransportTests": 439,
+        "leanBuildAndProofReplay": "passed",
+        "serviceInstallationWrites": "denied for all four roles",
+        "crossRoleDirectoryAccess": "denied for all four roles",
+        "dockerSocketAccess": "denied for all four roles",
+        "readOnlyInstalledKernel": "missing permit denied by Lean",
+        "testFiles": 38
+      },
+      "credentialsProvisioned": false,
+      "servicesEnabled": {
+        "checkerWorker": true,
+        "court": false,
+        "issuer": false,
+        "publisher": false
+      },
+      "githubBypassActors": [],
+      "remaining": [
+        "provision protected court jurisdiction with VJS 12 adoption evidence and authority-pinned policy",
+        "identity-preserving privacy projection and substantive governance evaluator",
+        "protected court/signing service provisioning",
+        "Provision GitHub App credentials and protected publisher settings/launcher, then complete live remote commissioning"
+      ],
+      "authority": "operational checkpoint only; not a clearance or signed receipt",
+      "isolatedRuntime": {
+        "image": "sha256:a1ac4e0cec664f96af01c5e2dbafda7ec8c58a01ed5005cd95b8eb8b44df4876",
+        "testedAs": "vjs-checker via fixed root worker",
+        "testsPassed": 129,
+        "typescript": "passed",
+        "governance": "blocked",
+        "boundary": "blocked: 16 existing findings",
+        "network": "none",
+        "hostWrites": "denied",
+        "dockerSocket": "absent",
+        "signingKeys": "absent",
+        "releaseCommit": "61e85c42312b591d4b64c3170b7ad4ee28aa0a77"
+      },
+      "publisherPreparation": {
+        "entryPointInstalled": true,
+        "launcherInstallerInstalled": true,
+        "protectedSettingsPresent": false,
+        "launcherEnabled": false,
+        "sudoRulePresent": false
+      },
+      "deploymentStatus": "Current Codex/GLM and Jev implementation installed read-only and host-tested. Existing checker remains pinned to isolatedRuntime.releaseCommit; court, issuer and publisher remain uncommissioned. No publication authorization."
+    }
+  ],
+  "availableRelease": {
+    "revision": "fe8a7dac79b8998efc30fc1ca0d2c8fd8252021a",
+    "archiveSha256": "f10c5136281b9155d31cd8ff1234dcb9e0d150b0c80efa4c5f42f2beef0d30cb",
+    "privateRuntimeExcluded": true,
+    "gitBlobs": 805,
+    "tests": 649,
+    "testFiles": 52,
+    "typescript": "passed",
+    "leanBuildAndProofReplay": "passed",
+    "roleIsolation": "passed",
+    "missingPermit": "denied by Lean",
+    "installedArchiveGuard": "rejects quarantined private archive before staging; release directory unchanged",
+    "selected": false,
+    "publicationAuthorized": false
+  },
+  "availableReleaseHistory": [
+    {
+      "revision": "11329383ff2c5f5847cb82eb2539cb9a2123c4ca",
+      "archiveSha256": "b4a0bf568bf150901da6c44eafbcb07ff3fb8789e20a0d95c715bfb23479d0e8",
+      "privateRuntimeExcluded": true,
+      "tests": 636,
+      "testFiles": 51,
+      "typescript": "passed",
+      "leanBuildAndProofReplay": "passed",
+      "roleIsolation": "passed",
+      "missingPermit": "denied by Lean",
+      "selected": false,
+      "publicationAuthorized": false
+    }
+  ]
+}

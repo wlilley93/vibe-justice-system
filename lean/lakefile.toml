@@ -8,9 +8,7 @@ defaultTargets = ["Vjs"]
 [[require]]
 name = "vps"
 git = "https://github.com/wlilley93/vibe-proof-system.git"
-# Kernel contract v1.0.0 (kernel/CONTRACT.md upstream): kernel source 5e44b9e, in which
-# `Instrument.supersedes` is a List Citation. src/kernel/book.ts renders to that shape.
-rev = "bf821438b64c6e6cfc8b31a57544908b5bc2c1c7"
+rev = "5e44b9e11554515e10271d742eb6d1929de479e1"
 subDir = "kernel"
 
 [[lean_lib]]

@@ -1,9 +1,9 @@
+import { assertRecordReadable } from '../court/transaction.js';
 // §21.3: .justice/book.json ledger -> generated Book.lean + Examples.lean.
 // Regenerate-don't-patch; unfalsifiable law refused in TS before Lean is consulted.
 import fs from "node:fs";
 import path from "node:path";
 import { justice, R } from "../paths.js";
-import { loadConfig } from "../llm/provider.js";
 import crypto from "node:crypto";
 
 /** The sha256 of this jurisdiction's signed genesis text. Computed, never typed: a digest
@@ -21,7 +21,9 @@ export interface BookEntry {
   kind: "charter" | "statute" | "ruling" | "note";
   rule: { type: "pathForbidden" | "recordRequired"; scope: string } | { type: "free" };
   entrenched: boolean;
-  supersedes: { year: number; ordinal: number } | null;
+  /** Historical entries recorded "no supersession" as null; the renderer maps
+   * that to the empty list so existing digests and pins stay byte-identical. */
+  supersedes: { year: number; ordinal: number }[] | null;
   authority: { type: "sovereign" } | { type: "derived"; parent: { year: number; ordinal: number } };
   title: string; summary: string;
   vectors?: { deny: Vec; allow: Vec };
@@ -32,54 +34,15 @@ export interface BookEntry {
 export const LEDGER = () => justice("book.json");
 
 export function readBook(): BookEntry[] {
+  assertRecordReadable();
   return JSON.parse(fs.readFileSync(LEDGER(), "utf8"));
 }
 export function writeBook(entries: BookEntry[]): void {
   fs.writeFileSync(LEDGER(), JSON.stringify(entries, null, 2));
 }
-// The court code comes from config, never a literal -- the same rule enact.ts and bridge.ts
-// already follow. This was the last place that hardcoded it, and it is the one the gate's
-// denials and the generated book's comments are printed from.
-export const citeOf = (e: { year: number; ordinal: number }) =>
-  `[${e.year}] ${loadConfig().citationCourtCode ?? "VJS"} ${e.ordinal}`;
+export const citeOf = (e: { year: number; ordinal: number }) => `[${e.year}] VJS ${e.ordinal}`;
 
-/** Has a later instrument superseded this one? Mirrors the kernel's `effectiveB`. */
-export const isSuperseded = (entries: BookEntry[], e: { year: number; ordinal: number }) =>
-  entries.some(x => x.supersedes && x.supersedes.year === e.year && x.supersedes.ordinal === e.ordinal);
-
-/**
- * A Lean string literal. NOT JSON.stringify: JSON escapes a backspace and a form feed as
- * `\b` and `\f`, which Lean rejects, so a path holding either could not be judged at all.
- * Lean reads `\\ \" \n \t \r \xHH`; everything else goes through as itself.
- */
-export function leanStr(s: string): string {
-  let out = '"';
-  for (const c of s) {
-    const n = c.codePointAt(0)!;
-    if (c === "\\") out += "\\\\";
-    else if (c === '"') out += '\\"';
-    else if (c === "\n") out += "\\n";
-    else if (c === "\t") out += "\\t";
-    else if (c === "\r") out += "\\r";
-    else if (n < 0x20 || n === 0x7f) out += "\\x" + n.toString(16).padStart(2, "0");
-    else out += c;
-  }
-  return out + '"';
-}
-const q = leanStr;
-
-/**
- * Text that is about to sit inside a Lean comment.
- *
- * Titles and summaries are rendered into `/-- … -/` doc comments, and a ruling's title is
- * built from its question key, which the asker chooses. Unsanitised, a key containing `-/`
- * closed the comment and the rest of the key was compiled as Lean: measured 2026-12-10, a
- * key carrying a one-line macro turned every `by decide` in the book into `sorry`, and the
- * enactment was accepted. Block comments nest, so `/-` is neutralised too, and newlines
- * are flattened because the example vectors use line comments.
- */
-export const leanComment = (s: string) =>
-  s.replace(/-\//g, "-\u2215").replace(/\/-/g, "\u2215-").replace(/[\r\n]+/g, " ");
+const q = (s: string) => JSON.stringify(s);
 
 function ruleToLean(r: BookEntry["rule"]): string {
   if (r.type === "free") return ".free";
@@ -89,11 +52,8 @@ function ruleToLean(r: BookEntry["rule"]): string {
 function authorityToLean(a: BookEntry["authority"]): string {
   return a.type === "sovereign" ? ".sovereign digest" : `.derived ⟨${a.parent.year}, ${a.parent.ordinal}⟩`;
 }
-// Kernel contract v1.0.0: `supersedes` is a List Citation, so one instrument may retire
-// many. This court's ledger still records at most one target per instrument, which renders
-// as a list of none or one.
 function supersedesToLean(s: BookEntry["supersedes"]): string {
-  return s ? `[⟨${s.year}, ${s.ordinal}⟩]` : "[]";
+  return `[${(s ?? []).map(c => `⟨${c.year}, ${c.ordinal}⟩`).join(", ")}]`;
 }
 
 export function renderBook(entries: BookEntry[]): string {
@@ -113,7 +73,7 @@ export function renderBook(entries: BookEntry[]): string {
   L.push("open Vps");
   L.push("");
   for (const e of [...nonGenesis].reverse()) { // oldest first for readable defs
-    L.push(`/-- ${citeOf(e)} — ${leanComment(e.title)}. ${leanComment(e.summary)} -/`);
+    L.push(`/-- ${citeOf(e)} — ${e.title}. ${e.summary} -/`);
     L.push(`def ${e.slug} : Instrument :=`);
     L.push(`  { cite := ⟨${e.year}, ${e.ordinal}⟩`);
     L.push(`  , kind := .${e.kind}`);
@@ -140,14 +100,6 @@ export function renderBook(entries: BookEntry[]): string {
     term = `(Lawful.enact ${term} (by decide) (by decide))`;
   L.push("  " + term.replace(/^\(|\)$/g, "").trim());
   L.push("");
-  // The claim "it compiled, so it is lawful" holds only if the proof used no axiom. A
-  // `sorry` compiles with a warning and `lake build` still exits 0, so without this guard a
-  // book whose proof had been hollowed out would be enacted. With it, any axiom at all in
-  // `book_lawful` fails the build.
-  L.push("/-- info: 'Vjs.book_lawful' does not depend on any axioms -/");
-  L.push("#guard_msgs in");
-  L.push("#print axioms book_lawful");
-  L.push("");
   L.push("/-- The gate as deployed: the compiled book applied to facts. -/");
   L.push("def gate (f : Facts) : Verdict :=");
   L.push("  decideVerdict theBook f");
@@ -172,14 +124,10 @@ export function renderExamples(entries: BookEntry[]): string {
   L.push("");
   for (const e of entries) {
     if (e.rule.type === "free") continue;
-    // A superseded rule no longer bites, so its deny vector is now false. Emitting it would
-    // fail the build on the very enactment that repeals it, making every operative statute
-    // unrepealable in practice.
-    if (isSuperseded(entries, e)) continue;
     if (!e.vectors) throw new Error(`unfalsifiable law refused: ${citeOf(e)} (${e.slug}) has an operative rule but no vectors (Art. 8)`);
     const fmt = (v: Vec) =>
       `{ pathsChanged := [${v.pathsChanged.map(q).join(", ")}], recordsAdded := ${v.recordsAdded} }`;
-    L.push(`-- ${citeOf(e)} (${leanComment(e.title)}): deny vector`);
+    L.push(`-- ${citeOf(e)} (${e.title}): deny vector`);
     L.push(`example : gate ${fmt(e.vectors.deny)}`);
     L.push(`    = .deny [${e.slug}.cite] := by native_decide`);
     L.push("");

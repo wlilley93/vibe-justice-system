@@ -1,0 +1,32 @@
+---
+citation: "[2026] VJS 21"
+court: first-instance
+questionKey: "publication-recovery-invariant-roles-second-v1"
+caseId: publication-recovery
+date: 2026-09-23
+status: standing
+payload: eyJxdWVzdGlvbiI6IkFwcGx5aW5nIFZKUyAxNyB0byBvcmlnaW5hbCBleGhpYml0cyBpbnZhcmlhbnQtMTQgdGhyb3VnaCBpbnZhcmlhbnQtMTkgYW5kIHRoZWlyIHN1cHBsaWVkIGJhc2lzIHJlY29yZHMsIHdoaWNoIGNsYWltIGJpbmRpbmcgVjIgZm9yY2UgcmVxdWlyaW5nIHRoZWlyIG93biBhc3NlbnQgcmVzb2x1dGlvbiwgYW5kIHdoaWNoIGFyZSBvbmx5IGltcGxlbWVudGF0aW9ucyBvciBldmlkZW5jZSBvZiBpbmRlcGVuZGVudGx5IG9wZXJhdGl2ZSBhdXRob3JpdHk/IElkZW50aWZ5IGV2ZXJ5IGV4aGliaXQgYW5kIHByZXNlcnZlIHVucmVzb2x2ZWQgZmluZGluZ3Mgd2hlcmUgdGhlIGV2aWRlbmNlIGlzIGluc3VmZmljaWVudC4iLCJmYWN0cyI6IlN0cnVjdHVyZWQgcmVjb3JkIGEwMmIzNzgwZTU0YzIwNTU2MDZjZTk5YjA3Yjc2ZTczYTU0ZDU1ZGQwZWFjMzY0YTI5NjcyZjU4NGQ3ZjhlM2Q7IHNvdXJjZSBldmlkZW5jZSBpcyByZXRhaW5lZCBwcml2YXRlbHkuIiwicnVsaW5nIjoiQXBwbHlpbmcgVkpTIDE3J3Mgc291cmNlLW9mLWZvcmNlIHRlc3QsIG5vbmUgb2YgaW52YXJpYW50LTE0IHRocm91Z2ggaW52YXJpYW50LTE5IGNsYWltcyBiaW5kaW5nIFYyIGZvcmNlIHJlcXVpcmluZyBpdHMgb3duIGFzc2VudCByZXNvbHV0aW9uOyBhbGwgc2l4IGFyZSBkZXRlcm1pbmlzdGljIGltcGxlbWVudGF0aW9ucyBvZiBpbmRlcGVuZGVudGx5IG9wZXJhdGl2ZSwgYXNzZW50ZWQgYXV0aG9yaXR5OiBJTlYtMTTihpJBQ1QtMDA0OnMxICsgREVDLUFHRU5ULUhBUk5FU1MtMDAxIChldmFscyBjb3ZlciBoYXJuZXNzIGNoYW5nZXMpOyBJTlYtMTXihpJBQ1QtMDAzOnMyICsgMjAyNi1WSlMtQk9PVC0wMDkgRDMgKGhvb2tzIHNob3J0LCA0MC13b3JkIGNhcCk7IElOVi0xNuKGkkFDVC0wMDQ6czEgKyBSRUctTEFXTUFLSU5HLTAwMSAoc3RhbmRpbmdfYm91bmRlZF9hc3NlbnQsIGluIGZvcmNlKSArIFNQRUMtTEFXTUFLSU5HLTAwMTsgSU5WLTE34oaSQUNULTAwMTpzNSArIFJFRy1MQVdNQUtJTkctMDAxIChkcmFmdF9ub3RfYmluZGluZykgKyBTUEVDLUxBV01BS0lORy0wMDE7IElOVi0xOOKGklJFQUxNIHMuOSwgd2hpY2ggZXhwcmVzc2x5IG5hbWVzIElOVi1OTy1WMS1HQVAtRklMTEVSLCBwbHVzIEFDVC0wMDE6czQsIDIwMjYtVkpTLUJPT1QtMDAyLCBERUMtVjEtU0lMRU5DRS0wMDE7IElOVi0xOeKGkkFDVC0wMDM6czQgKGxvZ3MpICsgREVDLUFHRU5ULUhBUk5FU1MtMDAxLiBTZXZlcml0eS9yZW1lZHkgZmllbGRzIGV4cHJlc3MgZW5mb3JjZW1lbnQsIG5vdCBwcm9tdWxnYXRpb247IGFic2VudCBhc3NlbnRfc291cmNlIGlzIG5vIGZvcmNlIGRlZmVjdC4gTm8gZXhoaWJpdCB1bnJlc29sdmVkOiBub25lIGV4Y2VlZHMgaXRzIHN1cHBsaWVkIGJhc2VzLiIsInJlYXNvbmluZyI6IkNob2ljZSB0YWtlbjogZnVsbCBzdWJzdGFudGl2ZSB0cmFjZSBvZiBlYWNoIHJ1bGUgdGV4dCBpbnRvIGFzc2VudGVkIGJhc2VzIGRlZmVhdHMgYSBmb3JjZS1jbGFpbSByZWFkaW5nOyBSRUFMTSBzLjkgbmFtZXMgSU5WLU5PLVYxLUdBUC1GSUxMRVIgZXhwcmVzc2x5LiBQZXIgVkpTIDIwJ3MgcmF0aW8sIGFueSBpbnZhcmlhbnQgbGF0ZXIgc2hvd24gdG8gZXhjZWVkIGl0cyBiYXNpcyBhbG9uZSBmYWxscyB1bmRlciB0aGUgVkpTIDE1IGR1dHk7IG5vbmUgZG9lcyBvbiB0aGVzZSBieXRlcy4gTm8gcGVybWl0IG9yIHB1YmxpY2F0aW9uIHF1ZXN0aW9uIGlzIGRlY2lkZWQuIiwibGF3QXBwbGllZCI6WyJbMjAyNl0gVkpTIDE3IiwiWzIwMjZdIFZKUyAxNSIsIlsyMDI2XSBWSlMgMTYiLCJbMjAyNl0gVkpTIDIwIChyYXRpbykiLCJSRUFMTSBzLjksIHMuMTEsIHMuMjMiLCJBQ1QtMDAxLCBBQ1QtMDAzLCBBQ1QtMDA0IChhcyBjaXRlZCkiLCJSRUctTEFXTUFLSU5HLTAwMSIsIlNQRUMtTEFXTUFLSU5HLTAwMSIsIjIwMjYtVkpTLUJPT1QtMDAyLCAyMDI2LVZKUy1CT09ULTAwOSIsIkRFQy1BR0VOVC1IQVJORVNTLTAwMSwgREVDLVYxLVNJTEVOQ0UtMDAxIl0sImV4ZWN1dGlvbiI6eyJwYWNrZXRIYXNoIjoiYTAyYjM3ODBlNTRjMjA1NTYwNmNlOTliMDdiNzZlNzNhNTRkNTVkZDBlYWMzNjRhMjk2NzJmNTg0ZDdmOGUzZCIsIm1ldGhvZCI6InRyYWRpdGlvbmFsIiwidmVyaWZpZWQiOnRydWV9fQ==
+---
+## Question
+Applying VJS 17 to original exhibits invariant-14 through invariant-19 and their supplied basis records, which claim binding V2 force requiring their own assent resolution, and which are only implementations or evidence of independently operative authority? Identify every exhibit and preserve unresolved findings where the evidence is insufficient.
+
+## Facts
+Structured record a02b3780e54c2055606ce99b07b76e73a54d55dd0eac364a29672f584d7f8e3d; source evidence is retained privately.
+
+## Ruling
+Applying VJS 17's source-of-force test, none of invariant-14 through invariant-19 claims binding V2 force requiring its own assent resolution; all six are deterministic implementations of independently operative, assented authority: INV-14→ACT-004:s1 + DEC-AGENT-HARNESS-001 (evals cover harness changes); INV-15→ACT-003:s2 + 2026-VJS-BOOT-009 D3 (hooks short, 40-word cap); INV-16→ACT-004:s1 + REG-LAWMAKING-001 (standing_bounded_assent, in force) + SPEC-LAWMAKING-001; INV-17→ACT-001:s5 + REG-LAWMAKING-001 (draft_not_binding) + SPEC-LAWMAKING-001; INV-18→REALM s.9, which expressly names INV-NO-V1-GAP-FILLER, plus ACT-001:s4, 2026-VJS-BOOT-002, DEC-V1-SILENCE-001; INV-19→ACT-003:s4 (logs) + DEC-AGENT-HARNESS-001. Severity/remedy fields express enforcement, not promulgation; absent assent_source is no force defect. No exhibit unresolved: none exceeds its supplied bases.
+
+## Reasoning
+Choice taken: full substantive trace of each rule text into assented bases defeats a force-claim reading; REALM s.9 names INV-NO-V1-GAP-FILLER expressly. Per VJS 20's ratio, any invariant later shown to exceed its basis alone falls under the VJS 15 duty; none does on these bytes. No permit or publication question is decided.
+
+## Law applied
+- [2026] VJS 17
+- [2026] VJS 15
+- [2026] VJS 16
+- [2026] VJS 20 (ratio)
+- REALM s.9, s.11, s.23
+- ACT-001, ACT-003, ACT-004 (as cited)
+- REG-LAWMAKING-001
+- SPEC-LAWMAKING-001
+- 2026-VJS-BOOT-002, 2026-VJS-BOOT-009
+- DEC-AGENT-HARNESS-001, DEC-V1-SILENCE-001

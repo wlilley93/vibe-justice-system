@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "kind": "adopted-publication-competence",
+  "citation": {
+    "year": 2026,
+    "ordinal": 12
+  },
+  "genesis": "sha256:c07a29e3b65699dd19a71f9a9c5b98fb67008d9f5b7eef38ce0a0d4558e846bf",
+  "instrumentDigest": "0bd173328998c665d9fe4cf8df6b307ad1e44a29404fac2101e08d64af0bcb7b",
+  "adoptionDigest": "b89c2421c88e0eeb689cddee33bf7f957a545a1ab7cf48c31bebc0708e479e5f",
+  "organ": "genesis-sovereign",
+  "repository": "wlilley93/vibe-justice-system",
+  "refs": [
+    "refs/heads/main",
+    "refs/heads/canon",
+    "refs/heads/vjs-canonical"
+  ],
+  "resolves": "SPEC-LAW publication and public/private boundary deferral",
+  "requirements": [
+    "typescript",
+    "tests",
+    "lean",
+    "proofs",
+    "governance",
+    "boundary",
+    "enforcement"
+  ],
+  "autonomousCases": true,
+  "mayWaiveChecks": false,
+  "liftsContainment": false
+}

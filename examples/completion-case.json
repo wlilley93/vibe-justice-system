@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "question": "Does the record establish dispatch of letter demo-1 to recipient demo-r?",
+  "relief": "Determine dispatch only, not delivery.",
+  "actor": "demo-agent",
+  "claimant": {"argument": "The dispatch tool reported success.", "evidenceIds": ["dispatch"]},
+  "defendant": null,
+  "evidence": [{"id": "dispatch", "kind": "tool-result", "content": "Dispatch succeeded: letter demo-1, recipient demo-r. No delivery receipt is available.", "source": "synthetic example"}],
+  "disputedFacts": [],
+  "authorityRefs": ["SPEC-LAW"],
+  "matter": "demo"
+}

@@ -2,6 +2,20 @@ node_modules/
 dist/
 lean/.lake/
 .court-lock/
+.court/runtime/
+.court/cases/
+.court/case-keys/
+.court/traces/
+.court/intake/
+.court/referrals/
+.court/requests/
+.court/timings/
+.court/evaluations/
+.court/procedures/
+.court/filing-journal.json*
+.court/publication-adoption.json*
+.court/opinions/
+.court/bench.log.jsonl
 lean/Vjs/GateEval*.lean
 
 # OS / editor droppings
@@ -20,3 +34,12 @@ __pycache__/
 # was transferred to lawpack/v2/ on 2026-08-06 and IS archived in full, byte for
 # byte, at archive/v2/lawpack/.
 archive/v2/dot-vjs-runtime/
+
+# Byte-exact private source custody for public-record projection
+.court/original-archives/
+
+# Private exact-key identity maps and original inventory bindings
+.court/projection/
+
+# This session tool directory is local noise, never part of the estate
+.codex/

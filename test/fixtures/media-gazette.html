@@ -1,0 +1,19 @@
+<!doctype html>
+<div id="page"></div>
+<script src="gazette-data.js"></script>
+<script>
+function render() {
+  const id = decodeURIComponent(location.hash.slice(1)).split(':')[0];
+  const d = byId.get(id);
+  const page = document.getElementById('page');
+  document.title = d ? `${d.title} - The VJS Gazette` : 'The VJS Gazette - Document';
+  if (!d) {
+    page.innerHTML = `<main><h1>Not in the register</h1>
+      <p>No document carries that identifier. <a class="lawref" href="gazette.html">Return to the register.</a></p></main>`;
+    return;
+  }
+
+  // a record with a PDF reads as its PDF, under the Gazette's chrome; court
+  throw new Error('Original PDF branch reached');
+}
+</script>
