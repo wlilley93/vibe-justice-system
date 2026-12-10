@@ -288,9 +288,23 @@ program.command("gate")
   .description("evaluate a change against the book; exit 6 on denial, each denial naming its law")
   .option("--staged").option("--paths <p>").option("--records <n>")
   .action(async (o: any) => {
-    const { stagedFacts, evaluateGate } = await import("./kernel/gate.js");
+    const { stagedFacts, evaluateGate, ledgerRegression, unstagedLaw, hasHead } = await import("./kernel/gate.js");
     let facts;
-    if (o.staged) facts = await stagedFacts();
+    if (o.staged) {
+      facts = await stagedFacts();
+      // Charter Art. 5 between commits: see ledgerRegression. Nothing to compare before the first commit.
+      const lost = (await hasHead()) ? await ledgerRegression("HEAD", "") : null;
+      if (lost) {
+        const cite = { citation: "Charter Art. 5", title: "Permanence and supersession",
+          summary: "The book is append-only. Law changes by enacting a superseding instrument, never by editing or removing one." };
+        warn(`DENY (ledger) — ${lost}.`);
+        warn(`  ${cite.citation} — ${cite.title}: ${cite.summary}`);
+        finish("gate", { exitCode: 6, result: { allow: false, via: "ledger", cites: [cite] } });
+      }
+      // The facts come from the index, so the law must too: see unstagedLaw.
+      const why = await unstagedLaw();
+      if (why) die(Object.assign(new Error(`this commit would be judged by law it does not carry: ${why}`), { code: 1 }));
+    }
     else if (o.paths) {
       const paths = String(o.paths).split(",");
       facts = { pathsChanged: paths, recordsAdded: o.records !== undefined ? Number(o.records) : paths.filter(p => p.startsWith("record/")).length };
@@ -443,7 +457,15 @@ program.command("doctor").action(async () => {
   say(`root        : ${root()}`);
   say(`lean        : ${lean ? "available" : "UNAVAILABLE — new rulings remain pending"}`);
   say(`kernel dep  : ${R("lean", "lake-manifest.json")}`);
-  finish("doctor", { result: { root: root(), lean } });
+  // Generated Lean that has drifted from the ledger means a hand edit or an interrupted
+  // enactment, and the gate refuses to judge by it. Say so here, before a commit finds out.
+  let drift: string | null = null;
+  if (fs.existsSync(R(".justice", "book.json"))) {
+    const { bookDrift } = await import("./kernel/gate.js");
+    try { drift = bookDrift(); } catch (e) { drift = e instanceof Error ? e.message : String(e); }
+    say(`book        : ${drift ? `DRIFT — ${drift}` : "the generated Lean is what the ledger renders"}`);
+  }
+  finish("doctor", { result: { root: root(), lean, bookDrift: drift } });
 });
 
 program.parseAsync().catch(die);

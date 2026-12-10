@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {root,setRoot} from '../src/paths.js';
 import {leanAvailable,buildAll,checkFile} from '../src/lean/runner.js';
 import {evaluateGate} from '../src/kernel/gate.js';
+import {renderBook,renderExamples} from '../src/kernel/book.js';
 
 it('keeps a hook index out of Lake dependency Git commands',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vjs-hook-env-')),beforeRoot=root();
@@ -24,6 +25,9 @@ it('keeps a hook index out of Lake dependency Git commands',async()=>{
   vi.stubEnv('PATH',bin+path.delimiter+process.env.PATH);
   vi.stubEnv('GIT_INDEX_FILE',index);vi.stubEnv('GIT_WORK_TREE',caller);vi.stubEnv('GIT_DIR',path.join(caller,'.git'));
   setRoot(dir);
+  // The gate judges only by generated Lean that is what the ledger renders (record/0205).
+  fs.writeFileSync(path.join(dir,'lean','Vjs','Book.lean'),renderBook([]));
+  fs.writeFileSync(path.join(dir,'lean','Vjs','Examples.lean'),renderExamples([]));
   expect(await leanAvailable()).toBe(true);
   expect((await buildAll()).ok).toBe(true);
   expect((await checkFile('Vjs/Fixture.lean')).ok).toBe(true);

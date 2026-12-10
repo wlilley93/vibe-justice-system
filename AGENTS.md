@@ -27,6 +27,12 @@ Keep the jurisdiction lock throughout mutation. Do not recursively invoke the CL
 fallback. Keep model calls and network calls outside the Lean kernel. Do not introduce
 provisional-success enactments or weaken qualification to activate a candidate.
 
+The gate judges only by the book of record. It exits 1 with no verdict when the generated
+Lean is not what `.justice/book.json` renders, or when the working ledger differs from the
+staged one: stage the ledger and `lean/Vjs/` together, or restore them from git. A change
+whose ledger does not extend its base is denied under Charter Art. 5 (exit 6). The ledger,
+`lean/Vjs/Book.lean` and `lean/Vjs/Examples.lean` are written by enactment, never by hand.
+
 Known-family refinements use `procedures refine`; candidate changes cannot remove
 mandatory requirements or change reference labels. Qualification and activation are
 automatic. Live qualification is separate from unit tests and requires an exact Jev
