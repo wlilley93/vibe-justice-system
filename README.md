@@ -74,13 +74,16 @@ Proved upstream by VPS, over every lawful book:
 - fresh, unique citations;
 - rank-guarded supersession;
 - entrenchment immunity and force;
-- the soundness of the precedent table; and
+- `res_judicata`: a sound precedent table never changes an outcome; and
 - denial-naming: a denial carries the instrument that caused it.
 
 Trusted, not proved: the content of a model's ruling, the facts supplied to the bench, the
 small TypeScript shell that extracts facts and writes payloads, the compiler, the checker,
 git and the model providers. The court keeps those boundaries visible. It does not turn
 model confidence into proof.
+
+Checked in TypeScript, not proved: that each commit's book extends the last, that the
+generated Lean is what the ledger renders, and that only the genesis charter is sovereign.
 
 ## Quickstart
 
