@@ -445,9 +445,10 @@ procedures.command('replay <trace>').requiredOption('--id <id>','procedure ID').
 
 const law=program.command('law').description('Enact instruments (statutes and notes): law that is not a ruling');
 law.command('enact <file>').description('Validate and enact an instrument through the kernel; refuses unfalsifiable law')
- .action(mutating('law enact',async(file:string)=>{ 
+ .option('--confirm <digest>','confirm consequential law: the digest a first call prints for exactly this instrument')
+ .action(mutating('law enact',async(file:string,o:{confirm?:string})=>{ 
   const {enactInstrument}=await import('./kernel/instrument.js');
-  const result=await enactInstrument(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')));
+  const result=await enactInstrument(JSON.parse(fs.readFileSync(path.resolve(invocationCwd,file),'utf8')),{confirm:o.confirm});
   say('Enacted '+result.citation);finish('law enact',{result});
  }));
 

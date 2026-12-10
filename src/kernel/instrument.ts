@@ -3,8 +3,9 @@
 // of self-directed rulings (Matter-First Act). Legality is not asserted here: a
 // lawful entry is one whose Lean book still proves `book_lawful`, and the kernel
 // rolls the enactment back when the build fails.
+import crypto from 'node:crypto';
 import {z} from 'zod';
-import {readBook,nextOrdinal,type BookEntry} from './book.js';
+import {readBook,nextOrdinal,citeOf,type BookEntry} from './book.js';
 import {enact,type EnactResult} from './enact.js';
 
 /** Rank is the kernel's: who may authorise whom, and who may supersede whom. */
@@ -45,9 +46,47 @@ export function prepareInstrument(input:unknown,entries:BookEntry[]=readBook()):
     ...(v.vectors?{vectors:v.vectors}:{}),title:v.title,summary:v.summary};
 }
 
-/** Enact through the kernel. A failed proof rolls the book back and reports. */
-export async function enactInstrument(input:unknown):Promise<EnactResult>{
+/** Law that changes what the gate enforces or what other law means: an operative rule,
+ * entrenchment, or supersession. A free, unentrenched note or statute that supersedes
+ * nothing is not. */
+export function isConsequential(e:BookEntry):boolean{
+  return e.rule.type!=='free'||e.entrenched||(e.supersedes??[]).length>0;
+}
+
+const canonical=(v:unknown):string=>Array.isArray(v)?'['+v.map(canonical).join(',')+']'
+  :v&&typeof v==='object'?'{'+Object.keys(v as object).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}'
+  :JSON.stringify(v);
+
+/** Binds a confirmation to this exact instrument at this exact place in the book:
+ * a changed file, or a book that gained an entry meanwhile, needs a new digest. */
+export function enactmentDigest(e:BookEntry):string{
+  return crypto.createHash('sha256').update(canonical(e)).digest('hex');
+}
+
+function consequence(e:BookEntry):string{
+  const rule=e.rule.type==='free'?'no operative rule':e.rule.type+' '+JSON.stringify((e.rule as {scope:string}).scope);
+  const sup=(e.supersedes??[]).length?(e.supersedes??[]).map(citeOf).join(', '):'nothing';
+  return `${citeOf(e)}, a ${e.kind} titled ${JSON.stringify(e.title)}: ${rule}; entrenched: ${e.entrenched}; supersedes: ${sup}`;
+}
+
+/** Enact through the kernel. A failed proof rolls the book back and reports.
+ *
+ * Consequential law (record/0206) is enacted only on a second, explicit call that repeats
+ * the digest of exactly what will be enacted. That is a confirmation, not an authorization:
+ * the tool still cannot know who is asking, and who may enact is decided outside it. What
+ * the step does is stop a single call from enacting law nobody has seen restated, which is
+ * how an agent holding a drafted file, or a mistaken path, would otherwise change the gate. */
+export async function enactInstrument(input:unknown,opts:{confirm?:string}={}):Promise<EnactResult>{
   const entry=prepareInstrument(input);
+  if(isConsequential(entry)){
+    const digest=enactmentDigest(entry);
+    if(!opts.confirm)throw Object.assign(new Error(
+      'This instrument changes what the gate enforces or what other law means:\n  '+consequence(entry)+'\n'+
+      'Nothing was enacted. To enact exactly this, repeat the command with --confirm '+digest+'\n'+
+      'The digest binds the instrument and its place in the book. It is a confirmation, not an authorization.'),{code:1});
+    if(opts.confirm!==digest)throw Object.assign(new Error(
+      'The confirmation does not match this instrument at this place in the book. Nothing was enacted.'),{code:1});
+  }
   const result=await enact(entry);
   if(!result.ok)throw Object.assign(new Error('Instrument enactment failed: '+(result.diagnostics??'unknown')),{code:4});
   return result;

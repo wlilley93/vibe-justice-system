@@ -77,22 +77,29 @@ describe.skipIf(!haveLean)("enactment against the kernel", () => {
     rule: { type: "pathForbidden", scope: "zzz/" }, vectors });
 
   it("refuses a statute whose example vectors are false, and leaves the book untouched", async () => {
-    const { enactInstrument } = await import("../src/kernel/instrument.js");
+    const { enactInstrument, prepareInstrument, enactmentDigest } = await import("../src/kernel/instrument.js");
     const was = [ledger(), bookLean()];
-    await expect(enactInstrument(statute({
+    const bad = statute({
       deny: { pathsChanged: ["somewhere/else.txt"], recordsAdded: 0 },     // not under zzz/, so not denied
       allow: { pathsChanged: ["zzz/inside.txt"], recordsAdded: 0 },        // under zzz/, so not allowed
-    }))).rejects.toThrow(/Instrument enactment failed[\s\S]*native_decide/);
+    });
+    await expect(enactInstrument(bad, { confirm: enactmentDigest(prepareInstrument(bad)) }))
+      .rejects.toThrow(/Instrument enactment failed[\s\S]*native_decide/);
     expect([ledger(), bookLean()]).toEqual(was);
   }, 240_000);
 
   it("enacts the same statute when its vectors hold", async () => {
-    const { enactInstrument } = await import("../src/kernel/instrument.js");
+    const { enactInstrument, prepareInstrument, enactmentDigest } = await import("../src/kernel/instrument.js");
     const n = JSON.parse(ledger()).length;
-    const r = await enactInstrument(statute({
+    const good = statute({
       deny: { pathsChanged: ["zzz/inside.txt"], recordsAdded: 0 },
       allow: { pathsChanged: ["somewhere/else.txt"], recordsAdded: 0 },
-    }));
+    });
+    const was = [ledger(), bookLean()];
+    await expect(enactInstrument(good)).rejects.toThrow(/--confirm/);                        // not seen restated
+    await expect(enactInstrument(good, { confirm: "0".repeat(64) })).rejects.toThrow(/does not match/);
+    expect([ledger(), bookLean()]).toEqual(was);
+    const r = await enactInstrument(good, { confirm: enactmentDigest(prepareInstrument(good)) });
     expect(r.ok).toBe(true);
     expect(JSON.parse(ledger()).length).toBe(n + 1);
   }, 240_000);
@@ -115,6 +122,25 @@ describe.skipIf(!haveLean)("enactment against the kernel", () => {
     expect(good).toContain("(by decide)");
     fs.writeFileSync(J("lean", "Vjs", "Book.lean"), good.replace("(by decide)", "(by sorry)"));
     expect(() => lake("build", "Vjs")).toThrow();
+  }, 240_000);
+});
+
+describe.skipIf(!haveLean)("law enact at the command line", () => {
+  it("prints the digest on a first call and enacts on a second that repeats it", async () => {
+    const file = path.join(jur, "act.json");
+    fs.writeFileSync(file, JSON.stringify({ kind: "statute", title: "Demo forbids zzz", summary: "A demonstration statute.",
+      rule: { type: "pathForbidden", scope: "zzz/" },
+      vectors: { deny: { pathsChanged: ["zzz/inside.txt"], recordsAdded: 0 }, allow: { pathsChanged: ["somewhere/else.txt"], recordsAdded: 0 } } }));
+    const was = ledger();
+    const first = await vjs("law", "enact", file);
+    expect(first.code).toBe(1);
+    expect(ledger()).toBe(was);
+    const digest = first.out.match(/--confirm ([0-9a-f]{64})/)?.[1];
+    expect(digest).toBeTruthy();
+    const second = await vjs("law", "enact", file, "--confirm", digest!);
+    expect(second.code).toBe(0);
+    expect(second.out).toMatch(/Enacted \[\d{4}\] VJS \d+/);
+    expect(JSON.parse(ledger()).length).toBe(JSON.parse(was).length + 1);
   }, 240_000);
 });
 
